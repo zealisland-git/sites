@@ -176,9 +176,10 @@ class App {
   lock() {
     if (this.noLock) return;
     const c = this.canvas;
-    const ask = o => { try { return c.requestPointerLock(o); } catch { return undefined; } };
-    const p = ask({ unadjustedMovement: true });
-    if (p && p.catch) p.catch(err => {
+    const ask = o => { try { return c.requestPointerLock(o); } catch (err) { return Promise.reject(err); } };
+    const p = ask({ unadjustedMovement: true }); // raw mouse movement where the system offers it
+    this.lockPromise = !!(p && p.catch);
+    if (this.lockPromise) p.catch(err => {
       if (err && err.name === 'NotSupportedError') { const q = ask(); if (q && q.catch) q.catch(() => this.askClick()); } else this.askClick();
     });
   }
@@ -200,9 +201,11 @@ class App {
   bindInput() {
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.canvas;
+      if (this.locked && this.playing && this.ui.screen === 'click') { this.paused = false; this.ui.show('none'); }
+      if (this.locked && !this.playing) this.unlock();
       if (!this.locked && this.playing && this.match.state !== 'over' && this.ui.el.hidden) this.pause();
     });
-    document.addEventListener('pointerlockerror', () => this.askClick());
+    document.addEventListener('pointerlockerror', () => { if (!this.lockPromise) this.askClick(); });
     document.addEventListener('mousemove', e => {
       if (!this.active || !this.match.me || this.match.me.dead) return;
       let dx = e.movementX, dy = e.movementY;
