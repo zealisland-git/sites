@@ -1,12 +1,16 @@
 // Small helpers for making soft, toy-like models out of simple shapes.
 import T from './three.js';
+import { surf, mute } from './gfx.js';
 
 const geos = new Map(), mats = new Map();
 const geo = (k, f) => { let v = geos.get(k); if (!v) { v = f(); v.userData.shared = true; geos.set(k, v); } return v; };
 
+// every plain colour becomes a softly worn, slightly muted painted surface
 export function mat(c, o) {
   if (c && c.isMaterial) return c;
-  const k = c + (o ? JSON.stringify(o) : '');
+  const clear = o && (o.transparent || o.emissive);
+  if (!clear) return surf('grain', mute(c), { scale: 1.1, bump: 0.012, roughness: 0.78, ...o });
+  const k = c + JSON.stringify(o);
   let m = mats.get(k);
   if (!m) { m = new T.MeshStandardMaterial({ color: c, roughness: 0.82, ...o }); m.userData.shared = true; mats.set(k, m); }
   return m;

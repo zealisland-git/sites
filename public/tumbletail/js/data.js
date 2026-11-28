@@ -18,9 +18,9 @@ export const STAGES = [
 ];
 
 export const PATHS = {
-  sun:     { name: 'Sunny',   line: 'A golden mane of sunbeams', color: '#f5b83d' },
-  moon:    { name: 'Moonlit', line: 'Night-sky wings and a crescent', color: '#7d7fe0' },
-  blossom: { name: 'Blossom', line: 'Petal collar and leafy wings', color: '#ef8fb0' },
+  sun:     { name: 'Sunny',   line: 'A thick golden mane and wings', color: '#f5b83d' },
+  moon:    { name: 'Moonlit', line: 'Dark wings and a starry coat', color: '#7d7fe0' },
+  blossom: { name: 'Blossom', line: 'Flower garland and petal wings', color: '#ef8fb0' },
 };
 
 export const NEEDS = {

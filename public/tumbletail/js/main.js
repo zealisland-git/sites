@@ -11,32 +11,34 @@ import { clamp, damp, dispose } from './build.js';
 import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu } from './ui.js';
 import { sync } from './net.js';
 import { sfx, startMusic } from './audio.js';
+import { U, Sky, Post, roomEnv, phone } from './gfx.js';
 
 const $ = s => document.querySelector(s), body = document.body, canvas = $('#c');
-try { await Promise.race([Promise.all([document.fonts.load('800 40px Grandstander'), document.fonts.load('700 16px "Nunito Sans"')]), new Promise(r => setTimeout(r, 2500))]); } catch { /* system fonts will do */ }
+try { await Promise.race([Promise.all([document.fonts.load('400 40px Marcellus'), document.fonts.load('600 16px Figtree')]), new Promise(r => setTimeout(r, 2500))]); } catch { /* system fonts will do */ }
 
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
-const camera = new T.PerspectiveCamera(42, 1, 0.1, 400);
+const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+const post = new Post(renderer);
+const camera = new T.PerspectiveCamera(40, 1, 0.08, 600);
 const goalPos = new T.Vector3(0, 8, 12), goalLook = new T.Vector3(), curLook = new T.Vector3(); let snap = true;
-let ratio = Math.min(devicePixelRatio || 1, 2);
-function size() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+let ratio = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1.75);
+function size() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.floor(w * ratio), Math.floor(h * ratio)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
-Object.assign(app, { renderer, camera, raycaster: new T.Raycaster(), fx: new Fx(), keys: {}, target: null, frozen: false, act: null, say, results, gameHud });
+Object.assign(app, { renderer, sky: new Sky(renderer), roomEnv: roomEnv(renderer), post, camera, raycaster: new T.Raycaster(), fx: new Fx(), keys: {}, target: null, frozen: false, act: null, say, results, gameHud });
 const ndc = new T.Vector2();
 app.ray = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); app.raycaster.setFromCamera(ndc, camera); };
 const P3 = new T.Vector3();
 app.toScreen = v => { P3.copy(v).project(camera); return { x: (P3.x + 1) / 2 * innerWidth, y: (1 - P3.y) / 2 * innerHeight, z: P3.z }; };
 app.wait = s => new Promise(r => setTimeout(r, s * 1000));
 app.later = (s, f) => { const a = app.act; setTimeout(() => { if (app.act === a) f(); }, s * 1000); };
-app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#white').classList.remove('on'), 90); };
+app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#white').classList.remove('on'), 60); };
 app.refreshPet = () => { app.pet.set(cleanPet(petDesc())); };
 
 // ---- places ---------------------------------------------------------------------
 const shops = {}; let homePlace = null;
 function setPlace(pl) {
-  app.place = pl; if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.autoEnter = null; snap = true;
+  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.autoEnter = null; snap = true;
 }
 const freshHome = () => { if (!homePlace || homePlace.level !== S.home) { if (homePlace) { homePlace.scene.traverse(o => o.isLight && o.dispose && o.dispose()); dispose(homePlace.scene); } homePlace = makeHome(); } homePlace.refit(); return homePlace; };
 let moving = null;
@@ -53,7 +55,7 @@ app.goTo = id => {
       const pl = id === 'home' ? freshHome() : (shops[id] = shops[id] || makeShop(id)); setPlace(pl);
       p.root.position.copy(pl.stand); p.face(id === 'furn' ? 0.35 : 0); if (pl.keeper) pl.keeper.joy = 1.6; sfx('door');
     }
-    app.place.update(0.016); hud(); renderer.compile(app.place.scene, camera); $('#fade').classList.remove('on'); app.frozen = false; moving = null;
+    app.place.update(0.016); hud(); $('#fade').classList.remove('on'); app.frozen = false; moving = null;
   })();
   return moving;
 };
@@ -92,7 +94,7 @@ const release = e => {
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', () => { hold = null; if (app.act) app.act.up && app.act.up(); });
 function tap(e) {
   app.ray(e);
-  if (app.pet && app.raycaster.intersectObject(app.pet.root, true).length) { app.target = null; app.pet.joy = 1; app.pet.jump(0.7); sfx('heart'); app.fx.burst('heart', app.pet.headPos(), 4, { vy: 1.4 }); return; }
+  if (app.pet && app.raycaster.intersectObject(app.pet.root, true).length) { app.target = null; app.pet.joy = 1.6; sfx('heart'); app.fx.burst('heart', app.pet.headPos(), 3, { vy: 0.5 }); return; }
   if (app.place === app.town) {
     const w = app.raycaster.intersectObjects(app.town.walkers.map(x => x.p.root), true)[0];
     if (w) { let o = w.object; while (o && !o.userData.walker) o = o.parent; if (o) { app.target = null; walkerMenu(o.userData.walker); return; } }
@@ -113,7 +115,7 @@ addEventListener('blur', () => { app.keys = {}; });
 // ---- walking -----------------------------------------------------------------------
 const before = new T.Vector3(); let stuck = 0;
 function walk(dt) {
-  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = app.place.key === 'home' ? 3.6 : 6.4;
+  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = app.place.key === 'home' ? 2.6 : 5.2;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
   if (k.up || k.down || k.left || k.right) { dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); app.target = null; app.autoEnter = null; }
   else if (app.target) { dx = app.target.x - pos.x; dz = app.target.z - pos.z; const d = Math.hypot(dx, dz); if (d < 0.18) { app.target = null; dx = dz = 0; } else sp = Math.min(sp, Math.max(1.5, d * 4)); }
@@ -121,9 +123,9 @@ function walk(dt) {
   if (l > 0.01) {
     before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; app.place.collide(pos);
     const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.5) { app.target = null; stuck = 0; } } else stuck = 0;
-    let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 11);
-    p.speed = damp(p.speed, sp, 9, dt);
-  } else p.speed = damp(p.speed, 0, 10, dt);
+    let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
+    p.speed = damp(p.speed, sp, 6, dt);
+  } else p.speed = damp(p.speed, 0, 7, dt);
 }
 function prompts() {
   const el = $('#prompt'); let text = '', fn = null;
@@ -144,13 +146,13 @@ function thought() {
   app.pet.sad = damp(app.pet.sad, k && v < 22 ? 1 : 0, 2, 0.05);
   if (!k) { el.hidden = true; return; }
   if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = ICON[k]; el.style.setProperty('--nc', `var(--${k})`); el.setAttribute('aria-label', `${pet().name} ${NEEDS[k].low}`); el.title = `${pet().name} ${NEEDS[k].low}`; el.dataset.do = k === 'love' ? 'cuddle' : `thought:${k}`; }
-  const s = app.toScreen(app.pet.headPos().add(new T.Vector3(0.75 * app.pet.size, 0.95 * app.pet.size, 0))); el.hidden = s.z > 1; el.style.transform = `translate(${Math.round(clamp(s.x - 10, 4, innerWidth - 62))}px, ${Math.round(Math.max(86, s.y - 40))}px)`;
+  const s = app.toScreen(app.pet.headPos().add(new T.Vector3(0.22, 0.42 * app.pet.size, 0))); el.hidden = s.z > 1; el.style.transform = `translate(${Math.round(clamp(s.x - 10, 4, innerWidth - 62))}px, ${Math.round(Math.max(86, s.y - 40))}px)`;
 }
 $('#thought').addEventListener('click', e => { const k = e.currentTarget.dataset.k; if (k === 'love') return; openTab('needs'); if (k === 'food' || k === 'bath') { ui.sub = k; openTab('needs', true); } });
 
 // ---- weather -----------------------------------------------------------------------
 let rainTo = 0, weather = 70;
-function sky(dt) { app.day = (app.day + dt / 600) % 1; weather -= dt; if (weather < 0) { rainTo = rainTo ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Shelter drops faster outside!'); } app.rain = damp(app.rain, rainTo, 0.6, dt); }
+function sky(dt) { app.day = (app.day + dt / 900) % 1; weather -= dt; if (weather < 0) { rainTo = rainTo ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Shelter drops faster outside!'); } app.rain = damp(app.rain, rainTo, 0.6, dt); }
 
 // ---- main loop ---------------------------------------------------------------------
 const inset = { x: 0, y: 0 }; let last = performance.now(), slow = 0, seen = 0;
@@ -159,7 +161,7 @@ function loop(now) {
   const real = (now - last) / 1000; last = now; tick(real, Math.min(0.05, Math.max(0.001, real)));
 }
 function tick(real, dt) {
-  app.time += dt;
+  app.time += dt; U.time.value = app.time;
   if (S.pets.length && app.pet) {
     sky(dt); tickNeeds(Math.min(1, real), { place: app.place.key, rain: app.rain > 0.4, busy: app.busy }); walk(dt);
     if (app.act) app.act.update(dt);
@@ -169,16 +171,16 @@ function tick(real, dt) {
   // camera
   const asp = innerWidth / innerHeight;
   if (app.act) app.act.cam(goalPos, goalLook);
-  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; goalPos.set(q.x, 6.3 * z, q.z + 11.6 * z); goalLook.set(q.x, 2.5, q.z - 2.6); }
+  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + app.pet.size * 0.28; goalPos.set(q.x, 2.75 * z * sz, q.z + 6.7 * z * sz); goalLook.set(q.x, 1.25, q.z - 2.6); }
   else if (app.place.cam) app.place.cam(goalPos, goalLook, asp);
   if (!app.act && app.inset.zoom > 1) goalPos.sub(goalLook).multiplyScalar(app.inset.zoom).add(goalLook);
-  if (snap) { camera.position.copy(goalPos); curLook.copy(goalLook); snap = false; } else { const k = app.act && !app.act.game ? 3.6 : 7; for (const a of ['x', 'y', 'z']) { camera.position[a] = damp(camera.position[a], goalPos[a], k, dt); curLook[a] = damp(curLook[a], goalLook[a], k, dt); } }
+  if (snap) { camera.position.copy(goalPos); curLook.copy(goalLook); snap = false; } else { const k = app.act && !app.act.game ? 2.4 : 5; for (const a of ['x', 'y', 'z']) { camera.position[a] = damp(camera.position[a], goalPos[a], k, dt); curLook[a] = damp(curLook[a], goalLook[a], k, dt); } }
   camera.lookAt(curLook);
   const ix = (app.inset.r - app.inset.l) / 2, iy = (app.inset.b - app.inset.t) / 2; inset.x = damp(inset.x, ix, 9, dt); inset.y = damp(inset.y, iy, 9, dt);
   camera.setViewOffset(innerWidth, innerHeight, inset.x, inset.y, innerWidth, innerHeight);
-  renderer.render(app.place.scene, camera);
+  post.render(app.place.scene, camera);
   // on slow machines, draw fewer pixels
-  if (real < 0.25) { seen++; slow = slow * 0.97 + real * 0.03; if (seen > 150 && slow > 0.034 && ratio > 1) { ratio = Math.max(1, ratio - 0.35); seen = 0; size(); } }
+  if (real < 0.25) { seen++; slow = slow * 0.97 + real * 0.03; if (seen > 150 && slow > 0.036) { seen = 0; if (ratio > 1) { ratio = Math.max(1, ratio - 0.35); size(); } else if (slow > 0.05 && ratio > 0.75) { ratio = 0.75; size(); } } }
 }
 
 app.town = makeTown();
