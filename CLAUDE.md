@@ -51,6 +51,10 @@ Do not touch other sites' folders unless asked.
   `amc8_devices`, `amc8_tries`, `amc8_gone`). It is the one API called from another origin, so it
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
+  Tumbletail uses `/api/tumbletail/` and tables `tt_players`, `tt_gifts` (code in `worker/tumbletail.js`) so players
+  can pat and gift coins to each other. It is opt-in, has no typed text (nicknames and messages are list
+  positions), and the game works without it. Keep the lists in `public/tumbletail/js/data.js` (`NAME_A`, `NAME_B`,
+  `STICKERS`, `GIFT_AMOUNTS`) in step with the limits in the Worker file.
 - Pages call the API with relative URLs, e.g. `new URL('../api/ascii-art/', location.href)`
   (the AMC 8 site, on another origin, uses the full URL).
 - API responses must send `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`

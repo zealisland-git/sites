@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#a5dcf4">
+  <title>Tumbletail</title>
+  <meta name="description" content="Raise a pet, earn coins, and help it grow in a little town by the sea.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="booting">
+  <canvas id="c" aria-label="Tumbletail town"></canvas>
+
+  <div id="hud">
+    <button id="me" data-do="tab:me" aria-label="Your pet"><span id="meFace"></span><span class="me-t"><b id="meName"></b><small id="meStage"></small><span class="xp"><i id="meXp"></i></span></span></button>
+    <div id="purse" aria-label="Coins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#d7921b"/><circle cx="12" cy="11" r="10" fill="#f7c548"/><g fill="#c8821a"><circle cx="12" cy="13.4" r="3.3"/><circle cx="7.4" cy="9.6" r="1.7"/><circle cx="12" cy="7.3" r="1.8"/><circle cx="16.6" cy="9.6" r="1.7"/></g></svg><b id="coins">0</b></div>
+    <button id="goal" data-do="tab:me"></button>
+    <nav id="tabs" aria-label="Pet care"></nav>
+    <div id="actions"></div>
+    <button id="prompt" hidden></button>
+    <button id="thought" hidden></button>
+  </div>
+
+  <section id="panel" aria-labelledby="pTitle" hidden>
+    <header><h2 id="pTitle"></h2><button class="x" data-do="close" aria-label="Close">×</button></header>
+    <div id="pBody"></div>
+  </section>
+
+  <div id="actbar" hidden></div>
+  <div id="gamehud" hidden></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="float" aria-hidden="true"></div>
+  <div id="modal" hidden></div>
+  <div id="white" aria-hidden="true"></div>
+  <div id="fade" aria-hidden="true"></div>
+  <div id="boot"><div><h1>Tumbletail</h1><p id="bootMsg">Waking up the town…</p></div></div>
+
+  <script type="module">
+    const msg = document.getElementById('bootMsg');
+    const oops = e => { console.error(e); document.body.classList.add('failed'); msg.textContent = document.createElement('canvas').getContext('webgl2') ? 'The game could not load. Check your internet connection and reload the page.' : 'This game needs WebGL 2. Try a newer browser, or turn on hardware graphics.'; };
+    import('./js/main.js').catch(oops);
+  </script>
+  <noscript>Tumbletail needs JavaScript.</noscript>
+</body>
+</html>

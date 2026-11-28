@@ -1,0 +1,74 @@
+// Other players: friendly visits, pats and coin gifts through /api/tumbletail/.
+// Nothing personal is ever sent: only a nickname made from two lists and what the pet looks like.
+import { S, save, earn, petDesc, stat } from './state.js';
+import { NAME_A, NAME_B, STICKERS, GIFT_AMOUNTS } from './data.js';
+import { cleanPet } from './pet.js';
+
+const API = new URL('../../api/tumbletail/', import.meta.url);
+export const net = { ok: true, busy: false, me: null, players: [], friends: [], sent: 0, limit: 200, note: '' };
+const subs = []; export const onNet = f => subs.push(f); const tell = e => subs.forEach(f => f(e));
+export const nick = (a, b) => `${NAME_A[a] || NAME_A[0]} ${NAME_B[b] || NAME_B[0]}`;
+const today = () => Math.floor(Date.now() / 86400000);
+
+async function call(path, body) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(new URL(path, API), { method: 'POST', headers: { authorization: 'Bearer ' + S.online.key, 'content-type': 'application/json' }, body: JSON.stringify(body || {}), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'The Town Square did not answer.'), { status: r.status });
+    net.ok = true; return j;
+  } catch (e) { if (!e.status) { net.ok = false; e.message = 'Could not reach the Town Square. Check your connection.'; } throw e; } finally { clearTimeout(t); }
+}
+const card = p => ({ id: String(p.id), name: nick(p.a, p.b), look: cleanPet(p.look), ago: +p.ago || 0 });
+
+export async function join() {
+  const o = S.online;
+  if (!o.key) { o.key = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join(''); o.a = Math.floor(Math.random() * NAME_A.length); o.b = Math.floor(Math.random() * NAME_B.length); }
+  await sync(true); o.joined = true; save(); tell('sync');
+}
+export async function leave() { await call('leave'); Object.assign(S.online, { joined: false, key: '', friends: [], claimed: [], patted: {}, me: '' }); net.me = null; net.players = []; net.friends = []; save(); tell('left'); }
+export async function rename() { const o = S.online; o.a = Math.floor(Math.random() * NAME_A.length); o.b = Math.floor(Math.random() * NAME_B.length); save(); await sync(); }
+
+let ack = [];
+export async function sync(first) {
+  if (!first && !S.online.joined) return; if (net.busy) return; net.busy = true;
+  try {
+    const o = S.online, sending = ack.slice(0, 30);
+    const r = await call('sync', { a: o.a, b: o.b, look: petDesc(), ack: sending, friends: o.friends });
+    ack = ack.filter(x => !sending.includes(x));
+    net.me = r.me; o.me = r.me.id; net.sent = r.sent; net.limit = r.limit;
+    net.players = r.players.map(card); net.friends = r.friends.map(card);
+    const got = [];
+    for (const g of r.inbox) {
+      if (!ack.includes(g.id)) ack.push(g.id);
+      if (o.claimed.includes(g.id)) continue; // already paid out on an earlier sync
+      o.claimed.push(g.id); o.claimed = o.claimed.slice(-120);
+      const n = g.kind === 'pat' ? 5 : GIFT_AMOUNTS.includes(g.amount) ? g.amount : 0;
+      earn(n, 'gift'); got.push({ name: nick(g.a, g.b), kind: g.kind, n, sticker: STICKERS[g.sticker] || STICKERS[0] });
+    }
+    if (got.length) { stat('gifts', got.length); save(); tell({ got }); }
+    tell('sync');
+  } finally { net.busy = false; }
+  if (ack.length) setTimeout(() => sync().catch(() => {}), 1500);
+}
+export const canPat = id => S.online.patted[id] !== today();
+export async function pat(id) {
+  if (!canPat(id)) return 0; let fresh = true;
+  try { await call('pat', { to: id }); } catch (e) { if (e.status !== 409) throw e; fresh = false; }
+  for (const k of Object.keys(S.online.patted)) if (S.online.patted[k] !== today()) delete S.online.patted[k];
+  S.online.patted[id] = today(); const n = fresh ? earn(3, 'pat') : 0; save(); return n;
+}
+export async function gift(id, amount, sticker) {
+  if (S.coins < amount) throw new Error('You do not have that many coins.');
+  S.coins -= amount; // set aside first, hand back if the server says no
+  try { const r = await call('gift', { to: id, amount, sticker }); net.sent = r.sent; save(); } catch (e) { S.coins += amount; save(); throw e; }
+}
+export async function addFriend(code) {
+  const id = String(code || '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+  if (id.length !== 8) throw new Error('A friend code has 8 letters and numbers.');
+  if (id === S.online.me) throw new Error('That is your own code!');
+  const r = await call('find', { id }); if (!S.online.friends.includes(id)) S.online.friends = [...S.online.friends, id].slice(-20); save(); await sync().catch(() => {}); return nick(r.player.a, r.player.b);
+}
+export function dropFriend(id) { S.online.friends = S.online.friends.filter(x => x !== id); net.friends = net.friends.filter(x => x.id !== id); save(); tell('sync'); }
+
+setInterval(() => { if (!document.hidden && S.online.joined) sync().catch(() => {}); }, 40000);

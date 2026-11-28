@@ -11,9 +11,11 @@
 //
 // /api/brain-blast/* saves Brain Blast Arena progress: see brain-blast.js.
 // /api/amc8/* keeps the online copy of the AMC 8 Prep site's practice results: see amc8.js.
+// /api/tumbletail/* lets Tumbletail players pat and gift each other: see tumbletail.js.
 
 import { brainBlast } from './brain-blast.js';
 import { amc8 } from './amc8.js';
+import { tumbletail } from './tumbletail.js';
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -231,6 +233,15 @@ export default {
     // amc8() catches its own errors, so every answer carries the CORS headers the AMC 8 site needs
     const a8 = /^\/api\/amc8\/(.+)$/.exec(url.pathname);
     if (a8) return amc8(request, env, a8[1].replace(/\/+$/, ''));
+    const tt = /^\/api\/tumbletail\/(.+)$/.exec(url.pathname);
+    if (tt) {
+      try {
+        return await tumbletail(request, env, tt[1].replace(/\/+$/, ''));
+      } catch (err) {
+        console.error('tumbletail api error', err && err.stack || err);
+        return fail(500, 'Something went wrong in the Town Square. Your pet is still saved on this device.');
+      }
+    }
     if (url.pathname.startsWith('/api/')) return fail(404, 'Unknown API.');
     // Anything else: serve the static site as usual.
     return env.ASSETS.fetch(request);
