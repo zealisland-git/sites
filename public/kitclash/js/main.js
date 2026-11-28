@@ -25,7 +25,7 @@ class App {
     this.keys = new Set(); this.mouse = { l: false, r: false }; this.clicks = 0; this.wheel = 0; this.tapW = 0; this.dblSprint = false; this.selReq = -1;
     this.acc = 0; this.last = performance.now();
     this.bindInput();
-    window.addEventListener('resize', () => this.view.resize());
+    window.addEventListener('resize', () => { this.view.resize(); this.redraw(); });
     this.attract();
     this.ui.show(this.save.d.seenHelp ? 'home' : 'home');
     if (this.save.leftEarly) { const l = this.save.leftEarly; this.ui.toast(`You left a ranked ${MODES[l.mode].name} match, so it counted as a loss (${l.delta} points).`); }
@@ -33,9 +33,11 @@ class App {
   }
 
   // ---------------------------------------------------------------- matches
-  attract() { // two bots spar behind the menus
-    const maps = ['flat', 'terraces', 'crossways', 'colonnade'], map = pickOf(maps);
-    this.match = new Match({ mode: 'classic', map, attract: true, fighters: [pickBot(0.6), pickBot(0.6)] });
+  attract() { // a still scene behind the menus
+    const map = pickOf(['flat', 'colonnade']), a = pickBot(0.6); let b = pickBot(0.6);
+    while (b.type === a.type) b = pickBot(0.6);
+    this.match = new Match({ mode: 'classic', map, attract: true, fighters: [a, b] });
+    for (const f of this.match.fighters) f.onGround = true;
     this.run = null; this.playing = false; this.paused = false;
     this.view.setMatch(this.match); this.hud.stop();
   }
@@ -255,6 +257,7 @@ class App {
   }
 
   // ---------------------------------------------------------------- loop
+  redraw() { if (this.match) this.view.draw(1, 0, { mode: this.playing ? 'first' : 'still' }); } // a resized canvas is empty until drawn again
   step() { // one game tick
     const m = this.match;
     if (this.playing) this.readInput();
@@ -263,7 +266,6 @@ class App {
     const ev = m.events; m.events = [];
     for (const e of ev) {
       this.view.event(e);
-      if (!this.playing) { if (e.t === 'finished') setTimeout(() => { if (!this.playing && this.match === m) this.attract(); }, 1500); continue; }
       this.sound.event(e, m); this.hud.event(e);
       if (e.t === 'finished') { this.finish(); return; }
     }
@@ -276,15 +278,20 @@ class App {
       f.yaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * s;
       f.pitch = Math.max(-1.56, Math.min(1.56, f.pitch + ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * s * 0.7));
     }
+    if (!this.playing) { // menus: nothing moves, so a few frames a second are enough
+      if (now - (this.stillAt || 0) > 250) { this.stillAt = now; this.view.draw(1, 0, { mode: 'still' }); }
+      return;
+    }
     if (!this.paused) {
       this.acc += dt;
       let n = 0;
-      while (this.acc >= TICK && n++ < 6) { this.acc -= TICK; this.step(); if (this.paused) break; }
+      while (this.acc >= TICK && n++ < 6) { this.acc -= TICK; this.step(); if (this.paused || !this.playing) break; }
       if (n >= 6) this.acc = 0;
     }
     const a = Math.min(1, this.acc / TICK);
-    this.view.draw(a, this.paused ? 0 : dt, { mode: this.playing ? 'first' : 'orbit' });
-    if (this.playing) this.hud.draw(dt);
+    if (!this.playing) { this.stillAt = 0; return; }
+    this.view.draw(a, this.paused ? 0 : dt, { mode: 'first' });
+    this.hud.draw(dt);
   }
 }
 

@@ -424,7 +424,13 @@ const FACES = [
   { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
   { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
 ];
-const AO = [0.52, 0.7, 0.86, 1];
+const AO = [0.62, 0.78, 0.9, 1];
+// Which 16×16 pixel pattern each block type is drawn with (see textures.js).
+export const PATTERNS = ['floor', 'trim', 'wall', 'cap', 'pillar', 'accent', 'rock', 'lamp', 'team', 'pad', 'tile', 'warn'];
+const PATTERN_OF = {
+  2: 'floor', 3: 'floor', 4: 'trim', 5: 'wall', 6: 'cap', 7: 'pillar', 8: 'accent', 9: 'rock', 10: 'rock', 11: 'lamp', 12: 'cap', 13: 'trim',
+  20: 'team', 21: 'team', 22: 'pad', 23: 'pad', 24: 'floor', 25: 'floor', 30: 'tile', 31: 'tile', 32: 'warn',
+};
 const lin = v => Math.pow(v, 2.2);
 export function hexLinear(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -433,16 +439,16 @@ export function hexLinear(hex) {
 
 export function meshChunk(world, ci, theme) {
   const cx = ci % world.cw, cz = Math.floor(ci / world.cw);
-  const pos = [], nor = [], col = [], uv = [], idx = [];
+  const pos = [], nor = [], col = [], uv = [], byPattern = PATTERNS.map(() => []);
   const cache = {};
   const occ = (x, y, z) => { const id = world.get(x, y, z); return id && id !== B.BARRIER && blockHeight(id) === 1 ? 1 : 0; };
   const x1 = Math.min(world.w, (cx + 1) * CHUNK), z1 = Math.min(world.d, (cz + 1) * CHUNK);
   for (let y = 0; y < world.h; y++) for (let z = cz * CHUNK; z < z1; z++) for (let x = cx * CHUNK; x < x1; x++) {
     const id = world.get(x, y, z);
     if (!id || id === B.BARRIER) continue;
-    const h = blockHeight(id);
+    const h = blockHeight(id), idx = byPattern[PATTERNS.indexOf(PATTERN_OF[id] || 'floor')];
     const base = cache[id] || (cache[id] = hexLinear(theme.colors[id] || '#ff00ff'));
-    const jitter = 0.95 + (((x * 374761393 + y * 668265263 + z * 2147483647) >>> 0) % 97) / 97 * 0.1;
+    const jitter = 0.96 + (((x * 374761393 + y * 668265263 + z * 2147483647) >>> 0) % 5) / 4 * 0.08;
     const glow = id === B.LAMP || id === B.PAD_A || id === B.PAD_B ? 1.5 : 1;
     for (const f of FACES) {
       const [nx, ny, nz] = f.n;
@@ -469,5 +475,7 @@ export function meshChunk(world, ci, theme) {
       else idx.push(start + 1, start + 2, start + 3, start + 1, start + 3, start);
     }
   }
-  return { pos, nor, col, uv, idx };
+  const idx = [], groups = [];
+  byPattern.forEach((list, i) => { if (list.length) { groups.push([idx.length, list.length, i]); for (const v of list) idx.push(v); } });
+  return { pos, nor, col, uv, idx, groups };
 }

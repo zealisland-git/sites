@@ -8,8 +8,8 @@ const num = (v, d = 0, max = 1e9) => (typeof v === 'number' && isFinite(v) ? Mat
 function fresh() {
   return {
     points: 0, lifetime: 0, unlocked: ['classic'], ranked: false, streak: 0, bestStreak: 0,
-    modes: {}, ranks: {}, pending: null, seenHelp: false, difficulty: 'easy', color: 0,
-    settings: { sens: 1, fov: 78, volume: 0.6, quality: 'medium', bob: true, autoSprint: false, invert: false },
+    modes: {}, ranks: {}, pending: null, seenHelp: false, difficulty: 'easy', color: 0, look: 2,
+    settings: { sens: 1, fov: 78, volume: 0.6, quality: 'medium', px: 3, bob: false, autoSprint: false, invert: false },
     training: { behavior: 'fight', skill: 0.3 },
   };
 }
@@ -33,6 +33,7 @@ export class Save {
         if (b) d.ranks[k] = { rp: num(b.rp), peak: num(b.peak), w: num(b.w), l: num(b.l), streak: num(b.streak) };
       }
       if (s.settings) for (const k of Object.keys(d.settings)) if (typeof s.settings[k] === typeof d.settings[k]) d.settings[k] = s.settings[k];
+      if (s.look !== 2) d.settings.bob = false; // the pixel version starts with camera bob off
       if (s.training) { if (['still', 'walk', 'fight'].includes(s.training.behavior)) d.training.behavior = s.training.behavior; d.training.skill = num(s.training.skill, 0.3, 1); }
       if (s.pending && MODES[s.pending.mode]) d.pending = { mode: s.pending.mode, skill: num(s.pending.skill, 0.2, 1) };
     }

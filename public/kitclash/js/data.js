@@ -36,7 +36,7 @@ export const MODES = {
   classic: {
     name: 'Classic Duel', cost: 0, kit: 'basic', maps: ['flat', 'crossways', 'terraces'], first: 2, secs: 150, friend: true, color: '#ef7b45', icon: 'blade',
     tag: 'Blade, bow, sunfruit', how: 'Win two rounds. Knock your rival down to zero health.',
-    tips: ['Wait for the ring around your crosshair to fill before swinging.', 'Hit while falling for a critical.', 'Sprint into a hit for extra knockback.'],
+    tips: ['Wait for the bar under your crosshair to fill before swinging.', 'Hit while falling for a critical.', 'Sprint into a hit for extra knockback.'],
   },
   ringout: {
     name: 'Ring Out', cost: 80, kit: 'ring', maps: ['ring', 'stepstone'], first: 3, secs: 90, friend: true, noDamage: true, color: '#e2778b', icon: 'paddle',

@@ -62,7 +62,8 @@ export class UI {
       case 'nolock': this.app.noLock = true; snd.ui('click'); this.app.resume(); break;
       case 'leave': snd.ui('back'); this.app.leave(); break;
       case 'color': s.d.color = +arg; s.write(); snd.ui('click'); this.refresh(); break;
-      case 'quality': s.d.settings.quality = arg; s.write(); this.app.view.applyQuality(); this.refresh(); break;
+      case 'px': s.d.settings.px = +arg; s.write(); this.app.view.resize(); this.app.redraw(); snd.ui('click'); this.refresh(); break;
+      case 'shadows': s.d.settings.quality = s.d.settings.quality === 'low' ? 'medium' : 'low'; s.write(); this.app.view.applyQuality(); this.app.redraw(); this.refresh(); break;
       case 'toggle': s.d.settings[arg] = !s.d.settings[arg]; s.write(); this.refresh(); break;
       case 'reset': this.show('reset'); break;
       case 'resetyes': s.reset(); snd.ui('back'); this.show('home'); this.toast('Progress erased.'); break;
@@ -102,7 +103,7 @@ export class UI {
       ? `<div class="goal"><span>Next minigame: <b>${MODES[nx].name}</b></span><span class="gnum">${n(Math.min(d.points, MODES[nx].cost))} / ${n(MODES[nx].cost)}</span><div class="bar"><i style="width:${Math.min(100, d.points / MODES[nx].cost * 100)}%"></i></div></div>`
       : `<div class="goal"><span>All ten minigames unlocked</span></div>`;
     return `<div class="home">
-      <div class="brand"><div class="logo" aria-hidden="true"><span class="eyes"></span></div><h1>Kitclash</h1><p>Win duels, earn points, unlock minigames, climb to Pro.</p></div>
+      <div class="brand"><div class="logo" aria-hidden="true"></div><h1>Kitclash</h1><p>Win duels, earn points, unlock minigames, climb to Pro.</p></div>
       <nav class="menu">
         <button class="btn big primary" data-do="go:modes" data-focus>${icon('trophy')}<span>Play<small>${owned} of ${MODE_KEYS.length} minigames</small></span></button>
         <button class="btn big" data-do="go:ranked">${best ? badge(rankOf(d.ranks[best].rp)) : icon(d.ranked ? 'trophy' : 'lock')}<span>Ranked<small>${d.ranked ? (best ? 'Best: ' + rankOf(d.ranks[best].rp).label : 'No matches yet') : 'Locked'}</small></span></button>
@@ -172,12 +173,12 @@ export class UI {
   s_friend(st) {
     const a = this.app.friend;
     let body;
-    if (a && a.phase === 'hosting') body = `<p class="lead">Tell your friend this code. It works for five minutes.</p><div class="code">${a.code ? a.code.slice(0, 4) + '-' + a.code.slice(4) : '<span class="spin"></span>'}</div><div class="actions">${a.code ? `<button class="btn" data-do="copy:${a.code}">Copy code</button>` : ''}<button class="btn" data-do="fstop">Cancel</button></div><p class="note">Waiting for your friend to join…</p>`;
-    else if (a && a.phase === 'joining') body = `<p class="lead">Connecting…</p><div class="code"><span class="spin"></span></div><div class="actions"><button class="btn" data-do="fstop">Cancel</button></div>`;
+    if (a && a.phase === 'hosting') body = `<p class="lead">Tell your friend this code. It works for five minutes.</p><div class="code">${a.code ? a.code.slice(0, 4) + '-' + a.code.slice(4) : '<span class="dots">. . .</span>'}</div><div class="actions">${a.code ? `<button class="btn" data-do="copy:${a.code}">Copy code</button>` : ''}<button class="btn" data-do="fstop">Cancel</button></div><p class="note">Waiting for your friend to join…</p>`;
+    else if (a && a.phase === 'joining') body = `<p class="lead">Connecting…</p><div class="code"><span class="dots">. . .</span></div><div class="actions"><button class="btn" data-do="fstop">Cancel</button></div>`;
     else if (a && a.phase === 'ready') {
       body = a.isHost
         ? `<p class="lead">Connected. Choose a minigame.</p><div class="grid small">${MODE_KEYS.filter(k => MODES[k].friend).map(k => { const own = this.save.owns(k), m = MODES[k]; return `<button class="pickmode ${own ? '' : 'locked'}" style="--c:${m.color}" ${own ? `data-do="fstart:${k}"` : 'disabled'}>${icon(own ? m.icon : 'lock')}<span>${m.name}</span></button>`; }).join('')}</div><div class="actions"><button class="btn" data-do="fstop">Disconnect</button></div>`
-        : `<p class="lead">Connected. Your friend is choosing a minigame.</p><div class="code"><span class="spin"></span></div><div class="actions"><button class="btn" data-do="fstop">Disconnect</button></div>`;
+        : `<p class="lead">Connected. Your friend is choosing a minigame.</p><div class="code"><span class="dots">. . .</span></div><div class="actions"><button class="btn" data-do="fstop">Disconnect</button></div>`;
     } else body = `<p class="lead">Play a one-on-one duel with somebody on another computer.</p>
       ${st && st.error ? `<p class="error">${esc(st.error)}</p>` : ''}
       <div class="two"><section><h3>Start a duel</h3><p>You get a code to tell your friend.</p><button class="btn big primary" data-do="host">Get a code</button></section>
@@ -189,7 +190,8 @@ export class UI {
     const s = this.save.d.settings, sl = (k, l, a, b, st) => `<label class="slider"><span>${l}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${s[k]}" data-set="${k}"><output>${this.fmt(k, s[k])}</output></label>`;
     const tg = (k, l) => `<button class="toggle ${s[k] ? 'on' : ''}" data-do="toggle:${k}" role="switch" aria-checked="${s[k]}"><span>${l}</span><i></i></button>`;
     return `${sl('sens', 'Mouse speed', 0.2, 3, 0.05)}${sl('fov', 'Field of view', 60, 105, 1)}${sl('volume', 'Sound', 0, 1, 0.05)}
-      <h3>Graphics</h3><div class="seg">${['low', 'medium', 'high'].map(q => `<button class="${s.quality === q ? 'on' : ''}" data-do="quality:${q}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div>
+      <h3>Pixel size</h3><div class="seg">${[[2, 'Small'], [3, 'Medium'], [5, 'Large']].map(([v, l]) => `<button class="${s.px === v ? 'on' : ''}" data-do="px:${v}">${l}</button>`).join('')}</div>
+      <button class="toggle ${s.quality !== 'low' ? 'on' : ''}" data-do="shadows" role="switch" aria-checked="${s.quality !== 'low'}"><span>Shadows</span><i></i></button>
       ${tg('autoSprint', 'Always sprint when moving forward')}${tg('bob', 'Camera bob while walking')}${tg('invert', 'Flip up and down on the mouse')}`;
   }
   s_settings() {
@@ -204,7 +206,7 @@ export class UI {
   }
   s_help() {
     return `<div class="panel wide">${this.head('How to play')}<div class="scroll"><div class="two"><section><h3>Controls</h3>${this.controlsTable()}</section>
-      <section><h3>Fighting well</h3><ul class="tips"><li>Each weapon needs a moment to recharge. The ring around the crosshair fills as it does, and a full ring hits hardest.</li><li>Swing while falling from a jump for a critical: half again as much damage.</li><li>A sprinting hit knocks your rival further. Let go of W for a moment, then sprint again, to repeat it.</li><li>Sidestep while you swing. Standing still makes you easy to hit.</li><li>The maps cannot be broken. Only blocks that players place can.</li></ul>
+      <section><h3>Fighting well</h3><ul class="tips"><li>Each weapon needs a moment to recharge. The bar under the crosshair fills as it does, and a full bar hits hardest.</li><li>Swing while falling from a jump for a critical: half again as much damage.</li><li>A sprinting hit knocks your rival further. Let go of W for a moment, then sprint again, to repeat it.</li><li>Sidestep while you swing. Standing still makes you easy to hit.</li><li>The maps cannot be broken. Only blocks that players place can.</li></ul>
       <h3>Moving up</h3><ul class="tips"><li>Wins earn points. Points unlock minigames, then ranked.</li><li>Ranked costs ${RANKED_COST} points and opens once you own ${RANKED_NEEDS} minigames.</li><li>${DIV_RP} ranked points move you up one step. Pro starts at ${n(PRO_RP)}.</li></ul></section></div>
       <h3>The bots</h3><div class="bots">${BOT_KEYS.map(k => `<div class="bot" style="--c:${BOT_TYPES[k].color};--b:${BOT_TYPES[k].accent}"><span class="face"></span><div><b>${BOT_TYPES[k].name}</b><p>${BOT_TYPES[k].style}</p></div></div>`).join('')}</div></div></div>`;
   }

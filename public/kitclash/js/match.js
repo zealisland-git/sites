@@ -109,8 +109,8 @@ export class Match {
     this.fighters.forEach((f, i) => {
       f.clear(); f.giveKit(this.kit);
       f.place(this.map.spawns[this.spawnIndex(i) % this.map.spawns.length]);
-      if (this.opts.attract) { // behind the menus: start close together, in view
-        const c = this.map.center, x = c[0] + (i ? 5 : -5), z = c[2] + (i ? 3 : -3), y = this.world.standY(Math.floor(x), Math.floor(z), 16, 2, 12);
+      if (this.opts.attract) { // behind the menus: face to face
+        const c = this.map.center, x = c[0] + (i ? 1.5 : -1.5), z = c[2] + (i ? -0.4 : 0.4), y = this.world.standY(Math.floor(x), Math.floor(z), 16, 2, 12);
         if (y != null) f.place({ x, y, z, yaw: Math.atan2(x - c[0], z - c[2]) });
       }
       if (f.brain) f.brain.reset();

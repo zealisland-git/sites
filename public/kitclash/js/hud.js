@@ -4,14 +4,12 @@ import { ITEMS } from './data.js';
 import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
-const C = 2 * Math.PI * 15;
 const CAUSE = { void: 'fell', fall: 'landed badly', arrow: 'was shot', bomb: 'was blown up', venom: 'was poisoned', melee: 'was knocked out', pebble: 'was knocked out' };
 
 export class Hud {
   constructor() {
     this.root = $('hud'); this.cache = {}; this.bigT = 0; this.markT = 0; this.nameT = 0;
-    this.ring = document.querySelector('#cross .ring'); this.ring.style.strokeDasharray = C;
-    this.cross = $('cross');
+    this.cross = $('cross'); this.chargeEl = $('charge');
   }
   start(match, run) {
     this.m = match; this.run = run; this.cache = {};
@@ -29,16 +27,17 @@ export class Hud {
   stop() { this.root.hidden = true; }
   set(key, val, fn) { if (this.cache[key] !== val) { this.cache[key] = val; fn(val); } }
 
-  big(text, cls = '', secs = 1.2) { const b = $('big'); b.textContent = text; b.className = 'on ' + cls; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; this.bigT = secs; }
+  big(text, cls = '', secs = 1.2) { const b = $('big'); b.textContent = text; b.className = 'on ' + cls; this.bigT = secs; }
   sub(text, secs = 2.6) { $('sub').textContent = text; $('sub').classList.add('on'); this.subT = secs; }
   feed(text) {
     const d = document.createElement('div'); d.textContent = text; $('feed').prepend(d);
     while ($('feed').children.length > 4) $('feed').lastChild.remove();
-    setTimeout(() => d.classList.add('out'), 4200); setTimeout(() => d.remove(), 4700);
+    setTimeout(() => d.remove(), 4500);
   }
   pop(text, cls) {
-    const d = document.createElement('span'); d.textContent = text; d.className = cls; d.style.left = 46 + Math.random() * 60 + 'px'; d.style.top = -20 - Math.random() * 24 + 'px';
-    $('pops').append(d); setTimeout(() => d.remove(), 800);
+    const d = document.createElement('span'); d.textContent = text; d.className = cls; d.style.top = -34 + $('pops').children.length * 26 + 'px';
+    while ($('pops').children.length > 2) $('pops').firstChild.remove();
+    $('pops').append(d); setTimeout(() => d.remove(), 550);
   }
 
   event(e) {
@@ -62,7 +61,7 @@ export class Hud {
           if (e.dmg > 0.05 && !e.target.remote) this.pop(e.dmg.toFixed(1).replace('.0', ''), e.crit ? 'crit' : ''); else if (e.crit) this.pop('critical', 'crit');
           if (me.stats.combo >= 3) this.pop('×' + me.stats.combo, 'combo');
         }
-        if (e.target === me) { $('hurt').classList.remove('on'); void $('hurt').offsetWidth; $('hurt').classList.add('on'); }
+        if (e.target === me) { $('hurt').classList.add('on'); clearTimeout(this.hurtTimer); this.hurtTimer = setTimeout(() => $('hurt').classList.remove('on'), 140); }
         break;
       case 'shieldBreak': if (e.f === me) this.sub('Your shield is down for four seconds', 2); else if (e.src === me) this.sub('Shield broken', 1.5); break;
       case 'death': {
@@ -90,13 +89,13 @@ export class Hud {
     const info = me.heldInfo();
     let k = 1, show = false;
     if (me.useKind === 'bow') { const t = me.useT / 20; k = Math.min(1, (t * t + t * 2) / 3); show = true; } else if (me.useKind === 'food') { k = me.useT / ITEMS.sunfruit.use; show = true; } else if (info && info.kind === 'melee') { k = me.charge(); show = k < 1; } else if (info && info.regen) { k = me.held().n > 0 ? 1 : me.held().regenT / info.regen; show = k < 1; }
-    this.ring.style.strokeDashoffset = C * (1 - k); this.cross.classList.toggle('busy', show); this.cross.classList.toggle('full', k >= 1);
-    this.cross.style.opacity = me.dead ? 0 : 1;
+    this.set('charge', show ? Math.max(0, Math.min(8, Math.floor(k * 8 + 0.01))) : -1, v => { this.chargeEl.hidden = v < 0; this.chargeEl.firstChild.style.width = v * 12.5 + '%'; this.chargeEl.classList.toggle('full', v >= 8); });
+    this.set('dead', me.dead, v => { this.cross.hidden = v; });
 
     const nd = !!m.mode.noDamage;
     this.set('nd', nd, v => { $('hp').hidden = v; });
     this.set('hp', Math.ceil(me.hp * 10) / 10 + '|' + Math.ceil(me.absorb * 10) / 10, () => {
-      $('hp').querySelector('.fill').style.width = me.hp / me.maxHp * 100 + '%'; $('hp').querySelector('.gold').style.width = Math.min(100, me.absorb / me.maxHp * 100) + '%';
+      $('hp').querySelector('.fill').style.width = Math.ceil(me.hp / me.maxHp * 20) * 5 + '%'; $('hp').querySelector('.gold').style.width = Math.min(100, Math.ceil(me.absorb / me.maxHp * 20) * 5) + '%';
       $('hpn').textContent = Math.max(0, Math.ceil(me.hp + me.absorb)); $('hp').classList.toggle('low', me.hp <= 6);
     });
     this.set('bar', me.inv.map(i => i.id + i.n).join() + '|' + me.sel + me.offhand + (me.shieldCd > 0), () => {
@@ -119,6 +118,6 @@ export class Hud {
       this.set('pips', m.scores.join() + m.mode.first, () => { const p = n => Array.from({ length: m.mode.first }, (_, j) => `<i class="${j < n ? 'on' : ''}"></i>`).join(''); $('pipsA').innerHTML = p(m.scores[i]); $('pipsB').innerHTML = p(m.scores[o] || 0); });
     }
     const foe = m.fighters.length === 2 ? m.fighters[1] : null;
-    this.set('foe', foe && !nd && !foe.dead ? Math.ceil(foe.hp * 4) : -1, v => { $('foe').hidden = v < 0; if (v >= 0) $('foe').querySelector('i').style.width = foe.hp / foe.maxHp * 100 + '%'; });
+    this.set('foe', foe && !nd && !foe.dead ? Math.ceil(foe.hp * 4) : -1, v => { $('foe').hidden = v < 0; if (v >= 0) $('foe').querySelector('i').style.width = Math.ceil(foe.hp / foe.maxHp * 20) * 5 + '%'; });
   }
 }
