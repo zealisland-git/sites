@@ -12,10 +12,12 @@
 // /api/brain-blast/* saves Brain Blast Arena progress: see brain-blast.js.
 // /api/amc8/* keeps the online copy of the AMC 8 Prep site's practice results: see amc8.js.
 // /api/tumbletail/* lets Tumbletail players pat and gift each other: see tumbletail.js.
+// /api/kitclash/* passes connection details between two Kitclash players: see kitclash.js.
 
 import { brainBlast } from './brain-blast.js';
 import { amc8 } from './amc8.js';
 import { tumbletail } from './tumbletail.js';
+import { kitclash } from './kitclash.js';
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -242,6 +244,9 @@ export default {
         return fail(500, 'Something went wrong in the Town Square. Your pet is still saved on this device.');
       }
     }
+    // kitclash() catches its own errors
+    const kc = /^\/api\/kitclash\/(.+)$/.exec(url.pathname);
+    if (kc) return kitclash(request, env, kc[1].replace(/\/+$/, ''));
     if (url.pathname.startsWith('/api/')) return fail(404, 'Unknown API.');
     // Anything else: serve the static site as usual.
     return env.ASSETS.fetch(request);

@@ -1,0 +1,296 @@
+// Ties everything together: input, the game loop, starting and finishing matches.
+
+import { View } from './render.js';
+import { Match } from './match.js';
+import { Save, COLORS } from './save.js';
+import { Sound } from './audio.js';
+import { UI } from './ui.js';
+import { Hud } from './hud.js';
+import { FriendLink } from './net.js';
+import { MODES, MODE_KEYS, DIFFICULTY, pickBot, rankedSkill } from './data.js';
+
+const TICK = 1 / 20;
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+
+class App {
+  constructor() {
+    this.save = new Save();
+    this.sound = new Sound(this.save.d.settings);
+    this.canvas = document.getElementById('view');
+    this.view = new View(this.canvas, this.save.d.settings);
+    this.hud = new Hud();
+    this.ui = new UI(this);
+    this.match = null; this.run = null; this.friend = null;
+    this.playing = false; this.paused = false; this.locked = false; this.noLock = false; this.lockFails = 0;
+    this.keys = new Set(); this.mouse = { l: false, r: false }; this.clicks = 0; this.wheel = 0; this.tapW = 0; this.dblSprint = false; this.selReq = -1;
+    this.acc = 0; this.last = performance.now();
+    this.bindInput();
+    window.addEventListener('resize', () => this.view.resize());
+    this.attract();
+    this.ui.show(this.save.d.seenHelp ? 'home' : 'home');
+    if (this.save.leftEarly) { const l = this.save.leftEarly; this.ui.toast(`You left a ranked ${MODES[l.mode].name} match, so it counted as a loss (${l.delta} points).`); }
+    requestAnimationFrame(t => this.frame(t));
+  }
+
+  // ---------------------------------------------------------------- matches
+  attract() { // two bots spar behind the menus
+    const maps = ['flat', 'terraces', 'crossways', 'colonnade'], map = pickOf(maps);
+    this.match = new Match({ mode: 'classic', map, attract: true, fighters: [pickBot(0.6), pickBot(0.6)] });
+    this.run = null; this.playing = false; this.paused = false;
+    this.view.setMatch(this.match); this.hud.stop();
+  }
+  me() { const c = COLORS[this.save.d.color]; return { kind: 'player', name: 'You', color: c[0], accent: c[1], crest: 'plume' }; }
+  begin(run, opts) {
+    this.run = run;
+    this.match = new Match(opts);
+    this.view.setMatch(this.match);
+    this.hud.start(this.match, run);
+    this.playing = true; this.paused = false; this.acc = 0; this.clicks = 0; this.selReq = -1; this.mouse.l = this.mouse.r = false;
+    this.ui.show('none');
+    this.lock();
+  }
+  rollMap(k, want) { const m = MODES[k].maps; return want && want !== 'any' && m.includes(want) ? want : pickOf(m); }
+  playCasual(k, want) {
+    if (!this.save.owns(k)) return;
+    if (!want) want = k === 'classic' ? 'flat' : 'any';
+    const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, sk = () => a + Math.random() * (b - a);
+    const { fighters, waveSpecs, skill } = this.lineup(k, sk);
+    this.begin({ kind: 'casual', mode: k, want, diff, skill }, { mode: k, map: this.rollMap(k, want), fighters, waveSpecs });
+  }
+  playRanked(k) {
+    if (!this.save.d.ranked || !this.save.owns(k)) return;
+    const rp = this.save.rank(k).rp;
+    const { fighters, waveSpecs, skill } = this.lineup(k, () => rankedSkill(rp));
+    this.save.startRanked(k, skill);
+    this.begin({ kind: 'ranked', mode: k, skill }, { mode: k, map: this.rollMap(k), fighters, waveSpecs, ranked: true });
+  }
+  lineup(k, sk) {
+    const m = MODES[k], bots = [];
+    let waveSpecs = null;
+    if (m.waves) {
+      const base = sk();
+      waveSpecs = Array.from({ length: m.waves }, (_, i) => pickBot(Math.max(0.02, Math.min(1, base * (0.55 + i * 0.16) - 0.06 + i * 0.02))));
+      bots.push(waveSpecs[0]);
+      return { fighters: [this.me(), ...bots], waveSpecs, skill: base };
+    }
+    const n = m.bots || 1;
+    for (let i = 0; i < n; i++) bots.push(pickBot(n > 1 ? sk() * 0.8 : sk()));
+    return { fighters: [this.me(), ...bots], waveSpecs, skill: bots.reduce((s, b) => s + b.skill, 0) / n };
+  }
+  playTraining() {
+    const bot = pickBot(0.3, Math.random, 'strafer'); bot.name = 'Training bot'; bot.color = '#8fc95a'; bot.accent = '#f1ffd9'; bot.crest = 'leaf';
+    this.begin({ kind: 'training' }, { mode: 'training', map: 'flat', fighters: [this.me(), bot], training: { ...this.save.d.training } });
+  }
+  trainingChanged() { if (this.match && this.match.training) Object.assign(this.match.training, this.save.d.training); }
+  again() {
+    const r = this.last_;
+    if (!r) return this.ui.show('home');
+    if (r.kind === 'ranked') this.playRanked(r.mode); else if (r.kind === 'friend') this.ui.show('friend'); else this.playCasual(r.mode, r.want);
+  }
+
+  // the match is over: hand out points and show the result
+  finish() {
+    const m = this.match, run = this.run, won = m.winner === m.me, loseAnyway = ['gauntlet', 'rumble'].includes(m.modeKey), draw = !m.winner && !loseAnyway;
+    this.playing = false; this.last_ = run;
+    this.unlock(); this.hud.stop();
+    const other = m.fighters[1];
+    let award = null, rank = null;
+    const flawless = won && m.mode.first > 1 && m.scores[1 - m.idx(m.me)] === 0;
+    if (run.kind === 'ranked') rank = this.save.rankedResult(run.mode, won, run.skill, draw);
+    award = this.save.award({ mode: run.mode, won, draw, ranked: run.kind === 'ranked', friend: run.kind === 'friend', difficulty: run.diff || 'normal', flawless, botSkill: run.skill || 0 });
+    if (rank && rank.to.index > rank.from.index) this.sound.ui('rankup');
+    const who = m.modeKey === 'rumble' ? 'Against four bots' : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
+    this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
+    const keep = this.match; setTimeout(() => { if (this.match === keep && !this.playing) this.attract(); }, 250);
+  }
+  leave() {
+    const run = this.run;
+    this.playing = false; this.paused = false; this.unlock();
+    if (run && run.kind === 'ranked') { const r = this.save.rankedResult(run.mode, false, run.skill); this.save.award({ mode: run.mode, won: false }); this.ui.toast(`You left, so it counted as a loss (${r.delta} ranked points).`); }
+    if (run && run.kind === 'friend') this.stopFriend();
+    this.attract();
+    this.ui.show(run && run.kind === 'training' ? 'training' : run && run.kind === 'ranked' ? 'ranked' : 'home');
+  }
+
+  // ---------------------------------------------------------------- friend duels
+  newLink(isHost) {
+    this.stopFriend();
+    const link = new FriendLink(isHost);
+    this.friend = { link, isHost, phase: isHost ? 'hosting' : 'joining', code: null };
+    link.on(m => { if (this.friend && this.friend.link === link) this.onFriend(m); });
+    return link;
+  }
+  async hostFriend() {
+    if (!window.RTCPeerConnection) { this.ui.show('friend', { error: 'This browser cannot connect to another player.' }); return; }
+    const link = this.newLink(true); this.ui.show('friend');
+    try { await link.host(code => { if (this.friend && this.friend.link === link) { this.friend.code = code; if (this.ui.screen === 'friend') this.ui.refresh(); } }); } catch (e) { this.friendError(link, e); }
+  }
+  async joinFriend(raw) {
+    const code = String(raw || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (code.length !== 8) { this.ui.show('friend', { error: 'A code has eight letters and numbers.' }); return; }
+    if (!window.RTCPeerConnection) { this.ui.show('friend', { error: 'This browser cannot connect to another player.' }); return; }
+    const link = this.newLink(false); this.ui.show('friend');
+    try {
+      await link.join(code);
+      setTimeout(() => { if (!link.open && !link.closed) this.friendError(link, new Error('Could not connect the two computers. Some networks block this; try another network.')); }, 20000);
+    } catch (e) { this.friendError(link, e); }
+  }
+  friendError(link, e) {
+    if (!this.friend || this.friend.link !== link) return;
+    this.stopFriend();
+    if (this.ui.screen === 'friend') this.ui.show('friend', { error: e.message || 'Could not connect.' });
+  }
+  stopFriend() { if (this.friend) { const l = this.friend.link; this.friend = null; l.close(); } }
+  startFriend(k) {
+    const f = this.friend; if (!f || !f.link.open || !this.save.owns(k)) return;
+    const map = this.rollMap(k, k === 'classic' ? pickOf(MODES.classic.maps) : 'any');
+    f.link.send({ t: 'start', mode: k, map, color: this.save.d.color });
+    this.beginFriend(k, map, f.theirColor);
+  }
+  beginFriend(k, map, theirColor) {
+    const f = this.friend, c = COLORS[theirColor] || COLORS[1];
+    const them = { kind: 'remote', name: 'Friend', color: c[0], accent: c[1], crest: 'plume' };
+    f.link.latest = null; f.phase = 'ready';
+    this.begin({ kind: 'friend', mode: k }, { mode: k, map, fighters: [this.me(), them], net: f.link, host: f.isHost });
+  }
+  onFriend(m) {
+    const f = this.friend;
+    if (m.t === '_open') { f.phase = 'ready'; f.link.send({ t: 'hello', color: this.save.d.color }); if (this.ui.screen === 'friend') this.ui.refresh(); this.sound.ui('unlock'); return; }
+    if (m.t === '_lost') {
+      this.friend = null;
+      if (this.playing && this.run && this.run.kind === 'friend') { this.playing = false; this.unlock(); this.attract(); this.ui.show('friend', { error: 'Your friend disconnected.' }); } else if (this.ui.screen === 'friend') this.ui.show('friend', { error: 'The connection was lost.' });
+      return;
+    }
+    if (m.t === 'hello') { f.theirColor = Math.floor(+m.color) || 0; return; }
+    if (m.t === 'start' && !f.isHost) {
+      if (!MODES[m.mode] || !MODES[m.mode].friend || !MODES[m.mode].maps.includes(m.map)) return;
+      f.theirColor = Math.floor(+m.color) || 0;
+      if (this.playing && this.run.kind !== 'friend') this.leave();
+      if (this.friend) this.beginFriend(m.mode, m.map, f.theirColor);
+      return;
+    }
+    if (this.playing && this.run && this.run.kind === 'friend') this.match.onNet(m);
+  }
+
+  // ---------------------------------------------------------------- input
+  lock() {
+    if (this.noLock) return;
+    const c = this.canvas;
+    const ask = o => { try { return c.requestPointerLock(o); } catch { return undefined; } };
+    const p = ask({ unadjustedMovement: true });
+    if (p && p.catch) p.catch(err => {
+      if (err && err.name === 'NotSupportedError') { const q = ask(); if (q && q.catch) q.catch(() => this.askClick()); } else this.askClick();
+    });
+  }
+  askClick() { if (this.playing && !this.locked) { this.lockFails++; this.paused = this.run.kind !== 'friend'; this.ui.show('click'); } }
+  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  resume() {
+    if (!this.playing) return;
+    this.paused = false; this.ui.show('none'); this.keys.clear(); this.mouse.l = this.mouse.r = false; this.clicks = 0;
+    this.lock();
+  }
+  pause() {
+    if (!this.playing || this.ui.screen === 'pause') return;
+    this.paused = this.run.kind !== 'friend';
+    this.keys.clear(); this.mouse.l = this.mouse.r = false; this.clicks = 0;
+    this.ui.show('pause');
+  }
+  get active() { return this.playing && !this.paused && (this.locked || this.noLock) && this.ui.el.hidden; }
+
+  bindInput() {
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.canvas;
+      if (!this.locked && this.playing && this.match.state !== 'over' && this.ui.el.hidden) this.pause();
+    });
+    document.addEventListener('pointerlockerror', () => this.askClick());
+    document.addEventListener('mousemove', e => {
+      if (!this.active || !this.match.me || this.match.me.dead) return;
+      let dx = e.movementX, dy = e.movementY;
+      if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return; // ignore the odd browser glitch
+      const s = 0.0022 * this.save.d.settings.sens * (this.match.me.useKind === 'bow' ? 0.8 : 1), f = this.match.me;
+      f.yaw -= dx * s; f.pitch -= dy * s * (this.save.d.settings.invert ? -1 : 1);
+      f.pitch = Math.max(-1.56, Math.min(1.56, f.pitch));
+    });
+    document.addEventListener('mousedown', e => {
+      if (!this.active) return;
+      e.preventDefault();
+      if (e.button === 0) { this.mouse.l = true; this.clicks++; }
+      if (e.button === 2) this.mouse.r = true;
+    });
+    document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
+    document.addEventListener('contextmenu', e => { if (this.playing) e.preventDefault(); });
+    document.addEventListener('wheel', e => { if (this.active) { this.wheel += Math.sign(e.deltaY); e.preventDefault(); } }, { passive: false });
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Escape' && this.playing) {
+        if (this.ui.screen === 'pause') { if (this.noLock) this.resume(); } else if (this.noLock || !this.locked) this.pause();
+        return;
+      }
+      if (!this.active) return;
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Backspace'].includes(e.code) || (!e.metaKey && !e.ctrlKey && e.key.length === 1)) e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'KeyW') { const now = performance.now(); if (now - this.tapW < 260) this.dblSprint = true; this.tapW = now; }
+      this.keys.add(e.code);
+      const d = /^Digit([1-9])$/.exec(e.code); if (d) this.selReq = +d[1] - 1;
+    });
+    window.addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyW') this.dblSprint = false; });
+    window.addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; if (this.playing && this.match.state !== 'over' && this.ui.el.hidden) this.pause(); });
+    window.addEventListener('beforeunload', e => { if (this.playing && this.run && this.run.kind === 'ranked' && this.match.state !== 'over') { e.preventDefault(); e.returnValue = ''; } });
+  }
+  readInput() {
+    const f = this.match.me; if (!f) return;
+    const k = this.keys, i = f.input, on = this.active;
+    i.f = on ? (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) : 0;
+    i.s = on ? (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) : 0;
+    i.jump = on && k.has('Space');
+    i.sneak = on && k.has('KeyC');
+    i.sprint = on && (k.has('ShiftLeft') || k.has('ShiftRight') || this.dblSprint || this.save.d.settings.autoSprint);
+    i.use = on && (this.mouse.r || k.has('KeyE'));
+    i.attackHeld = on && this.mouse.l;
+    i.attack = on ? Math.min(1, this.clicks) : 0; this.clicks = 0;
+    if (this.wheel && f.inv.length) { i.sel = ((f.sel + Math.sign(this.wheel)) % f.inv.length + f.inv.length) % f.inv.length; this.wheel = 0; }
+    if (this.selReq >= 0) { i.sel = this.selReq; this.selReq = -1; }
+  }
+
+  // ---------------------------------------------------------------- loop
+  step() { // one game tick
+    const m = this.match;
+    if (this.playing) this.readInput();
+    if (m.me) { m.me.pyaw = m.me.yaw; m.me.ppitch = m.me.pitch; }
+    m.tick();
+    const ev = m.events; m.events = [];
+    for (const e of ev) {
+      this.view.event(e);
+      if (!this.playing) { if (e.t === 'finished') setTimeout(() => { if (!this.playing && this.match === m) this.attract(); }, 1500); continue; }
+      this.sound.event(e, m); this.hud.event(e);
+      if (e.t === 'finished') { this.finish(); return; }
+    }
+  }
+  frame(now) {
+    requestAnimationFrame(t => this.frame(t));
+    const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
+    if (this.active && this.match.me && !this.match.me.dead) { // the arrow keys also turn the view
+      const k = this.keys, f = this.match.me, s = 2.6 * this.save.d.settings.sens * dt;
+      f.yaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * s;
+      f.pitch = Math.max(-1.56, Math.min(1.56, f.pitch + ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * s * 0.7));
+    }
+    if (!this.paused) {
+      this.acc += dt;
+      let n = 0;
+      while (this.acc >= TICK && n++ < 6) { this.acc -= TICK; this.step(); if (this.paused) break; }
+      if (n >= 6) this.acc = 0;
+    }
+    const a = Math.min(1, this.acc / TICK);
+    this.view.draw(a, this.paused ? 0 : dt, { mode: this.playing ? 'first' : 'orbit' });
+    if (this.playing) this.hud.draw(dt);
+  }
+}
+
+function start() {
+  let ok = false;
+  try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch { ok = false; }
+  if (!ok) { document.getElementById('ui').innerHTML = '<div class="panel narrow"><h1>Kitclash</h1><p class="lead">This browser cannot show 3D graphics (WebGL 2), which the game needs. Try a current version of Chrome, Edge, Firefox or Safari.</p></div>'; return; }
+  const app = new App();
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.kc = app; // for local testing only
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) app.ui.toast('Kitclash needs a keyboard and a mouse or trackpad.');
+}
+start();

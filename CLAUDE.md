@@ -55,6 +55,10 @@ Do not touch other sites' folders unless asked.
   can pat and gift coins to each other. It is opt-in, has no typed text (nicknames and messages are list
   positions), and the game works without it. Keep the lists in `public/tumbletail/js/data.js` (`NAME_A`, `NAME_B`,
   `STICKERS`, `GIFT_AMOUNTS`) in step with the limits in the Worker file.
+  Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
+  between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
+  six minutes. Progress is kept in the browser (`localStorage`). Its game rules (`world.js`, `physics.js`, `data.js`,
+  `match.js`, `bots.js`) have no drawing code, so they can be run outside a browser to test bots and balance.
 - Pages call the API with relative URLs, e.g. `new URL('../api/ascii-art/', location.href)`
   (the AMC 8 site, on another origin, uses the full URL).
 - API responses must send `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`
