@@ -1,0 +1,33 @@
+export const ITEMS = {
+  // 消耗品
+  jinchuang: { name: '金创药', kind: 'use', price: 60, eff: { heal: 0.4 }, desc: '回复四成气血。' },
+  jiuhua: { name: '九花玉露丸', kind: 'use', price: 140, eff: { heal: 0.6, healMp: 25 }, desc: '桃花岛灵药，回复六成气血与 25 点内力。' },
+  heiyu: { name: '黑玉断续膏', kind: 'use', price: 110, eff: { heal: 0.3, cleanse: true }, desc: '接骨续筋，回复三成气血并解除异状。' },
+  nverhong: { name: '女儿红', kind: 'use', price: 120, eff: { gauge: 2, healMp: 10 }, desc: '喝一碗，侠气 +2。' },
+  xueshen: { name: '雪参玉蟾丸', kind: 'use', price: 260, eff: { heal: 1, healMp: 60, cleanse: true }, desc: '海大富都要省着吃的药，回满气血。' },
+  baoming: { name: '天王保命丹', kind: 'use', price: 220, eff: { revive: 0.5 }, desc: '救起三格内一名倒下的同伴，回复一半气血。' },
+  // 宝物
+  qingtong_jian: { name: '百炼青锋', kind: 'eq', price: 180, atk: 3, desc: '攻 +3。' },
+  tiexin: { name: '镔铁护心镜', kind: 'eq', price: 180, def: 4, desc: '防 +4。' },
+  qingyun: { name: '踏云靴', kind: 'eq', price: 260, mov: 1, desc: '移动 +1。' },
+  yuanyang: { name: '鸳鸯刀', kind: 'eq', price: 360, atk: 3, def: 3, desc: '刀上刻着“仁者无敌”。攻 +3，防 +3。' },
+  ruanwei: { name: '软猬甲', kind: 'eq', def: 5, thorns: 0.18, desc: '防 +5，近身攻击者被反刺 18%。' },
+  zhenwu: { name: '真武剑', kind: 'eq', atk: 3, def: 5, desc: '武当镇山之剑。攻 +3，防 +5。' },
+  yitian: { name: '倚天剑', kind: 'eq', atk: 7, crit: 8, desc: '攻 +7，会心 +8。' },
+  tulong: { name: '屠龙刀', kind: 'eq', atk: 10, agi: -2, desc: '攻 +10，身法 −2。' },
+  junzi: { name: '君子剑', kind: 'eq', atk: 4, agi: 3, desc: '攻 +4，身法 +3。' },
+  shunv: { name: '淑女剑', kind: 'eq', atk: 4, eva: 6, desc: '攻 +4，闪避 +6。' },
+  lingbo: { name: '凌波帛卷', kind: 'eq', mov: 1, eva: 8, desc: '移动 +1，闪避 +8。' },
+  shenmu: { name: '神木王鼎', kind: 'eq', atk: 3, immune: ['poison'], desc: '攻 +3，免疫中毒。' },
+  shenghuo: { name: '圣火令', kind: 'eq', atk: 4, def: 4, desc: '攻 +4，防 +4。' },
+  kuihua: { name: '葵花宝典残页', kind: 'eq', agi: 8, eva: 6, desc: '身法 +8，闪避 +6。扉页第一句话已被令狐冲用酒渍盖住。' },
+  duanchang: { name: '断肠草', kind: 'eq', hp: 20, immune: ['poison'], desc: '以毒攻毒。气血 +20，免疫中毒。' },
+  hudao: { name: '胡家刀谱', kind: 'eq', atk: 5, crit: 10, desc: '攻 +5，会心 +10。' },
+  wuyi: { name: '乌蚕衣', kind: 'eq', def: 7, hp: 15, desc: '丁典留下的。防 +7，气血 +15。' },
+  yijin: { name: '易筋经', kind: 'eq', regen: 0.06, mp: 20, desc: '每次行动回复 6% 气血，内力 +20。' },
+  wumu: { name: '武穆遗书', kind: 'eq', startGauge: 2, def: 3, desc: '开战侠气 +2，防 +3。' },
+  jiuyin: { name: '九阴真经', kind: 'eq', atk: 5, regen: 0.04, desc: '攻 +5，每次行动回复 4% 气血。' },
+  jinshe: { name: '金蛇剑', kind: 'eq', atk: 6, crit: 12, desc: '攻 +6，会心 +12。' },
+  yupei: { name: '侠客赏善令', kind: 'eq', atk: 5, def: 5, agi: 2, desc: '攻 +5，防 +5，身法 +2。' },
+};
+export const SHOP_BASE = ['jinchuang', 'heiyu', 'nverhong', 'jiuhua', 'baoming', 'qingtong_jian', 'tiexin', 'qingyun', 'yuanyang', 'xueshen'];
