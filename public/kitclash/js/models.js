@@ -1,6 +1,7 @@
 // Original voxel models: the visor-helmet fighters and every item, built out of small cubes.
 
 import * as THREE from 'three';
+import { SKIN_COLORS } from './rewards.js';
 
 const U = 0.05; // edge of one model cube, in blocks
 const lin = v => Math.pow(v, 2.2);
@@ -64,7 +65,12 @@ function itemVox(id, opt = 0) {
   switch (id) {
     case 'blade':
       v.box(0, -2, 0, 0, 1, 0, WOOD).set(0, -1, 0, WOOD_D).set(0, 1, 0, WOOD_D).box(-1, -3, 0, 1, -3, 0, GOLD).box(-3, 2, 0, 3, 2, 0, GOLD).box(-1, 2, -1, 1, 2, 1, GOLD_D).set(-3, 3, 0, GOLD_D).set(3, 3, 0, GOLD_D);
-      v.box(-1, 3, 0, 1, 13, 0, STEEL).box(0, 3, 0, 0, 12, 0, STEEL_D).box(1, 3, 0, 1, 13, 0, EDGE).set(0, 14, 0, STEEL).set(1, 14, 0, EDGE).set(1, 15, 0, EDGE);
+      {
+        const [a, d, e] = SKIN_COLORS[opt] || SKIN_COLORS.steel;
+        v.box(-1, 3, 0, 1, 13, 0, a).box(0, 3, 0, 0, 12, 0, d).box(1, 3, 0, 1, 13, 0, e).set(0, 14, 0, a).set(1, 14, 0, e).set(1, 15, 0, e);
+        if (opt === 'candy') for (let y = 3; y <= 13; y++) for (let x = -1; x <= 1; x++) v.set(x, y, 0, (x + y) % 4 < 2 ? '#e4484b' : '#ffffff');
+        if (opt === 'rainbow') for (let y = 3; y <= 13; y++) v.box(-1, y, 0, 0, y, 0, ['#ff5d5d', '#ff9d3d', '#ffe45c', '#63d471', '#4fb3ff', '#8f7be0'][Math.floor((y - 3) / 2) % 6]);
+      }
       break;
     case 'axe':
       v.box(0, -4, 0, 0, 11, 0, WOOD); for (let y = -4; y < 6; y += 3) v.set(0, y, 0, WOOD_D);
@@ -127,6 +133,19 @@ export function cubeGeometry() { return cached('cube', () => new THREE.BoxGeomet
 export function flashModel(color) { // the blocky flash of an explosion
   return new THREE.Mesh(cached('flash', () => new Vox().ball(0, 0, 0, 4.3, 4.3, 4.3, '#ffffff').geometry(0.5, 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }));
 }
+export function crateModel() {
+  const g = new THREE.Group();
+  g.add(solid(cached('crate', () => {
+    // purple planks, teal straps and a white bolt
+    const v = new Vox().box(-7, 0, -6, 7, 10, 6, '#7d63b5');
+    for (const y of [3, 7]) v.box(-7, y, -6, 7, y, -6, '#5a4a8c').box(-7, y, 6, 7, y, 6, '#5a4a8c').box(-7, y, -6, -7, y, 6, '#5a4a8c').box(7, y, -6, 7, y, 6, '#5a4a8c');
+    v.box(-6, 11, -5, 6, 11, 5, '#9a80d4').box(-4, 12, -5, 4, 12, 5, '#9a80d4');
+    for (const x of [-5, 5]) v.box(x, 0, -7, x, 11, -7, '#39b7a5').box(x, 0, 7, x, 11, 7, '#39b7a5').box(x, 11, -6, x, 12, 6, '#39b7a5');
+    ['..##', '.##.', '####', '.##.', '##..', '#...'].forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') for (const z of [-7, 7]) v.set((x - 1.5) * (z < 0 ? -1 : 1) - 0.5, 8 - y, z, '#fff6d6'); }));
+    return v.geometry(0.06);
+  })));
+  return g;
+}
 export function handModel(main, accent) {
   const g = new THREE.Group();
   g.add(solid(cached('hand' + main + accent, () => {
@@ -147,6 +166,13 @@ function crest(v, kind, main, accent, dark) {
   if (kind === 'scope') v.box(5, 1, -8, 7, 3, -3, accent).box(6, 2, -9, 6, 2, -9, '#ff5a5f');
   if (kind === 'horns') for (const k of [-1, 1]) for (let i = 0; i < 5; i++) v.box(k * (5 + (i >> 1)), 5 + i, -1, k * (5 + (i >> 1)), 6 + i, i < 2 ? 1 : 0, accent);
   if (kind === 'horns2') for (const k of [-1, 1]) { for (let i = 0; i < 5; i++) v.box(k * (3 + i), 7 + (i >> 1), 0, k * (3 + i), 8 + (i >> 1), 1, k < 0 ? accent : dark); v.box(k * 8 - (k > 0 ? 0 : 1), 10, 0, k * 8 + (k > 0 ? 1 : 0), 11, 1, '#f7c548'); }
+  if (kind === 'mohawk') for (let z = -4; z <= 6; z++) v.box(0, 7, z, 0, 10 - (Math.abs(z - 1) > 3 ? 1 : 0), z, z % 2 ? accent : '#ff5d8f');
+  if (kind === 'ears') for (const k of [-1, 1]) { v.box(k * 4, 7, -1, k * 4, 10, 0, accent).box(k * 3, 7, -1, k * 3, 9, 0, accent).box(k * 5, 6, -1, k * 5, 8, 0, accent).set(k * 4, 8, -2, '#ff9dbd'); }
+  if (kind === 'cone') { for (let i = 0; i < 7; i++) { const w = 3 - (i >> 1); v.box(-w, 9 + i, -w, w, 9 + i, w, i === 2 || i === 3 ? '#ffffff' : '#ff7a2e'); } v.box(-4, 8, -4, 4, 8, 4, '#ff7a2e'); }
+  if (kind === 'flower') { v.box(-2, 8, -2, 2, 10, 2, '#b5633a').box(0, 11, 0, 0, 14, 0, '#5aa84c').set(1, 12, 0, '#77c65a').box(-1, 15, 0, 1, 15, 0, '#ff5d8f').box(0, 14, 0, 0, 16, 0, '#ff5d8f').set(0, 15, -1, '#ffe45c').set(0, 15, 0, '#ffe45c'); }
+  if (kind === 'antenna') { v.box(0, 8, 0, 0, 13, 0, dark).box(-1, 14, -1, 1, 16, 1, '#ff5a5f').box(-2, 8, -2, 2, 8, 2, dark); }
+  if (kind === 'tophat') { v.box(-5, 8, -5, 5, 8, 5, '#2f3048').box(-3, 9, -3, 3, 15, 3, '#2f3048').box(-3, 10, -3, 3, 11, 3, accent); }
+  if (kind === 'crown') { v.box(-4, 8, -4, 4, 9, 4, '#f2bd2e'); v.box(-3, 9, -3, 3, 11, 3, null); for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [0, -4], [0, 4], [-4, 0], [4, 0]]) v.box(x, 10, z, x, 12, z, '#f7d35a'); v.set(0, 9, -5, '#ff5a5f').set(-3, 9, -5, '#5aa4f5').set(3, 9, -5, '#63d471'); }
   if (kind === 'halo') v.ring(11, 4.6, accent);
 }
 export function fighterModel(color, accent, kind) {
@@ -223,8 +249,16 @@ export function poseFighter(view, f) {
   R.position.set(0.4, 0.76, -0.16 - sw * 0.08); R.rotation.set(0, 0, 0);
   L.position.set(-0.4, 0.74, -0.1 + sw * 0.08); L.rotation.set(0, 0, 0);
   if (swing) { R.position.x -= swing * 0.3; R.position.y += swing * 0.22; R.position.z -= swing * 0.42; R.rotation.x = -swing * 0.9; R.rotation.z = swing * 0.5; }
+  if (f.boss) {
+    if (f.pose === 'slam') { R.position.set(0.5, 1.75, -0.1); L.position.set(-0.5, 1.75, -0.1); } else if (f.pose === 'charge') { R.position.set(0.34, 0.8, -0.6); L.position.set(-0.34, 0.8, -0.6); body.rotation.x = -0.35; } else if (f.pose === 'throw') { R.position.set(0.5, 1.4, 0.25); L.position.set(-0.4, 1.0, -0.45); } else if (f.pose === 'stun') { body.rotation.x = 0.3; R.position.set(0.5, 0.45, 0); L.position.set(-0.5, 0.45, 0); head.rotation.z = 0.35; }
+    if (f.pose !== 'stun') head.rotation.z = 0;
+  }
   if (f.useKind === 'bow') { R.position.set(0.1, 1.08, -0.5); L.position.set(0.12, 1.06, -0.2); R.rotation.x = f.pitch; } else if (f.useKind === 'food') { R.position.set(0.1, 1.12, -0.42); R.rotation.x = 0.6; } else if (f.useKind === 'shield') { L.position.set(-0.12, 0.86, -0.46); }
   const hurt = f.hurtT > 6 ? 0.5 : 0;
-  view.mat.emissive.setRGB(hurt, hurt * 0.1, hurt * 0.08);
+  if (hurt) view.mat.emissive.setRGB(hurt, hurt * 0.1, hurt * 0.08);
+  else if (f.boss && f.guarded) view.mat.emissive.setRGB(0.05, 0.16, 0.3);
+  else if (f.enraged) view.mat.emissive.setRGB(0.22, 0.02, 0);
+  else if (f.mightT > 0) view.mat.emissive.setRGB(0.25, 0.16, 0);
+  else view.mat.emissive.setRGB(0, 0, 0);
 }
 export const bowStage = f => (f.useKind === 'bow' ? 1 + Math.min(2, Math.floor(f.useT / 10)) : 0);

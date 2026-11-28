@@ -4,7 +4,7 @@
 export const B = {
   AIR: 0, BARRIER: 1,
   FLOOR_A: 2, FLOOR_B: 3, TRIM: 4, WALL: 5, CAP: 6, PILLAR: 7, ACCENT: 8, ROCK: 9, ROCK_DARK: 10, LAMP: 11,
-  SLAB: 12, SLAB_ACCENT: 13,
+  SLAB: 12, SLAB_ACCENT: 13, ICE: 14, BOUNCE: 15,
   TEAM_A: 20, TEAM_B: 21,      // blocks players place: the only ones that can be broken
   PAD_A: 22, PAD_B: 23,        // goals
   ISLE_A: 24, ISLE_B: 25,
@@ -217,6 +217,7 @@ const THEMES = {
   },
 };
 const COMMON_COLORS = {
+  14: '#bfe9ff', 15: '#ff6fae',
   20: '#ff7a45', 21: '#3f8cff', 22: '#ff5436', 23: '#2d6dff', 24: '#f3c9a5', 25: '#a9c8f5', 30: '#7fd0e8', 31: '#5fb9dc', 32: '#ff6a3d',
 };
 for (const t of Object.values(THEMES)) t.colors = { ...COMMON_COLORS, ...t.colors };
@@ -383,6 +384,43 @@ const BUILD = {
       buildMinX: 2, buildMaxX: 59,
     };
   },
+  pond() { // a frozen lake: no grip in the middle
+    const w = walledBase(42), c = 20.5;
+    for (let z = 1; z < 41; z++) for (let x = 1; x < 41; x++) {
+      const r = Math.hypot(x - c, z - c);
+      if (r < 14 + Math.sin(x * 0.7) * 1.2 + Math.cos(z * 0.6) * 1.2) w.set(x, 7, z, B.ICE);
+    }
+    for (const [x, z] of [[20, 20], [21, 20], [20, 21], [21, 21]]) w.set(x, 7, z, B.TRIM);
+    for (const [x, z] of [[10, 10], [31, 10], [10, 31], [31, 31]]) { w.fill(x, 8, z, x, 10, z, B.PILLAR); w.set(x, 11, z, B.LAMP); }
+    return { world: w, spawns: ringSpawns(21, 12, 8), center: [21, 8, 21], radius: 18, theme: THEMES.frost };
+  },
+  bounce() { // trampolines, and platforms only they can reach
+    const w = walledBase(42, 6), c = 20.5;
+    for (const [x, z] of [[8, 8], [32, 8], [8, 32], [32, 32], [20, 12], [20, 28], [12, 20], [28, 20]]) w.fill(x, 7, z, x + 1, 7, z + 1, B.BOUNCE);
+    for (const [x, z] of [[14, 14], [26, 14], [14, 26], [26, 26]]) { w.fill(x - 1, 10, z - 1, x + 2, 10, z + 2, B.CAP); w.fill(x, 10, z, x + 1, 10, z + 1, B.ACCENT); w.fill(x, 8, z, x + 1, 9, z + 1, B.PILLAR); }
+    w.fill(18, 11, 18, 23, 11, 23, B.TRIM); w.fill(20, 11, 20, 21, 11, 21, B.BOUNCE);
+    return { world: w, spawns: ringSpawns(21, 16, 8), center: [21, 8, 21], radius: 18, theme: THEMES.mint, c };
+  },
+  icering() { // Ring Out on ice
+    const w = new World(40, 26, 40), c = 19.5;
+    for (let z = 0; z < 40; z++) for (let x = 0; x < 40; x++) {
+      const r = Math.hypot(x - c, z - c);
+      if (r <= 10.2) { w.set(x, 13, z, r > 9.2 ? B.TRIM : r < 2.2 ? B.FLOOR_A : B.ICE); for (let k = 1; k < 6; k++) if (r <= 10.2 * (1 - (k / 6) ** 1.3)) w.set(x, 13 - k, z, (x + z * 3 + k) % 4 ? B.ROCK : B.ROCK_DARK); }
+    }
+    return { world: w, spawns: ringSpawns(20, 6, 14), center: [20, 14, 20], radius: 10, voidY: 3, theme: THEMES.frost };
+  },
+  pit() { // the boss arena: a big round floor ringed by a high wall, with stones to hide behind
+    const w = new World(48, 28, 48), c = 23.5;
+    underside(w, 0, 0, 47, 47, 6, 6, true);
+    for (let z = 0; z < 48; z++) for (let x = 0; x < 48; x++) {
+      const r = Math.hypot(x - c, z - c);
+      if (r > 23.6) continue;
+      w.set(x, 7, z, r > 20 ? B.TRIM : Math.abs(r - 8) < 0.6 || Math.abs(r - 15) < 0.6 ? B.ACCENT : ((Math.floor(x / 2) + Math.floor(z / 2)) & 1 ? B.FLOOR_A : B.FLOOR_B));
+      if (r > 21.6) { w.fill(x, 8, z, x, 12, z, B.WALL); w.set(x, 13, z, B.CAP); for (let y = 14; y < 28; y++) w.set(x, y, z, B.BARRIER); }
+    }
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3, x = Math.round(c + Math.cos(a) * 13), z = Math.round(c + Math.sin(a) * 13); w.fill(x, 8, z, x + 1, 10, z + 1, B.PILLAR); w.fill(x, 11, z, x + 1, 11, z + 1, B.CAP); }
+    return { world: w, spawns: ringSpawns(24, 11, 8), center: [24, 8, 24], radius: 21, theme: THEMES.ember };
+  },
   crumble() {
     const w = new World(34, 30, 34), c = 16.5;
     for (const [y, r0] of [[21, 11.5], [14, 11.5], [7, 10]]) for (let z = 0; z < 34; z++) for (let x = 0; x < 34; x++) {
@@ -403,6 +441,10 @@ export const MAPS = {
   stepstone: { name: 'Halo', blurb: 'A disc with a hole in the middle' },
   skybridge: { name: 'Twin Isles', blurb: 'Two islands, one gap' },
   crumble: { name: 'Three Floors', blurb: 'Nothing stays solid' },
+  pond: { name: 'Frozen Pond', blurb: 'Slippery in the middle' },
+  bounce: { name: 'Bounce House', blurb: 'Trampolines and high platforms' },
+  icering: { name: 'Ice Ring', blurb: 'An icy disc over open sky' },
+  pit: { name: 'Titan Pit', blurb: 'Where bosses wait' },
 };
 
 export function buildMap(key) {
@@ -426,9 +468,9 @@ const FACES = [
 ];
 const AO = [0.62, 0.78, 0.9, 1];
 // Which 16×16 pixel pattern each block type is drawn with (see textures.js).
-export const PATTERNS = ['floor', 'trim', 'wall', 'cap', 'pillar', 'accent', 'rock', 'lamp', 'team', 'pad', 'tile', 'warn'];
+export const PATTERNS = ['floor', 'trim', 'wall', 'cap', 'pillar', 'accent', 'rock', 'lamp', 'team', 'pad', 'tile', 'warn', 'ice', 'bounce'];
 const PATTERN_OF = {
-  2: 'floor', 3: 'floor', 4: 'trim', 5: 'wall', 6: 'cap', 7: 'pillar', 8: 'accent', 9: 'rock', 10: 'rock', 11: 'lamp', 12: 'cap', 13: 'trim',
+  2: 'floor', 3: 'floor', 4: 'trim', 5: 'wall', 6: 'cap', 7: 'pillar', 8: 'accent', 9: 'rock', 10: 'rock', 11: 'lamp', 12: 'cap', 13: 'trim', 14: 'ice', 15: 'bounce',
   20: 'team', 21: 'team', 22: 'pad', 23: 'pad', 24: 'floor', 25: 'floor', 30: 'tile', 31: 'tile', 32: 'warn',
 };
 const lin = v => Math.pow(v, 2.2);

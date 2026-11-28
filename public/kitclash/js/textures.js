@@ -26,6 +26,10 @@ const DRAW = {
   team(x, y) { if (x < 2 || y < 2) return 1; if (x > 13 || y > 13) return 0.74; return (x - y + 32) % 6 === 0 || (x + y) % 6 === 0 ? 0.84 : 0.93; },
   pad(x, y) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return Math.floor(d) % 3 === 0 ? 0.78 : 0.98; },
   tile(x, y) { if (x === 0 || y === 0) return 1; if (x === 15 || y === 15) return 0.74; const c = Math.abs(x - y) < 1 || Math.abs(x + y - 15) < 1; return c ? 0.86 : 0.95 * speck(x, y, 9, 0.05); },
+  // streaky ice
+  ice(x, y) { const k = (x * 2 + y * 3) % 17; if (k === 0) return 1; if (k === 1) return 0.84; if (x === 0 || y === 0) return 0.98; return 0.92 * speck(x, y, 10, 0.04); },
+  // trampoline: rings with a light middle
+  bounce(x, y) { const d = Math.floor(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5))); return d === 7 ? 0.6 : d === 6 ? 0.8 : d % 2 ? 1 : 0.84; },
   warn(x, y) { const c = Math.abs(((x * 3 + y * 2) % 11) - 5) < 1 || Math.abs(((x - y * 2 + 40) % 9) - 4) < 1; if (x === 0 || y === 0 || x === 15 || y === 15) return 0.62; return c ? 0.5 : 0.98; },
 };
 

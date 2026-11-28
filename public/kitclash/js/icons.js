@@ -24,6 +24,9 @@ const ART = {
   target: ['.....rrrr.....', '...rrrrrrrr...', '..rrwwwwwwrr..', '..rwwwwwwwwr..', '.rrwwrrrrwwrr.', '.rwwrrrrrrwwr.', '.rwwrrwwrrwwr.', '.rwwrrwwrrwwr.', '.rwwrrrrrrwwr.', '.rrwwrrrrwwrr.', '..rwwwwwwwwr..', '..rrwwwwwwrr..', '...rrrrrrrr...', '.....rrrr.....'],
   trophy: ['..gggggggggg..', '.gyyggggggGGg.', 'g.gyggggggG.g.', 'g.gyggggggG.g.', 'gg.yggggggG.g.', '.g.gygggggGg..', '..ggggggggg...', '....ggggGG....', '.....gggG.....', '......gG......', '......gG......', '....BbbbbB....', '...BbbbbbbB...', '..............'],
   gear: ['......QQ......', '..Q..qqqq..Q..', '.qqqqqqqqqqqq.', '..qqqqqqqqqQ..', '..qqqQQQQqqQ..', '.qqqQ....Qqqq.', 'QqqQ......QqqQ', 'QqqQ......QqqQ', '.qqqQ....Qqqq.', '..qqqQQQQqqQ..', '..qqqqqqqqqQ..', '.qqqqqqqqQQQQ.', '..Q..qQQQ..Q..', '......QQ......'],
+  star: ['......gg......', '......gg......', '.....gyyg.....', '.....gyyg.....', 'gggggyyggggggg', '.gyyyyyyyyyyg.', '..gyyygggyyg..', '...gyggggggg..', '...gyggggggg..', '..gyyggGGgggg.', '..gygGG..GGgg.', '.gyGG......GGg', '.gG..........G', '..............'],
+  skull: ['...wwwwwwww...', '..wwwwwwwwww..', '.wwwwwwwwwwww.', '.wwwwwwwwwwww.', '.wkkkwwwwkkkw.', '.wkrkwwwwkrkw.', '.wkkkwwwwkkkw.', '.wwwwwkkwwwwq.', '..wwwwkkwwwq..', '...wwwwwwqq...', '...wkwkwkwq...', '...wkwkwkwq...', '....wwwwqq....', '..............'],
+  hat: ['..............', '....dddddd....', '....dDdddd....', '....dDdddd....', '....dDdddd....', '....dDdddd....', '....rrrrrr....', '....rrrrrr....', '....dddddd....', '.dddddddddddd.', '.DddddddddddD.', '..............', '..............', '..............'],
   help: ['....tttttt....', '..tttttttttt..', '.tttwwwwwwttt.', '.ttwwttttwwtt.', 'tttwwttttwwttt', 'tttttttttwwttt', 'ttttttttwwtttt', 'tttttttwwttttt', 'tttttttwwttttt', 'tttttttttttttt', '.ttttttwwtttt.', '.ttttttwwtttt.', '..tttttttttt..', '....tttttt....'],
 };
 const OUT = '#23264a';

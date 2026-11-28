@@ -50,6 +50,15 @@ export class Sound {
     if (kind === 'rankup') [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', v: 0.16, at: i * 0.09 }));
     if (kind === 'tick') this.tone(880, 0.035, { type: 'triangle', v: 0.05 });
   }
+  crowd(v = 0.16, len = 1.1) { // a cheer from the stands
+    this.hiss(len, { freq: 700, to: 1300, q: 0.5, v }); this.hiss(len * 0.8, { freq: 1900, to: 1200, q: 0.8, v: v * 0.6, at: 0.06 });
+    for (let i = 0; i < 4; i++) this.tone(380 + Math.random() * 260, len * 0.5, { type: 'sawtooth', v: 0.012, to: 520 + Math.random() * 300, at: Math.random() * 0.25 });
+  }
+  shout(pts) { const n = Math.min(4, 1 + pts); for (let i = 0; i < n; i++) this.tone([523, 659, 784, 1047, 1319][i], 0.11, { type: 'square', v: 0.06, at: i * 0.055 }); }
+  talk(f, me) { // little blips, pitched by who is speaking
+    const base = f.boss ? 110 : 260 + (f.id * 53) % 260, o = this.place(f.pos, me);
+    for (let i = 0; i < 4; i++) this.tone(base * (0.9 + Math.random() * 0.35), 0.055, { type: 'square', v: 0.05, at: i * 0.07, ...o });
+  }
   event(e, m) {
     if (!this.ctx) return;
     const me = m.me, at = p => this.place(p, me);
@@ -58,7 +67,7 @@ export class Sound {
       case 'hit': {
         const o = at(e.target.pos);
         if (e.kind === 'arrow') { this.tone(300, 0.09, { type: 'square', v: 0.1, to: 120, ...o }); if (e.src === me) this.tone(1250, 0.12, { v: 0.16, to: 1500 }); } else if (e.kind === 'pebble' || e.kind === 'gust') this.tone(240, 0.1, { type: 'triangle', v: 0.16, to: 120, ...o });
-        else { this.tone(190, 0.12, { type: 'triangle', v: 0.26, to: 70, ...o }); this.hiss(0.08, { freq: 1600, v: 0.14, ...o }); }
+        else { const up = e.src === me ? Math.min(8, me.stats.combo) : 0; if (up > 1) this.tone(330 * Math.pow(1.122, up), 0.09, { type: 'square', v: 0.06 }); this.tone(190, 0.12, { type: 'triangle', v: 0.26, to: 70, ...o }); this.hiss(0.08, { freq: 1600, v: 0.14, ...o }); }
         if (e.crit && e.kind === 'melee') { this.tone(700, 0.14, { type: 'square', v: 0.07, to: 1200, ...o }); this.hiss(0.12, { freq: 3500, v: 0.12, ...o }); }
         if (e.target === me && e.dmg > 0) this.tone(130, 0.18, { type: 'sawtooth', v: 0.12, to: 60 });
         break;
@@ -81,12 +90,23 @@ export class Sound {
       case 'break': this.hiss(0.14, { freq: 900, to: 300, v: 0.2, ...at({ x: e.x, y: e.y, z: e.z }) }); break;
       case 'crumble': this.hiss(0.2, { freq: 500, to: 160, v: 0.07, ...at({ x: e.x, y: e.y, z: e.z }) }); break;
       case 'death': this.tone(e.f === me ? 220 : 440, 0.45, { type: 'sawtooth', v: 0.13, to: e.f === me ? 55 : 110, ...at(e.f.pos) }); break;
+      case 'bounce': this.tone(180, 0.22, { type: 'triangle', v: 0.2, to: 560, ...at(e.f.pos) }); break;
+      case 'crateDrop': this.tone(880, 0.1, { type: 'square', v: 0.05, to: 1320, ...at(e.pos) }); this.tone(660, 0.1, { type: 'square', v: 0.05, at: 0.09, ...at(e.pos) }); break;
+      case 'crate': [523, 659, 880].forEach((f, i) => this.tone(f, 0.1, { type: 'square', v: 0.08, at: i * 0.06, ...at(e.pos) })); break;
+      case 'slam': this.tone(70, 0.4, { type: 'triangle', v: 0.5, to: 28, ...at(e.pos) }); this.hiss(0.35, { filter: 'lowpass', freq: 500, to: 80, v: 0.45, ...at(e.pos) }); break;
+      case 'windup': this.tone(160, 0.3, { type: 'sawtooth', v: 0.12, to: 330 }); break;
+      case 'enrage': this.tone(90, 0.8, { type: 'sawtooth', v: 0.22, to: 45 }); this.tone(340, 0.5, { type: 'square', v: 0.08, to: 120, at: 0.1 }); break;
+      case 'bossStun': [600, 480, 600, 480].forEach((f, i) => this.tone(f, 0.1, { type: 'triangle', v: 0.12, at: i * 0.1 })); break;
+      case 'guarded': this.tone(700, 0.08, { type: 'square', v: 0.05, to: 500, ...at(e.f.pos) }); break;
+      case 'potato': this.tone(e.f === me ? 300 : 500, 0.2, { type: 'square', v: 0.1, to: e.f === me ? 200 : 900 }); break;
+      case 'potatoTick': this.tone(e.f === me ? 900 : 600, 0.06, { type: 'square', v: 0.1 }); break;
       case 'count': this.tone(440, 0.14, { type: 'triangle', v: 0.16 }); break;
       case 'go': this.tone(880, 0.35, { type: 'triangle', v: 0.2 }); break;
       case 'goal': { const mine = e.f === me; (mine ? [523, 659, 784, 1047] : [392, 330, 262]).forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', v: 0.18, at: i * 0.09 })); break; }
       case 'wave': [523, 659, 784].forEach((f, i) => this.tone(f, 0.2, { type: 'triangle', v: 0.16, at: i * 0.08 })); break;
       case 'roundEnd': if (!e.over && me) (e.winner === me ? [523, 784] : [330, 247]).forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', v: 0.16, at: i * 0.12 })); break;
-      case 'over': if (me) (e.winner === me ? [523, 659, 784, 1047, 784, 1047] : [392, 349, 294, 262]).forEach((f, i) => this.tone(f, 0.34, { type: 'triangle', v: 0.18, at: i * 0.12 })); break;
+      case 'over': if (me && e.winner === me) this.crowd(0.22, 1.8);
+        if (me) (e.winner === me ? [523, 659, 784, 1047, 784, 1047] : [392, 349, 294, 262]).forEach((f, i) => this.tone(f, 0.34, { type: 'triangle', v: 0.18, at: i * 0.12 })); break;
     }
   }
 }

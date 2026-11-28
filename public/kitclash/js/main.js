@@ -7,7 +7,10 @@ import { Sound } from './audio.js';
 import { UI } from './ui.js';
 import { Hud } from './hud.js';
 import { FriendLink } from './net.js';
-import { MODES, MODE_KEYS, DIFFICULTY, pickBot, rankedSkill } from './data.js';
+import { LOCKER } from './rewards.js';
+import { Music } from './music.js';
+import { Chatter, Hype } from './chatter.js';
+import { MODES, DIFFICULTY, BOT_TYPES, TWISTS, pickBot, pickBoss, rankedSkill } from './data.js';
 
 const TICK = 1 / 20;
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
@@ -16,6 +19,8 @@ class App {
   constructor() {
     this.save = new Save();
     this.sound = new Sound(this.save.d.settings);
+    this.music = new Music(this.sound, this.save.d.settings); this.music.play('menu');
+    this.look = null;
     this.canvas = document.getElementById('view');
     this.view = new View(this.canvas, this.save.d.settings);
     this.hud = new Hud();
@@ -34,19 +39,33 @@ class App {
 
   // ---------------------------------------------------------------- matches
   attract() { // a still scene behind the menus
-    const map = pickOf(['flat', 'colonnade']), a = pickBot(0.6); let b = pickBot(0.6);
-    while (b.type === a.type) b = pickBot(0.6);
+    const map = pickOf(['flat', 'colonnade']), a = { ...this.me(), kind: 'bot', type: 'ace', skill: 0.5 }, r = this.save.d.rivals[0];
+    const b = r && BOT_TYPES[r.type] ? { kind: 'bot', type: r.type, name: r.name, skill: r.skill } : pickBot(0.6); // a rival waits for you, if you have one
+    this.music.play('menu');
     this.match = new Match({ mode: 'classic', map, attract: true, fighters: [a, b] });
     for (const f of this.match.fighters) f.onGround = true;
     this.run = null; this.playing = false; this.paused = false;
     this.view.setMatch(this.match); this.hud.stop();
   }
-  me() { const c = COLORS[this.save.d.color]; return { kind: 'player', name: 'You', color: c[0], accent: c[1], crest: 'plume' }; }
+  me() { const d = this.save.d, c = COLORS[d.color], w = this.look || d.wear; return { kind: 'player', name: 'You', color: c[0], accent: c[1], crest: w.crest, skin: w.skin, spark: w.spark }; }
+  dress() { // show locker changes on the fighter behind the menus
+    if (this.playing || !this.match || !this.match.opts.attract) return;
+    Object.assign(this.match.fighters[0], (({ color, accent, crest, skin, spark }) => ({ color, accent, crest, skin, spark }))(this.me()));
+    this.match.fighters[0].look = (this.match.fighters[0].look || 0) + 1; this.redraw();
+  }
+  showSpark() { // a sample of the knockout effect, next to your fighter
+    const f = this.match.fighters[0], d = { x: -Math.sin(f.yaw), z: -Math.cos(f.yaw) };
+    this.view.event({ t: 'death', cause: 'melee', by: f, f: { pos: { x: f.pos.x + d.z * 1.1, y: f.pos.y, z: f.pos.z - d.x * 1.1 }, color: '#8fc95a', accent: '#f1ffd9', scale: 1 } });
+    this.sparkUntil = performance.now() + 1200;
+  }
   begin(run, opts) {
     this.run = run;
     this.match = new Match(opts);
     this.view.setMatch(this.match);
     this.hud.start(this.match, run);
+    this.hype = new Hype(this.match, (t, p) => { this.hud.shout(t, p); this.sound.shout(p); if (p >= 4) this.sound.crowd(0.12, 0.9); });
+    this.chat = new Chatter(this.match, (f, t) => { this.view.say(f, t); this.sound.talk(f, this.match.me); }, run.rival);
+    this.music.play(opts.mode === 'titan' ? 'boss' : opts.mode === 'mayhem' || opts.mode === 'rumble' ? 'mayhem' : opts.mode === 'training' ? 'menu' : 'battle');
     this.playing = true; this.paused = false; this.acc = 0; this.clicks = 0; this.selReq = -1; this.mouse.l = this.mouse.r = false;
     this.ui.show('none');
     this.lock();
@@ -57,7 +76,12 @@ class App {
     if (!want) want = k === 'classic' ? 'flat' : 'any';
     const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, sk = () => a + Math.random() * (b - a);
     const { fighters, waveSpecs, skill } = this.lineup(k, sk);
-    this.begin({ kind: 'casual', mode: k, want, diff, skill }, { mode: k, map: this.rollMap(k, want), fighters, waveSpecs });
+    let rival = null;
+    if (!MODES[k].waves && !MODES[k].bots && !MODES[k].boss && this.save.d.rivals.length && Math.random() < 0.4) { // an old rival shows up
+      rival = pickOf(this.save.d.rivals); fighters[1] = { kind: 'bot', type: BOT_TYPES[rival.type] ? rival.type : 'strafer', name: rival.name, skill: Math.max(rival.skill, skill * 0.9) };
+      this.ui.toast(`Your rival is back: ${rival.name}`);
+    }
+    this.begin({ kind: 'casual', mode: k, want, diff, skill: fighters[1].skill, rival: rival && rival.name }, { mode: k, map: this.rollMap(k, want), fighters, waveSpecs });
   }
   playRanked(k) {
     if (!this.save.d.ranked || !this.save.owns(k)) return;
@@ -75,6 +99,7 @@ class App {
       bots.push(waveSpecs[0]);
       return { fighters: [this.me(), ...bots], waveSpecs, skill: base };
     }
+    if (m.boss) { const b = pickBoss(sk()); return { fighters: [this.me(), b], waveSpecs, skill: b.skill }; }
     const n = m.bots || 1;
     for (let i = 0; i < n; i++) bots.push(pickBot(n > 1 ? sk() * 0.8 : sk()));
     return { fighters: [this.me(), ...bots], waveSpecs, skill: bots.reduce((s, b) => s + b.skill, 0) / n };
@@ -92,17 +117,23 @@ class App {
 
   // the match is over: hand out points and show the result
   finish() {
-    const m = this.match, run = this.run, won = m.winner === m.me, loseAnyway = ['gauntlet', 'rumble'].includes(m.modeKey), draw = !m.winner && !loseAnyway;
+    const m = this.match, run = this.run, won = m.winner === m.me, loseAnyway = ['gauntlet', 'rumble', 'titan'].includes(m.modeKey), draw = !m.winner && !loseAnyway;
     this.playing = false; this.last_ = run;
     this.unlock(); this.hud.stop();
     const other = m.fighters[1];
     let award = null, rank = null;
     const flawless = won && m.mode.first > 1 && m.scores[1 - m.idx(m.me)] === 0;
     if (run.kind === 'ranked') rank = this.save.rankedResult(run.mode, won, run.skill, draw);
-    award = this.save.award({ mode: run.mode, won, draw, ranked: run.kind === 'ranked', friend: run.kind === 'friend', difficulty: run.diff || 'normal', flawless, botSkill: run.skill || 0 });
+    award = this.save.award({ mode: run.mode, won, draw, ranked: run.kind === 'ranked', friend: run.kind === 'friend', difficulty: run.diff || 'normal', flawless, botSkill: run.skill || 0, style: won ? this.hype.style : 0, revenge: won && !!run.rival });
+    const duel = run.kind !== 'friend' && m.fighters.filter(f => !f.minion).length === 2 && !m.boss && m.modeKey !== 'gauntlet', st = m.me.stats;
+    if (duel && won && run.rival) this.save.dropRival(run.rival);
+    if (duel && !won && !draw) this.save.addRival(other);
+    const got = this.save.progress({ mode: run.mode, won, draw, flawless, ranked: run.kind === 'ranked', difficulty: run.diff, kos: st.kos, crits: st.crits, bestCombo: st.bestCombo, shotHits: st.shotHits, crates: st.crates || 0, style: this.hype.style, calls: this.hype.count, revenge: won && !!run.rival, botType: duel ? other.type : null, boss: won && m.boss ? m.boss.boss : null });
+    for (const g of got) { award.lines.push(g); award.total += g[1]; }
+    if (got.length) this.sound.ui('unlock');
     if (rank && rank.to.index > rank.from.index) this.sound.ui('rankup');
-    const who = m.modeKey === 'rumble' ? 'Against four bots' : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
-    this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
+    const who = m.boss ? `Against ${m.boss.name}` : m.modeKey === 'rumble' ? 'Against four bots' : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
+    this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, style: this.hype.summary(), title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
     const keep = this.match; setTimeout(() => { if (this.match === keep && !this.playing) this.attract(); }, 250);
   }
   leave() {
@@ -146,23 +177,25 @@ class App {
   startFriend(k) {
     const f = this.friend; if (!f || !f.link.open || !this.save.owns(k)) return;
     const map = this.rollMap(k, k === 'classic' ? pickOf(MODES.classic.maps) : 'any');
-    f.link.send({ t: 'start', mode: k, map, color: this.save.d.color });
+    f.link.send({ t: 'start', mode: k, map, color: this.save.d.color, wear: this.save.d.wear });
     this.beginFriend(k, map, f.theirColor);
   }
   beginFriend(k, map, theirColor) {
     const f = this.friend, c = COLORS[theirColor] || COLORS[1];
-    const them = { kind: 'remote', name: 'Friend', color: c[0], accent: c[1], crest: 'plume' };
+    const w = f.theirWear || {}, them = { kind: 'remote', name: 'Friend', color: c[0], accent: c[1], crest: w.crest || 'plume', skin: w.skin, spark: w.spark };
     f.link.latest = null; f.phase = 'ready';
     this.begin({ kind: 'friend', mode: k }, { mode: k, map, fighters: [this.me(), them], net: f.link, host: f.isHost });
   }
+  cleanWear(w) { const out = {}; if (w && typeof w === 'object') for (const g of Object.keys(LOCKER)) if (LOCKER[g].items[w[g]]) out[g] = w[g]; return out; }
   onFriend(m) {
     const f = this.friend;
-    if (m.t === '_open') { f.phase = 'ready'; f.link.send({ t: 'hello', color: this.save.d.color }); if (this.ui.screen === 'friend') this.ui.refresh(); this.sound.ui('unlock'); return; }
+    if (m.t === '_open') { f.phase = 'ready'; f.link.send({ t: 'hello', color: this.save.d.color, wear: this.save.d.wear }); if (this.ui.screen === 'friend') this.ui.refresh(); this.sound.ui('unlock'); return; }
     if (m.t === '_lost') {
       this.friend = null;
       if (this.playing && this.run && this.run.kind === 'friend') { this.playing = false; this.unlock(); this.attract(); this.ui.show('friend', { error: 'Your friend disconnected.' }); } else if (this.ui.screen === 'friend') this.ui.show('friend', { error: 'The connection was lost.' });
       return;
     }
+    if (m.t === 'hello' || m.t === 'start') f.theirWear = this.cleanWear(m.wear);
     if (m.t === 'hello') { f.theirColor = Math.floor(+m.color) || 0; return; }
     if (m.t === 'start' && !f.isHost) {
       if (!MODES[m.mode] || !MODES[m.mode].friend || !MODES[m.mode].maps.includes(m.map)) return;
@@ -257,7 +290,7 @@ class App {
   }
 
   // ---------------------------------------------------------------- loop
-  redraw() { if (this.match) this.view.draw(1, 0, { mode: this.playing ? 'first' : 'still' }); } // a resized canvas is empty until drawn again
+  redraw() { if (this.match) this.view.draw(1, 0, { mode: this.playing ? 'first' : 'still', focus: this.ui && this.ui.screen === 'locker' ? 'locker' : null }); } // a resized canvas is empty until drawn again
   step() { // one game tick
     const m = this.match;
     if (this.playing) this.readInput();
@@ -266,7 +299,10 @@ class App {
     const ev = m.events; m.events = [];
     for (const e of ev) {
       this.view.event(e);
-      this.sound.event(e, m); this.hud.event(e);
+      this.sound.event(e, m); this.hud.event(e); this.hype.event(e); this.chat.event(e);
+      if (e.t === 'death' && e.by === m.me && e.f !== m.me && !e.f.minion) this.sound.crowd(0.1, 0.8);
+      if (e.t === 'goal' && e.f === m.me) this.sound.crowd(0.18, 1.4);
+      if (e.t === 'roundStart' && m.mode.first > 1 && Math.max(...m.scores) >= m.mode.first - 1) this.music.rate = 1.08; // match point
       if (e.t === 'finished') { this.finish(); return; }
     }
   }
@@ -279,7 +315,8 @@ class App {
       f.pitch = Math.max(-1.56, Math.min(1.56, f.pitch + ((k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0)) * s * 0.7));
     }
     if (!this.playing) { // menus: nothing moves, so a few frames a second are enough
-      if (now - (this.stillAt || 0) > 250) { this.stillAt = now; this.view.draw(1, 0, { mode: 'still' }); }
+      const lively = now < (this.sparkUntil || 0), wait = lively ? 30 : 250;
+      if (now - (this.stillAt || 0) > wait) { this.stillAt = now; this.view.draw(1, lively ? dt : 0, { mode: 'still', focus: this.ui.screen === 'locker' ? 'locker' : null }); }
       return;
     }
     if (!this.paused) {

@@ -2,8 +2,9 @@
 
 import { B, buildMap, isPlaced, isTile } from './world.js';
 import { tickMovement, pushApart, lookDir, rayFighter, EYE, HEIGHT } from './physics.js';
-import { ITEMS, KITS, MODES, BOT_TYPES, pickBot } from './data.js';
+import { ITEMS, KITS, MODES, BOT_TYPES, TWISTS, CRATE_KINDS, pickBot } from './data.js';
 import { BotBrain } from './bots.js';
+import { BossBrain } from './bosses.js';
 
 export const REACH = 3.1;
 const INVULN = 10;
@@ -32,6 +33,7 @@ export class Fighter {
     this.accent = o.accent || (t ? t.accent : '#fff1d6');
     this.crest = o.crest || (t ? t.crest : 'plume');
     this.team = o.team ?? 0;
+    this.scale = this.baseScale = o.scale || 1; this.boss = o.boss || null; this.baseHp = o.baseHp || 20; this.minion = !!o.minion; this.dmgMul = o.dmgMul || 1; this.skin = o.skin || null; this.spark = o.spark || null;
     this.pos = { x: 0, y: 0, z: 0 }; this.prev = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 };
     this.yaw = 0; this.pitch = 0; this.pyaw = 0; this.ppitch = 0;
     this.input = { f: 0, s: 0, jump: false, sprint: false, sneak: false, attack: 0, attackHeld: false, use: false, sel: -1 };
@@ -42,12 +44,13 @@ export class Fighter {
   }
   clear() {
     this.vel.x = this.vel.y = this.vel.z = 0;
-    this.maxHp = 20; this.hp = 20; this.absorb = 0; this.dead = false; this.deadT = 0;
+    this.maxHp = this.hp = this.baseHp || 20; this.absorb = 0; this.dead = false; this.deadT = 0;
     this.onGround = false; this.sneaking = false; this.sprinting = false; this.sprintLock = 0; this.jumpCd = 0;
     this.fallDist = 0; this.landedFrom = 0; this.invuln = 0; this.hurtT = 0; this.lastDmg = 0;
     this.atkT = 100; this.swingT = 99; this.useKind = null; this.useT = 0; this.useCd = 0; this.shieldCd = 0;
     this.speedT = 0; this.speedMul = 1; this.regenT = 0; this.sinceHurt = 100; this.breakKey = null; this.breakT = 0;
     this.lastHitBy = null; this.lastHitT = 999; this.frozen = false; this.justHit = 0; this.equipT = 0;
+    this.mightT = 0; this.springT = 0; this.stunT = 0; this.guarded = false; this.enraged = false; this.pose = 'idle'; this.speedBase = 1;
   }
   giveKit(kit) {
     this.inv = kit.items.map(([id, n]) => ({ id, n, regenT: 0 }));
@@ -61,7 +64,8 @@ export class Fighter {
   slotOf(id) { return this.inv.findIndex(i => i.id === id && i.n > 0); }
   usingItem() { return this.useKind !== null; }
   get blocking() { return this.useKind === 'shield' && this.useT >= 3; }
-  get eyeY() { return this.pos.y + (this.sneaking ? EYE - 0.3 : EYE); }
+  get eyeY() { return this.pos.y + (this.sneaking ? EYE - 0.3 : EYE) * this.scale; }
+  get reach() { return REACH * (0.55 + 0.45 * this.scale); }
   eye() { return { x: this.pos.x, y: this.eyeY, z: this.pos.z }; }
   charge() { const i = this.heldInfo(); return i && i.cd ? Math.min(1, (this.atkT + 0.5) / i.cd) : 1; }
   place(s) {
@@ -88,9 +92,11 @@ export class Match {
     this.projectiles = [];
     this.tick_ = 0;
     this.crumb = new Map();
+    this.phys = {}; this.twist = null; this.twistBag = []; this.crates = []; this.crateT = 0; this.rings = []; this.potato = null;
     this.fighters = opts.fighters.map((s, i) => new Fighter({ ...s, team: i }));
     this.me = this.fighters.find(f => f.kind === 'player') || null;
-    for (const f of this.fighters) if (f.kind === 'bot') f.brain = new BotBrain(f, this);
+    for (const f of this.fighters) if (f.kind === 'bot') f.brain = f.boss ? new BossBrain(f, this) : new BotBrain(f, this);
+    this.boss = this.fighters.find(f => f.boss) || null;
     this.scores = this.fighters.map(() => 0);
     this.round = 0; this.wave = 0; this.waveWait = 0;
     this.state = 'countdown'; this.stateT = 0; this.timeLeft = 0;
@@ -101,13 +107,15 @@ export class Match {
   send(m) { if (this.net) this.net.send(m); }
   idx(f) { return this.fighters.indexOf(f); }
   enemies(f) { return this.fighters.filter(o => o !== f && !o.dead && o.team !== f.team); }
-  get kit() { return KITS[this.mode.kit]; }
+  get kit() { return KITS[(this.twist && this.twist.kit) || this.mode.kit]; }
 
   // ------------------------------------------------------------ rounds
   spawnIndex(i) { return this.net && !this.host ? [1, 0][i] ?? i : i; } // both sides of a friend duel agree who stands where
   resetFighters() {
     this.fighters.forEach((f, i) => {
+      f.scale = f.baseScale * ((this.twist && this.twist.scale) || 1);
       f.clear(); f.giveKit(this.kit);
+      if (f.boss) { f.inv = []; f.offhand = null; f.armor = 0.15; }
       f.place(this.map.spawns[this.spawnIndex(i) % this.map.spawns.length]);
       if (this.opts.attract) { // behind the menus: face to face
         const c = this.map.center, x = c[0] + (i ? 1.5 : -1.5), z = c[2] + (i ? -0.4 : 0.4), y = this.world.standY(Math.floor(x), Math.floor(z), 16, 2, 12);
@@ -119,13 +127,28 @@ export class Match {
   startRound(fromNet = null) {
     this.round = fromNet ? fromNet.n : this.round + 1;
     if (!this.mode.training) this.world.restore(this.map.snap);
-    this.projectiles.length = 0; this.crumb.clear();
+    this.projectiles.length = 0; this.crumb.clear(); this.crates.length = 0; this.rings.length = 0; this.potato = null;
+    this.fighters = this.fighters.filter(f => !f.minion);
+    if (this.modeKey === 'mayhem') this.newTwist();
+    this.crateT = 60;
     this.resetFighters();
     this.state = 'countdown'; this.stateT = this.opts.attract ? 30 : this.mode.training ? 30 : 60;
     this.timeLeft = (this.mode.secs || 0) * 20;
     this.overtime = false;
-    this.emit('roundStart', { round: this.round });
+    this.emit('roundStart', { round: this.round, twist: this.twist });
     if (this.net && this.host) this.send({ t: 'round', n: this.round, scores: this.scores });
+  }
+  newTwist() {
+    if (!this.twistBag.length) this.twistBag = Object.keys(TWISTS).filter(t => !(t === 'giant' && this.map.key === 'bounce')).sort(() => Math.random() - 0.5);
+    const k = this.opts.twist || this.twistBag.pop();
+    this.twist = { key: k, ...TWISTS[k] }; this.phys = this.twist.phys || {};
+    if (this.twist.floor) { // swap the walking surface
+      const w = this.world, to = this.twist.floor === 'ice' ? B.ICE : B.BOUNCE, floors = [B.FLOOR_A, B.FLOOR_B, B.TRIM];
+      for (let z = 1; z < w.d - 1; z++) for (let x = 1; x < w.w - 1; x++) for (let y = 6; y < 13; y++) {
+        if (!floors.includes(w.get(x, y, z)) || w.get(x, y + 1, z)) continue;
+        if (to === B.ICE || ((x >> 1) + (z >> 1)) % 3 === 0) w.set(x, y, z, to);
+      }
+    }
   }
   // winner: fighter or null for a draw
   endRound(winner, reason) {
@@ -143,6 +166,7 @@ export class Match {
   }
   respawn(f) {
     f.clear(); f.giveKit(this.kit); f.invuln = 25; f.lastDmg = 999;
+    f.scale = f.baseScale;
     const i = this.idx(f);
     let s = this.map.spawns[this.spawnIndex(i) % this.map.spawns.length];
     if (this.mode.training) { // spawn away from the other fighter
@@ -201,15 +225,15 @@ export class Match {
     if (f.lastHitT > 60 && f.stats.combo) f.stats.combo = 0;
     if (f.shieldCd > 0) f.shieldCd--;
     if (f.useCd > 0) f.useCd--;
-    if (f.speedT > 0) f.speedT--;
-    f.speedMul = f.speedT > 0 ? 1.25 : 1;
+    if (f.speedT > 0) f.speedT--; if (f.mightT > 0) f.mightT--; if (f.springT > 0) f.springT--;
+    f.speedMul = (f.speedT > 0 ? 1.25 : 1) * f.speedBase * (f.scale > 1 ? 1 + (f.scale - 1) * 0.12 : 1);
     if (f.remote) { f.pyaw = f.yaw; f.ppitch = f.pitch; this.net.tickRemote(f); this.animate(f); return; }
 
     for (const it of f.inv) {
       const info = ITEMS[it.id];
       if (info.regen && it.n < info.max && playing) { if (++it.regenT >= info.regen) { it.regenT = 0; it.n++; } }
     }
-    if (f.hp < f.maxHp && f.sinceHurt > 100 && playing && !this.mode.noRegen) { if (++f.regenT >= 50) { f.regenT = 0; f.hp = Math.min(f.maxHp, f.hp + 1); } }
+    if (f.hp < f.maxHp && f.sinceHurt > 100 && playing && !this.mode.noRegen && !f.boss) { if (++f.regenT >= 50) { f.regenT = 0; f.hp = Math.min(f.maxHp, f.hp + 1); } }
 
     const inp = f.input;
     if (inp.sel >= 0 && inp.sel !== f.sel && inp.sel < f.inv.length) {
@@ -220,12 +244,13 @@ export class Match {
     if (f.frozen) {
       const keep = { f: inp.f, s: inp.s, jump: inp.jump };
       inp.f = inp.s = 0; inp.jump = false; inp.attack = 0;
-      tickMovement(this.world, f);
+      tickMovement(this.world, f, this.phys);
       Object.assign(inp, keep);
     } else {
       if (playing) this.tickActions(f); else { f.useKind = null; inp.attack = 0; }
-      tickMovement(this.world, f);
-      if (f.landedFrom > 3 && !this.mode.noDamage && this.modeKey !== 'bombs' && playing) {
+      tickMovement(this.world, f, this.phys);
+      if (f.bounced) { f.bounced = false; this.emit('bounce', { f }); }
+      if (f.landedFrom > 3 && !this.mode.noDamage && !this.noFall(f) && playing) {
         const d = Math.floor(f.landedFrom - 3);
         if (d > 0) this.damage(f, d, { kind: 'fall', src: null });
       }
@@ -239,6 +264,7 @@ export class Match {
       else if (f.kind !== 'remote') { const s = this.map.spawns[this.spawnIndex(this.idx(f)) % this.map.spawns.length]; f.place(s); }
     }
   }
+  noFall(f) { return this.modeKey === 'bombs' || this.map.key === 'bounce' || f.boss || f.springT > 0 || (this.twist && this.twist.noFall); }
   animate(f) {
     const d = Math.hypot(f.pos.x - f.prev.x, f.pos.z - f.prev.z);
     const target = f.onGround ? Math.min(1, d / 0.22) : 0;
@@ -290,8 +316,8 @@ export class Match {
     f.atkT = 0; f.swingT = 0; f.stats.swings++;
     this.emit('swing', { f });
     const o = f.eye(), d = lookDir(f.yaw, f.pitch);
-    const wall = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, REACH, true);
-    let best = null, bt = wall ? wall.dist : REACH;
+    const reach = f.reach, wall = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, reach, true);
+    let best = null, bt = wall ? wall.dist : reach;
     for (const e of this.enemies(f)) {
       const t = rayFighter(o, d, e, bt);
       if (t != null && t <= bt) { bt = t; best = e; }
@@ -302,6 +328,7 @@ export class Match {
     const sprint = full && f.sprinting;
     let dmg = melee.dmg * (0.2 + 0.8 * charge * charge);
     if (crit) dmg *= 1.5;
+    if (this.potato && this.potato.f === f && this.potato.t < 235) this.passPotato(best);
     const dx = -Math.sin(f.yaw), dz = -Math.cos(f.yaw);
     const base = melee.kb * (0.45 + 0.55 * charge);
     const ok = this.hit(best, dmg, { src: f, kind: 'melee', kx: dx, kz: dz, kb: base + (sprint ? 0.42 : 0), up: 0.36 + (sprint ? 0.04 : 0), crit, sprint, full, axe: !!melee.breaksShield && charge > 0.8 });
@@ -342,6 +369,10 @@ export class Match {
   damage(target, dmg, o) {
     if (target.dead || this.state !== 'play') return false;
     if (this.mode.noDamage) dmg = 0;
+    if (o.src && o.src !== target) { dmg *= o.src.dmgMul; if (o.src.mightT > 0) dmg *= 2; }
+    if (this.twist && this.twist.dmg && o.kind !== 'potato') dmg *= this.twist.dmg;
+    if (target.boss && target.guarded) { dmg *= 0.2; this.emit('guarded', { f: target }); }
+    if (target.boss && target.stunT > 0) dmg *= 1.7;
     if (o.kind !== 'fall' && o.kind !== 'venom') dmg *= 1 - (target.armor || 0);
     let kb = true;
     if (target.invuln > 0 && o.kind !== 'fall') {
@@ -352,12 +383,15 @@ export class Match {
     if (target.stats) { target.stats.combo = 0; target.stats.taken += dmg; }
     if (o.src && o.src !== target) { target.lastHitBy = o.src; target.lastHitT = 0; this.countHit(o.src, target, dmg, o); }
     const soak = Math.min(target.absorb, dmg); target.absorb -= soak; target.hp -= dmg - soak;
-    if (kb && o.kb) this.knock(target, o.kx, o.kz, o.kb, o.up ?? 0.36);
+    if (this.twist && this.twist.leech && o.src && o.src !== target && !o.src.dead && dmg > 0) o.src.hp = Math.min(o.src.maxHp, o.src.hp + dmg * this.twist.leech);
+    if (kb && o.kb) this.knock(target, o.kx, o.kz, o.kb * ((this.twist && this.twist.kb) || 1), o.up ?? 0.36);
     this.emit('hit', { target, src: o.src, dmg, crit: o.crit, sprint: o.sprint, kind: o.kind, kx: o.kx, kz: o.kz });
     if (target.hp <= 0.001) this.kill(target, o.src || (target.lastHitT < 200 ? target.lastHitBy : null), o.kind);
     return true;
   }
   knock(f, kx, kz, str, up) {
+    if (f.boss) { f.vel.x += kx * str * 0.12; f.vel.z += kz * str * 0.12; return; } // too heavy to push around
+    if (f.scale < 0.8) str *= 1.25;
     f.vel.x = f.vel.x / 2 + kx * str; f.vel.z = f.vel.z / 2 + kz * str;
     f.vel.y = Math.min(0.4, f.vel.y / 2 + up);
     if (f.vel.y < 0.1) f.vel.y = 0.1;
@@ -387,6 +421,7 @@ export class Match {
       return;
     }
     if (this.modeKey === 'rumble' && by && !by.dead) { by.hp = Math.min(20, by.hp + 6); }
+    if (this.modeKey === 'titan') { if (f === this.me || (!this.me && f === this.fighters[0])) this.endRound(null, 'fell'); else if (f === this.boss) { for (const o of this.fighters) if (o.minion && !o.dead) { o.dead = true; o.deadT = 0; } this.endRound(this.me || this.fighters[0], 'cleared'); } return; }
     const alive = this.fighters.filter(o => !o.dead);
     if (this.modeKey === 'rumble' && f === this.me) { this.endRound(null, 'out'); return; }
     if (alive.length <= 1) this.endRound(alive[0] || by || null, 'ko');
@@ -440,7 +475,8 @@ export class Match {
         } else { p.pos.x += v.x; p.pos.y += v.y; p.pos.z += v.z; }
       }
       v.x *= info.drag; v.z *= info.drag; v.y = v.y * info.drag - info.g;
-      if (p.kind === 'bomb' && p.age >= 40 && !p.dead && !p.ghost) { p.dead = true; this.explode(p.pos, p.owner); }
+      if (p.falling && p.age > 60) p.falling = false;
+      if (p.kind === 'bomb' && p.age >= (p.falling ? 999 : 40) && !p.dead && !p.ghost) { p.dead = true; this.explode(p.pos, p.owner); }
       if (p.pos.y < -20 || p.age > 400 || (p.ghost && p.kind === 'bomb' && p.age > 60)) p.dead = true;
     }
     for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i].dead) this.projectiles.splice(i, 1);
@@ -449,6 +485,7 @@ export class Match {
     const h = Math.hypot(d.x, d.z) || 1, kx = d.x / h, kz = d.z / h;
     if (p.kind === 'arrow') {
       p.dead = true;
+      if (this.twist && this.twist.blast) { this.explode(p.pos, p.owner); return; }
       const crit = p.power >= 0.98, dmg = Math.ceil(Math.min(3, sp) * 2.6) + (crit ? 1.5 : 0);
       this.hit(target, dmg, { src: p.owner, kind: 'arrow', kx, kz, kb: 0.32 + p.power * 0.1, up: 0.28, crit });
     } else if (p.kind === 'pebble') {
@@ -457,7 +494,9 @@ export class Match {
     } else this.projBurst(p);
   }
   projWall(p, wall, d) {
+    if (p.kind === 'arrow' && this.twist && this.twist.blast) { p.dead = true; this.explode(p.pos, p.owner); return; }
     if (p.kind === 'arrow') { p.stuck = 50; p.dir = { ...d }; p.vel.x = p.vel.y = p.vel.z = 0; p.dirv = d; this.emit('thunk', { pos: { ...p.pos } }); return; }
+    if (p.kind === 'bomb' && p.falling) { this.projBurst(p); return; }
     if (p.kind === 'bomb') {
       const v = p.vel;
       if (wall.nx) v.x *= -0.35; if (wall.ny) { v.y *= -0.35; if (Math.abs(v.y) < 0.06) v.y = 0; } if (wall.nz) v.z *= -0.35;
@@ -485,10 +524,12 @@ export class Match {
       if (d > R) continue;
       const seen = this.world.canSee(pos.x, pos.y + 0.1, pos.z, f.pos.x, f.pos.y + 0.9, f.pos.z) || this.world.canSee(pos.x, pos.y + 0.1, pos.z, f.pos.x, f.pos.y + 0.2, f.pos.z);
       const imp = (1 - d / R) * (seen ? 1 : 0.25);
-      const self = f === owner;
+      const self = f === owner || (owner && owner.boss && f.team === owner.team);
+      if (self && owner.boss) continue; // bosses and their helpers do not hurt each other
       let h = Math.hypot(cx, cz); if (h < 0.15) h = 1;
       f.invuln = self ? f.invuln : 0;
       this.damage(f, Math.min(10, 12.5 * imp) * (self ? 0.35 : 1), { src: owner, kind: 'bomb', kx: cx / h, kz: cz / h });
+      if (f.boss) continue;
       f.vel.x += cx / h * imp * 0.95; f.vel.z += cz / h * imp * 0.95; f.vel.y = Math.min(0.85, Math.max(f.vel.y, 0) + 0.25 + imp * 0.55); f.onGround = false; f.fallDist = 0;
     }
   }
@@ -496,7 +537,7 @@ export class Match {
     if (!fromNet && this.net) this.send({ t: 'boom', kind: 'gust', pos });
     this.emit('gust', { pos: { ...pos } });
     for (const f of this.fighters) {
-      if (f.dead || f.remote) continue;
+      if (f.dead || f.remote || (owner && owner.boss && f.team === owner.team)) continue;
       const cx = f.pos.x - pos.x, cy = f.pos.y + 0.9 - pos.y, cz = f.pos.z - pos.z, d = Math.hypot(cx, cy, cz), R = 3.4;
       if (d > R) continue;
       const imp = 1 - d / R; let h = Math.hypot(cx, cz); if (h < 0.15) h = 1;
@@ -514,7 +555,7 @@ export class Match {
       const k = Math.min(1, 1.15 * (1 - d / R) + 0.1);
       if (kind === 'healflask') { f.hp = Math.min(f.maxHp, f.hp + 7.5 * k); this.emit('healed', { f }); }
       else if (kind === 'swiftflask') { f.speedT = Math.max(f.speedT, Math.round(400 * k)); this.emit('healed', { f }); }
-      else if (f !== owner) { f.invuln = 0; this.damage(f, 6.5 * k, { src: owner, kind: 'venom' }); }
+      else if (f !== owner && !(owner && owner.boss && f.team === owner.team)) { f.invuln = 0; this.damage(f, 6.5 * k, { src: owner, kind: 'venom' }); }
     }
   }
 
@@ -588,10 +629,94 @@ export class Match {
     if (this.modeKey === 'skybridge') this.tickBridge();
     if (this.modeKey === 'gauntlet' && this.waveWait > 0 && --this.waveWait === 0) this.nextWave();
     if (this.training) this.tickTraining();
+    if (this.rings.length) this.tickRings();
+    if (this.mode.crates || (this.twist && this.twist.crates)) this.tickCrates();
+    if (this.twist) this.tickTwist();
+    if (this.boss) for (let i = this.fighters.length - 1; i > 0; i--) if (this.fighters[i].minion && this.fighters[i].deadT > 12) this.fighters.splice(i, 1);
+  }
+
+  // ------------------------------------------------------------ shockwaves, falling bombs, helpers
+  shockwave(f, o) {
+    this.rings.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, r: 0.6, owner: f, hit: new Set(), ...o });
+    this.emit('slam', { pos: { ...f.pos }, f });
+  }
+  tickRings() {
+    for (const g of this.rings) {
+      g.r += g.speed;
+      for (const f of this.fighters) {
+        if (f.dead || f.remote || f === g.owner || f.team === g.owner.team || g.hit.has(f)) continue;
+        const d = Math.hypot(f.pos.x - g.x, f.pos.z - g.z);
+        if (Math.abs(d - g.r) < 0.55 + g.speed * 0.5 && f.pos.y - g.y < 0.55 && f.pos.y - g.y > -1.5) {
+          g.hit.add(f); const h = d || 1;
+          this.hit(f, g.dmg, { src: g.owner, kind: 'boss', kx: (f.pos.x - g.x) / h, kz: (f.pos.z - g.z) / h, kb: 0.5, up: 0.4 });
+        }
+      }
+    }
+    this.rings = this.rings.filter(g => g.r < g.max);
+  }
+  dropBomb(x, z, owner) {
+    const y = this.world.standY(Math.floor(x), Math.floor(z), 12, 2, 10);
+    if (y == null) return;
+    this.projectiles.push({ id: nextId++, kind: 'bomb', owner, power: 1, age: 6, dead: false, stuck: 0, pos: { x, y: y + 11, z }, prev: { x, y: y + 11, z }, vel: { x: 0, y: -0.12, z: 0 }, falling: true });
+  }
+  summon(boss, i, n) {
+    const a = i / n * 6.283 + Math.random(), x = boss.pos.x + Math.cos(a) * 3, z = boss.pos.z + Math.sin(a) * 3;
+    const y = this.world.standY(Math.floor(x), Math.floor(z), boss.pos.y, 2, 4); if (y == null) return;
+    const f = new Fighter({ kind: 'bot', type: 'rusher', name: 'Helper', skill: 0.15 + boss.skill * 0.35, team: boss.team, scale: 0.55, baseHp: 5, minion: true, dmgMul: 0.12 + boss.skill * 0.14, color: boss.color, accent: boss.accent, crest: 'antenna' });
+    f.giveKit(KITS.rumble); f.inv = [{ id: 'blade', n: 1, regenT: 0 }]; f.armor = 0;
+    f.place({ x, y, z, yaw: a }); f.brain = new BotBrain(f, this); this.fighters.push(f);
+    this.emit('respawn', { f });
+  }
+
+  // ------------------------------------------------------------ crates
+  tickCrates() {
+    const every = (this.twist && this.twist.crates) || this.mode.crates;
+    if (--this.crateT <= 0 && this.crates.length < (every < 60 ? 6 : 3)) { this.crateT = Math.round(every * (0.8 + Math.random() * 0.4)); this.addCrate(); }
+    for (const c of this.crates) {
+      if (c.fall > 0) { c.fall = Math.max(0, c.fall - 0.5); continue; }
+      const f = this.fighters.find(o => !o.dead && !o.boss && Math.abs(o.pos.x - c.x) < 0.95 && Math.abs(o.pos.z - c.z) < 0.95 && Math.abs(o.pos.y - c.y) < 1.6);
+      if (f) { c.gone = true; this.openCrate(f, c); }
+    }
+    this.crates = this.crates.filter(c => !c.gone);
+  }
+  addCrate() {
+    const c = this.map.center, R = this.map.radius * 0.8;
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R, x = Math.floor(c[0] + Math.cos(a) * r), z = Math.floor(c[2] + Math.sin(a) * r);
+      const y = this.world.standY(x, z, 12, 2, 8);
+      if (y == null || this.world.get(x, Math.floor(y - 0.1), z) === B.BOUNCE) continue;
+      const kinds = Object.keys(CRATE_KINDS);
+      this.crates.push({ id: nextId++, x: x + 0.5, y, z: z + 0.5, kind: kinds[Math.floor(Math.random() * kinds.length)], fall: 9 });
+      this.emit('crateDrop', { pos: { x: x + 0.5, y, z: z + 0.5 } });
+      return;
+    }
+  }
+  openCrate(f, c) {
+    f.stats.crates = (f.stats.crates || 0) + 1;
+    if (c.kind === 'heal') f.hp = Math.min(f.maxHp, f.hp + 10);
+    if (c.kind === 'guard') f.absorb = Math.max(f.absorb, 10);
+    if (c.kind === 'swift') f.speedT = Math.max(f.speedT, 220);
+    if (c.kind === 'might') f.mightT = 180;
+    if (c.kind === 'spring') f.springT = 260;
+    if (c.kind === 'shock') this.shockwave(f, { max: 8, dmg: 5, speed: 0.5 });
+    this.emit('crate', { f, kind: c.kind, name: CRATE_KINDS[c.kind].name, pos: { x: c.x, y: c.y, z: c.z } });
+  }
+
+  // ------------------------------------------------------------ Mayhem
+  passPotato(to) { this.potato.f = to; this.potato.hold = 12; this.emit('potato', { f: to }); }
+  tickTwist() {
+    const t = this.twist;
+    if (t.rain && this.timeLeft % 9 === 0) { const c = this.map.center, a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * this.map.radius * 0.85; this.dropBomb(c[0] + Math.cos(a) * r, c[2] + Math.sin(a) * r, null); }
+    if (t.potato) {
+      if (!this.potato) { const al = this.fighters.filter(f => !f.dead); this.potato = { f: al[Math.floor(Math.random() * al.length)], t: 260 }; this.emit('potato', { f: this.potato.f }); }
+      const p = this.potato;
+      if (--p.t % 20 === 0 && p.t <= 100 && p.t > 0) this.emit('potatoTick', { f: p.f, n: p.t / 20 });
+      if (p.t <= 0 && !p.f.dead) { this.emit('explode', { pos: { x: p.f.pos.x, y: p.f.pos.y + 1, z: p.f.pos.z } }); this.kill(p.f, null, 'bomb'); this.potato = null; }
+    }
   }
   timeUp() {
     if (this.net && !this.host) return;
-    if (this.modeKey === 'gauntlet' || this.modeKey === 'rumble') {
+    if (this.modeKey === 'gauntlet' || this.modeKey === 'rumble' || this.modeKey === 'titan') {
       const alive = this.fighters.filter(f => !f.dead).sort((a, b) => b.hp - a.hp);
       this.endRound(this.modeKey === 'rumble' ? alive[0] : null, 'time'); return;
     }
@@ -604,8 +729,10 @@ export class Match {
       return;
     }
     const c = this.map.center;
+    const mid = f => -Math.hypot(f.pos.x - c[0], f.pos.z - c[2]);
     const score = f => this.mode.noDamage ? (this.modeKey === 'crumble' ? f.pos.y : -Math.hypot(f.pos.x - c[0], f.pos.z - c[2])) : f.hp + f.absorb;
-    const d = score(a) - score(b);
+    let d = score(a) - score(b);
+    if (Math.abs(d) < 0.01 && this.modeKey === 'mayhem') d = mid(a) - mid(b); // level on health: whoever holds the middle
     this.endRound(Math.abs(d) < 0.01 ? null : d > 0 ? a : b, 'time');
   }
   nextWave() {

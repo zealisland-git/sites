@@ -28,18 +28,21 @@ export const KITS = {
   bombs: kit([['bomb', 3]], { armor: 0.15 }),
   crumble: kit([['pebble', 8], ['paddle', 1]], { armor: 0 }),
   rumble: kit([['blade', 1], ['bow', 10], ['sunfruit', 3]], { armor: 0.45 }),
+  mayhem: kit([['blade', 1], ['bow', 6], ['sunfruit', 1]], { armor: 0.35 }),
+  blast: kit([['bow', 64]], { armor: 0.3 }),
+  titan: kit([['blade', 1], ['bow', 24], ['sunfruit', 4]], { armor: 0.45, offhand: 'shield' }),
   gauntlet: kit([['blade', 1], ['bow', 16], ['sunfruit', 3]], { armor: 0.5, offhand: 'shield' }),
 };
 
 // cost = points to unlock. first = round wins needed. secs = time limit of a round.
 export const MODES = {
   classic: {
-    name: 'Classic Duel', cost: 0, kit: 'basic', maps: ['flat', 'crossways', 'terraces'], first: 2, secs: 150, friend: true, color: '#ef7b45', icon: 'blade',
+    name: 'Classic Duel', cost: 0, kit: 'basic', maps: ['flat', 'crossways', 'terraces', 'pond', 'bounce'], first: 2, secs: 150, friend: true, color: '#ef7b45', icon: 'blade',
     tag: 'Blade, bow, sunfruit', how: 'Win two rounds. Knock your rival down to zero health.',
     tips: ['Wait for the bar under your crosshair to fill before swinging.', 'Hit while falling for a critical.', 'Sprint into a hit for extra knockback.'],
   },
   ringout: {
-    name: 'Ring Out', cost: 80, kit: 'ring', maps: ['ring', 'stepstone'], first: 3, secs: 90, friend: true, noDamage: true, color: '#e2778b', icon: 'paddle',
+    name: 'Ring Out', cost: 80, kit: 'ring', maps: ['ring', 'stepstone', 'icering'], first: 3, secs: 90, friend: true, noDamage: true, color: '#e2778b', icon: 'paddle',
     tag: 'Shove them off the edge', how: 'Nobody loses health here. Knock your rival off the platform. First to three.',
     tips: ['Stay nearer the middle than your rival.', 'A gust orb at your own feet can save a bad fall.'],
   },
@@ -59,12 +62,12 @@ export const MODES = {
     tips: ['At an edge, look down and hold Use to build ahead. Hold C to sneak so you cannot fall.', 'The pick breaks placed blocks. The islands themselves cannot be broken.'],
   },
   alchemy: {
-    name: 'Alchemy', cost: 550, kit: 'alchemy', maps: ['flat', 'basin'], first: 2, secs: 180, friend: true, color: '#c84f9b', icon: 'healflask',
+    name: 'Alchemy', cost: 550, kit: 'alchemy', maps: ['flat', 'basin', 'pond'], first: 2, secs: 180, friend: true, color: '#c84f9b', icon: 'healflask',
     tag: 'Six heal flasks, one blade', how: 'Throw heal flasks at your feet to stay alive. Win two rounds.',
     tips: ['Look down and throw while running forward.', 'Splashes hit your rival too, if they are close.'],
   },
   bombs: {
-    name: 'Bomb Bowl', cost: 700, kit: 'bombs', maps: ['basin', 'crossways'], first: 2, secs: 120, friend: true, color: '#e8564f', icon: 'bomb',
+    name: 'Bomb Bowl', cost: 700, kit: 'bombs', maps: ['basin', 'crossways', 'bounce'], first: 2, secs: 120, friend: true, color: '#e8564f', icon: 'bomb',
     tag: 'Bombs that never run out', how: 'You get a new bomb every couple of seconds. Win two rounds.',
     tips: ['Aim at the ground near their feet.', 'Jump with your own blast to fly. It only hurts a little.'],
   },
@@ -73,20 +76,63 @@ export const MODES = {
     tag: 'The floor falls behind you', how: 'Tiles drop a moment after you touch them. Last one standing wins. First to two.',
     tips: ['Never stop moving.', 'Push rivals into gaps with pebbles.'],
   },
+  mayhem: {
+    name: 'Mayhem', cost: 950, kit: 'mayhem', maps: ['flat', 'crossways', 'bounce'], first: 3, secs: 75, crates: 160, color: '#ff6fae', icon: 'star',
+    tag: 'A wild new rule every round', how: 'Each round has a surprise twist: moon gravity, bomb rain, giants, a hot bomb to pass on, and more. First to three.',
+    tips: ['Read the twist before the countdown ends.', 'Crates drop in with power-ups. Just walk over them.'],
+  },
   rumble: {
-    name: 'Rumble', cost: 1100, kit: 'rumble', maps: ['terraces', 'crossways'], first: 1, secs: 240, bots: 4, color: '#d68b1f', icon: 'axe',
+    name: 'Rumble', cost: 1100, kit: 'rumble', maps: ['terraces', 'crossways', 'bounce'], first: 1, secs: 240, bots: 4, crates: 140, color: '#d68b1f', icon: 'axe',
     tag: 'You and four bots, all against all', how: 'Five fighters, no teams. Be the last one standing.',
-    tips: ['Let them fight each other first.', 'Each knockout gives you back some health.'],
+    tips: ['Let them fight each other first.', 'Each knockout gives you back some health.', 'Grab the crates that drop in.'],
   },
   gauntlet: {
     name: 'Gauntlet', cost: 1400, kit: 'gauntlet', maps: ['colonnade', 'flat', 'terraces'], first: 1, secs: 420, waves: 5, color: '#8c3b5a', icon: 'sunfruit',
     tag: 'Five bots in a row, one life', how: 'Beat five bots one after another without falling. You heal a little between fights.',
     tips: ['Save sunfruit for the last two.', 'You carry a shield: hold Use with the blade out.'],
   },
+  titan: {
+    name: 'Titan', cost: 1800, kit: 'titan', maps: ['pit'], first: 1, secs: 360, boss: true, color: '#b01f3a', icon: 'skull',
+    tag: 'Beat a giant boss', how: 'One of three giant bosses at random. Watch for its warning pose, dodge the big attack, then strike.',
+    tips: ['Jump over shockwaves.', 'Make the Stomper charge into a wall: it gets dizzy and takes extra damage.', 'The Hive is protected until its helpers are gone.'],
+  },
 };
 export const MODE_KEYS = Object.keys(MODES);
 export const RANKED_COST = 300;      // price of the ranked pass
 export const RANKED_NEEDS = 4;       // minigames you must own first (Classic counts)
+
+// Mayhem: one of these each round.
+export const TWISTS = {
+  moon: { name: 'Moon gravity', hint: 'Jump high, float down', phys: { gravity: 0.32 }, noFall: true },
+  sugar: { name: 'Sugar rush', hint: 'Everybody runs very fast', phys: { speed: 1.6 } },
+  sling: { name: 'Slingshot', hint: 'Hits send you flying', kb: 2.2, noFall: true },
+  glass: { name: 'Made of glass', hint: 'One good hit ends it', dmg: 8 },
+  tiny: { name: 'Tiny fighters', hint: 'Small and hard to hit', scale: 0.5 },
+  giant: { name: 'Giants', hint: 'Long reach, big targets', scale: 1.7 },
+  rain: { name: 'Bomb rain', hint: 'Watch the sky', rain: true, noFall: true },
+  blast: { name: 'Blast bows', hint: 'Every arrow explodes', kit: 'blast', blast: true, noFall: true },
+  leech: { name: 'Leeches', hint: 'Hits heal you', leech: 0.7 },
+  ice: { name: 'Ice rink', hint: 'No grip anywhere', floor: 'ice' },
+  tramp: { name: 'Trampoline floor', hint: 'Pink tiles bounce you', floor: 'bounce', noFall: true },
+  dark: { name: 'Lights out', hint: 'You can only see a few steps', dark: true },
+  potato: { name: 'Hot bomb', hint: 'Hit your rival to pass it on', potato: true, dmg: 0.25 },
+  spring: { name: 'Super springs', hint: 'Jump very high', phys: { jump: 1.75 }, noFall: true },
+  party: { name: 'Crate party', hint: 'Power-ups everywhere', crates: 45 },
+};
+export const CRATE_KINDS = {
+  heal: { name: 'Big heal' }, guard: { name: 'Golden shield' }, swift: { name: 'Swift feet' },
+  might: { name: 'Double damage' }, spring: { name: 'Spring boots' }, shock: { name: 'Shockwave' },
+};
+export const BOSSES = {
+  stomper: { name: 'Grand Stomper', color: '#8a5a3b', accent: '#ffd08a', crest: 'horns', scale: 2.4, speed: 0.95, hp: 1.6, dmg: 0.62 },
+  bombardier: { name: 'Madam Boom', color: '#4a4f8f', accent: '#ff9d5c', crest: 'tophat', scale: 2.0, speed: 1.0, hp: 0.75, dmg: 0.34 },
+  hive: { name: 'The Hive', color: '#b5871e', accent: '#ffe95c', crest: 'antenna', scale: 2.1, speed: 0.75, hp: 0.75, dmg: 0.22 },
+};
+export const BOSS_KEYS = Object.keys(BOSSES);
+export function pickBoss(skill, only = null, rng = Math.random) {
+  const k = only || BOSS_KEYS[Math.floor(rng() * BOSS_KEYS.length)], b = BOSSES[k];
+  return { kind: 'bot', boss: k, type: 'ace', name: b.name, color: b.color, accent: b.accent, crest: b.crest, scale: b.scale, skill, baseHp: Math.round((62 + 78 * skill) * b.hp), dmgMul: b.dmg ? b.dmg + 0.3 * skill : 1 };
+}
 
 // Types of bot. skill is mixed in separately, so any type can be weak or strong.
 export const BOT_TYPES = {

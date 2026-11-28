@@ -43,7 +43,8 @@ export class BotBrain {
     const seen = h.id === tg.id ? { x: h.x + h.vx * k, y: h.y, z: h.z + h.vz * k, vx: h.vx, vy: h.vy, vz: h.vz } : { ...tg.pos, vx: 0, vy: 0, vz: 0 };
     this.tickNoise(s);
 
-    if (m.state !== 'play') { this.aim(seen.x, seen.y + 1.3, seen.z, 0.15); return; }
+    if (m.state !== 'play') { this.aim(seen.x, seen.y + 1.3 * tg.scale, seen.z, 0.15); return; }
+    if (m.potato && m.potato.f !== f) { this.flee(seen); return; }
     if (m.training) { this.training(seen, tg); return; }
     if (m.modeKey === 'crumble') { this.crumble(seen, tg); return; }
     if (m.modeKey === 'skybridge') { this.bridge(seen, tg); return; }
@@ -146,6 +147,8 @@ export class BotBrain {
     }
     const p = this.path;
     if (!p || !p.length) return [x - f.pos.x, z - f.pos.z];
+    if (this.t % 10 === 0) { const q = this.lastPos, moved = q ? Math.hypot(q.x - f.pos.x, q.z - f.pos.z) : 9; this.lastPos = { x: f.pos.x, z: f.pos.z }; this.stuckT = moved < 0.25 ? 14 : Math.max(0, this.stuckT - 10); }
+    if (this.stuckT > 0) { const a = this.t * 0.35; return [x - f.pos.x + Math.sin(a) * 6, z - f.pos.z + Math.cos(a) * 6]; } // wedged: wriggle free
     while (p.length > 1 && Math.hypot(p[0].x - f.pos.x, p[0].z - f.pos.z) < 0.55) p.shift();
     if (p.length > 2 && w.walkable(f.pos.x, f.pos.y, f.pos.z, p[1].x, p[1].z)) p.shift();
     return [p[0].x - f.pos.x, p[0].z - f.pos.z];
@@ -196,7 +199,7 @@ export class BotBrain {
     const f = this.f, inp = f.input, m = this.m, s = this.s, p = this.p, w = m.world;
     const dx = seen.x - f.pos.x, dy = seen.y - f.pos.y, dz = seen.z - f.pos.z, dist = Math.hypot(dx, dz) || 0.01;
     const ux = dx / dist, uz = dz / dist;
-    const see = w.canSee(f.pos.x, f.eyeY, f.pos.z, tg.pos.x, tg.pos.y + 1.2, tg.pos.z);
+    const see = w.canSee(f.pos.x, f.eyeY, f.pos.z, tg.pos.x, tg.pos.y + 1.2 * tg.scale, tg.pos.z);
     if (--this.strafeT <= 0) { this.strafeT = lerp(45, 14, s) + Math.random() * 20; this.strafe = Math.random() < 0.65 ? -this.strafe : this.strafe; }
     if (this.throwCd > 0) this.throwCd--;
     if (this.bowCd > 0) this.bowCd--;
@@ -207,6 +210,17 @@ export class BotBrain {
       const [ax, az] = this.steer(f.pos.x - b.pos.x, f.pos.z - b.pos.z);
       this.go(ax, az); this.throwBomb(seen, dist, dy, see);
       return;
+    }
+    // --- shockwaves: hop over them
+    for (const g of m.rings) if (g.owner.team !== f.team && f.onGround) { const d = Math.hypot(f.pos.x - g.x, f.pos.z - g.z) - g.r; if (d > 0 && d < g.speed * 5.5 && Math.random() < lerp(0.05, 0.75, s)) inp.jump = true; }
+    // --- crates
+    if (m.crates.length && dist > 3.2) {
+      let best = null, bd = 13;
+      for (const c of m.crates) { const d = Math.hypot(c.x - f.pos.x, c.z - f.pos.z); if (d < bd && d < Math.hypot(c.x - tg.pos.x, c.z - tg.pos.z) + 3) { bd = d; best = c; } }
+      if (best && (s > 0.15 || this.t % 120 < 60)) {
+        const [ax, az] = this.toward(best.x, best.y, best.z); this.aim(best.x, best.y + 1, best.z);
+        const [gx, gz] = this.steer(ax, az); this.go(gx, gz); return;
+      }
     }
     // --- healing
     const canEat = f.has('sunfruit') && (this.eatT > 0 || this.wantsFood(dist));
@@ -247,6 +261,16 @@ export class BotBrain {
 
     this.melee(seen, tg, dist, dy, ux, uz, see);
   }
+  flee(seen) { // somebody else has the hot bomb
+    const f = this.f, dx = f.pos.x - seen.x, dz = f.pos.z - seen.z, d = Math.hypot(dx, dz) || 1, c = this.m.map.center;
+    if (--this.strafeT <= 0) { this.strafeT = 20 + Math.random() * 20; this.strafe = -this.strafe; }
+    const far = Math.hypot(f.pos.x - c[0], f.pos.z - c[2]) / this.m.map.radius;
+    let wx = dx / d - dz / d * this.strafe * 0.8, wz = dz / d + dx / d * this.strafe * 0.8;
+    if (far > 0.7) { wx += (c[0] - f.pos.x) / this.m.map.radius * 2; wz += (c[2] - f.pos.z) / this.m.map.radius * 2; }
+    const [gx, gz] = this.steer(wx, wz);
+    this.aim(f.pos.x + wx * 5, f.pos.y + 1.4, f.pos.z + wz * 5); this.go(gx, gz);
+    if (f.onGround && Math.random() < 0.06) f.input.jump = true;
+  }
   fleeing(dist) { return dist > 1.5 || this.f.hp < 4; }
 
   heal(seen, ux, uz, dist) {
@@ -270,12 +294,12 @@ export class BotBrain {
     const id = this.meleeId();
     if (id) this.select(id);
     const info = f.heldInfo(), cd = info && info.cd ? info.cd : 12;
-    const aimY = seen.y + lerp(1.1, 1.35, s) + (dy > 0.6 ? -0.3 : 0);
+    const aimY = seen.y + lerp(1.1, 1.35, s) * tg.scale + (dy > 0.6 ? -0.3 : 0);
     this.aim(seen.x, aimY, seen.z);
 
     // walking
     let wx = 0, wz = 0;
-    const want = p.dist + (tg.blocking ? 0.4 : 0);
+    const want = p.dist * (0.55 + 0.45 * f.scale) + (tg.blocking ? 0.4 : 0) + (tg.scale > 1.2 ? (tg.scale - 1) * 0.3 : 0);
     if (this.back > 0) { this.back--; wx -= ux; wz -= uz; } else if (dist > want + 0.35 || !see) {
       const [ax, az] = dist > 3.5 || !see || Math.abs(dy) > 1 ? this.toward(seen.x, seen.y, seen.z) : [ux, uz];
       const l = Math.hypot(ax, az) || 1; wx += ax / l; wz += az / l;
@@ -317,7 +341,7 @@ export class BotBrain {
     }
 
     // swinging
-    const reach = lerp(2.5, 3.08, s);
+    const reach = lerp(2.5, 3.08, s) * (0.55 + 0.45 * f.scale);
     if (this.hold > 0) this.hold--;
     if (this.hold <= 0 && see && this.onTarget(reach, tg)) {
       const falling = f.fallDist > 0 && !f.onGround;
@@ -340,8 +364,8 @@ export class BotBrain {
     const spd = PROJ_SPEED.bow, flight = dist / 2.75;
     const lead = lerp(0.1, 1, s);
     const ax = seen.x + seen.vx * flight * lead, az = seen.z + seen.vz * flight * lead, d2 = Math.hypot(ax - f.pos.x, az - f.pos.z);
-    const pi = solvePitch(...spd, d2, seen.y + 1.1 - (f.eyeY - 0.12));
-    const err = this.aim(ax, seen.y + 1.1, az, 0.8, pi ?? 0.3);
+    const ty = seen.y + 1.1 * tg.scale, pi = solvePitch(...spd, d2, ty - (f.eyeY - 0.12));
+    const err = this.aim(ax, ty, az, 0.8, pi ?? 0.3);
     if (see && pi != null) { inp.use = true; this.bowT++; } else if (f.useKind === 'bow') { inp.use = this.bowT++ < 80; }
     const ready = f.useT >= lerp(24, 20, s);
     if (f.useKind === 'bow' && ready && see && (err < lerp(0.2, 0.05, s) || f.useT > 45)) {

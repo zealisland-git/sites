@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { meshChunk, B, isPlaced } from './world.js';
 import { lookDir } from './physics.js';
 import { blockMaterials } from './textures.js';
-import { itemModel, fighterModel, handModel, flashModel, cubeGeometry, setHeld, setOffhand, poseFighter, bowStage } from './models.js';
+import { SPARK_COLORS } from './rewards.js';
+import { itemModel, crateModel, fighterModel, handModel, flashModel, cubeGeometry, setHeld, setOffhand, poseFighter, bowStage } from './models.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,6 +52,9 @@ export class View {
     this.pMesh = new THREE.InstancedMesh(cubeGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff' }), MAX_P);
     this.pMesh.frustumCulled = false; this.pMesh.count = 0; this.pMesh.setColorAt(0, new THREE.Color('#fff'));
     this.scene.add(this.pMesh); this.parts = []; this.flashes = [];
+    this.crateViews = new Map();
+    this.ringMesh = new THREE.InstancedMesh(cubeGeometry(), new THREE.MeshBasicMaterial({ color: '#ffe08a' }), 220); this.ringMesh.frustumCulled = false; this.ringMesh.count = 0; this.scene.add(this.ringMesh);
+    this.potato = itemModel('bomb'); this.potato.visible = false; this.scene.add(this.potato);
     // outline for the block you are about to place
     this.ghost = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: '#1f2442' }));
     this.ghost.visible = false; this.scene.add(this.ghost);
@@ -108,7 +112,7 @@ export class View {
     for (const c of this.chunks.values()) c.geometry.dispose();
     this.chunks.clear(); this.world.clear(); this.actors.clear(); this.projViews.clear(); this.fx.clear(); this.flashes.length = 0; this.parts.length = 0;
     for (const v of this.views.values()) v.tag.remove();
-    this.views.clear(); this.tags.innerHTML = '';
+    this.views.clear(); this.crateViews.clear(); this.ringMesh.count = 0; this.potato.visible = false; this.dark = null; this.tags.innerHTML = '';
     this.vmItemId = this.vmOffId = undefined; this.stepOff = 0; this.eyeH = undefined; this.shown = 0;
     const th = match.map.theme, u = this.sky.material.uniforms;
     u.top.value.set(th.skyTop); u.mid.value.set(th.skyMid); u.low.value.set(th.skyLow); u.sunCol.value.set(th.sun); u.sunDir.value.set(...th.sunPos);
@@ -144,8 +148,8 @@ export class View {
     if (v && v.look !== (f.look || 0)) { this.actors.remove(v.m.root); v.tag.remove(); this.views.delete(f); v = null; }
     if (!v) {
       const m = fighterModel(f.color, f.accent, f.crest), tag = document.createElement('div');
-      tag.className = 'tag'; tag.hidden = true; tag.innerHTML = '<b></b><div class="bar"><i></i></div>';
-      tag.firstChild.textContent = f.name; this.tags.append(tag);
+      tag.className = 'tag'; tag.hidden = true; tag.innerHTML = '<p hidden></p><b></b><div class="bar"><i></i></div>';
+      tag.children[1].textContent = f.name; this.tags.append(tag);
       v = { m, look: f.look || 0, tag, key: '' };
       this.actors.add(m.root); this.views.set(f, v);
     }
@@ -154,8 +158,8 @@ export class View {
   // Name and health above a fighter: page text, so it stays readable over the big pixels.
   drawTag(v, f, show) {
     if (show) {
-      const p = v.m.root.position, c = this.cam.position, q = V(p.x, p.y + 2.25, p.z), d = q.distanceTo(c);
-      show = this.match.world.canSee(c.x, c.y, c.z, p.x, p.y + 1.6, p.z);
+      const p = v.m.root.position, c = this.cam.position, q = V(p.x, p.y + 2.3 * f.scale, p.z), d = q.distanceTo(c);
+      show = this.match.world.canSee(c.x, c.y, c.z, p.x, p.y + 1.6 * f.scale, p.z);
       if (show) {
         q.project(this.cam); show = q.z < 1 && Math.abs(q.x) < 1.1 && q.y > -1 && (0.5 - q.y * 0.5) * window.innerHeight > 175; // clear of the score bar
         if (show) v.tag.style.transform = `translate(${Math.round((q.x * 0.5 + 0.5) * window.innerWidth)}px, ${Math.round((0.5 - q.y * 0.5) * window.innerHeight)}px) translate(-50%, -100%)`;
@@ -166,16 +170,31 @@ export class View {
     if (!show) return;
     const key = f.name + Math.ceil(f.hp * 2) + this.match.mode.noDamage;
     if (key === v.key) return;
-    v.key = key; v.tag.firstChild.textContent = f.name;
-    const bar = v.tag.lastChild; bar.hidden = !!this.match.mode.noDamage; bar.firstChild.style.width = clamp(Math.ceil(f.hp / f.maxHp * 20) * 5, 0, 100) + '%';
+    v.key = key; v.tag.children[1].textContent = f.name;
+    const bar = v.tag.lastChild; bar.hidden = !!this.match.mode.noDamage || !!f.boss; bar.firstChild.style.width = clamp(Math.ceil(f.hp / f.maxHp * 20) * 5, 0, 100) + '%';
   }
 
+  say(f, text) { // a line of speech above a bot
+    if (!this.match.fighters.includes(f)) return;
+    const v = this.fighterView(f), p = v.tag.firstChild; p.textContent = text; p.hidden = false;
+    clearTimeout(v.sayT); v.sayT = setTimeout(() => { p.hidden = true; }, 3200);
+  }
+  setDark(on) { // Lights out
+    if (this.dark === on || !this.match) return;
+    this.dark = on;
+    const th = this.match.map.theme;
+    this.sky.visible = this.clouds.visible = !on;
+    this.scene.background = on ? new THREE.Color('#0b0c18') : null;
+    this.scene.fog = on ? new THREE.Fog('#0b0c18', 2, 10) : new THREE.Fog(th.fog, 45, 190);
+    this.hemi.intensity = on ? 1.0 : 2.35; this.sun.intensity = on ? 0.35 : 1.75;
+  }
   // ---------------------------------------------------------------- frame
   // a = blend between ticks, o.mode = 'first' in a match or 'still' behind the menus
   draw(a, dt, o) {
     const m = this.match; if (!m) return;
     const me = m.me;
     if (m.world.dirty.size) { for (const i of m.world.dirty) this.buildChunk(i); m.world.dirty.clear(); }
+    this.setDark(!!(m.twist && m.twist.dark && !m.opts.attract));
     this.updateCamera(a, dt, o);
     this.cam.updateMatrixWorld();
     const first = o.mode === 'first' && me && !me.dead;
@@ -184,15 +203,17 @@ export class View {
       r.visible = !f.dead && !(first && f === me);
       r.position.set(lerp(q.x, p.x, a), lerp(q.y, p.y, a), lerp(q.z, p.z, a));
       let dy = f.yaw - f.pyaw; while (dy > Math.PI) dy -= 6.28319; while (dy < -Math.PI) dy += 6.28319;
-      r.rotation.y = f.pyaw + dy * a;
+      r.rotation.y = f.pyaw + dy * a; r.scale.setScalar(f.scale);
       if (r.visible) {
         const h = f.held(), id = f.remote ? f.netHeld || null : h && h.n > 0 ? h.id : null;
-        setHeld(v.m, id, id === 'bow' ? bowStage(f) : id === 'block' ? m.spawnIndex(m.idx(f)) : 0); setOffhand(v.m, f.offhand);
+        setHeld(v.m, id, id === 'bow' ? bowStage(f) : id === 'block' ? m.spawnIndex(m.idx(f)) : id === 'blade' ? f.skin || 'steel' : 0); setOffhand(v.m, f.offhand);
         poseFighter(v.m, f);
       }
       this.drawTag(v, f, r.visible && f !== me && o.mode === 'first');
     }
+    for (const [f, v] of this.views) if (!m.fighters.includes(f)) { this.actors.remove(v.m.root); v.tag.remove(); this.views.delete(f); }
     this.drawProjectiles(a);
+    this.drawExtras(a);
     this.drawParticles(dt);
     this.drawGhost(me, first);
     this.r.autoClear = true;
@@ -206,9 +227,16 @@ export class View {
   updateCamera(a, dt, o) {
     const m = this.match, me = m.me, cam = this.cam;
     if (o.mode === 'still') {
+      if (o.focus === 'locker') { // close-up of your own fighter
+        const f = m.fighters[0], wide = window.innerWidth > 900, d = { x: -Math.sin(f.yaw), z: -Math.cos(f.yaw) }, side = { x: -d.z, z: d.x };
+        cam.position.set(f.pos.x + d.x * 2.7 + side.x * 0.8, f.pos.y + 1.75, f.pos.z + d.z * 2.7 + side.z * 0.8);
+        const k = wide ? -0.95 : 0;
+        cam.lookAt(f.pos.x - side.x * k * 1.0, f.pos.y + 1.15, f.pos.z - side.z * k * 1.0);
+        this.setFov(58); return;
+      }
       const [f, g] = m.fighters, mx = (f.pos.x + g.pos.x) / 2, my = Math.max(f.pos.y, g.pos.y), mz = (f.pos.z + g.pos.z) / 2, wide = window.innerWidth > 900;
-      cam.position.set(mx + 1.6, my + 1.9, mz + 5);
-      cam.lookAt(mx - (wide ? 1.7 : 0), my + 1.15, mz);
+      cam.position.set(mx + 1.4, my + 2.1, mz + 5.6);
+      cam.lookAt(mx - (wide ? 1.2 : 0), my + 1.95, mz);
       this.setFov(60); return;
     }
     if (!me) return;
@@ -244,6 +272,23 @@ export class View {
     }
     for (const [id, g] of this.projViews) if (!seen.has(id)) { this.actors.remove(g); this.projViews.delete(id); }
   }
+  drawExtras(a) { // crates, shockwaves, the hot bomb
+    const m = this.match, seen = new Set();
+    for (const c of m.crates) {
+      seen.add(c.id);
+      let g = this.crateViews.get(c.id); if (!g) { g = crateModel(); this.actors.add(g); this.crateViews.set(c.id, g); }
+      g.position.set(c.x, c.y + c.fall, c.z);
+    }
+    for (const [id, g] of this.crateViews) if (!seen.has(id)) { this.actors.remove(g); this.crateViews.delete(id); }
+    let n = 0; const o = this._o;
+    for (const g of m.rings) {
+      const r = g.r + g.speed * a, k = Math.min(64, Math.max(16, Math.round(r * 5)));
+      for (let i = 0; i < k && n < 220; i++) { const t = i / k * 6.2832; o.position.set(g.x + Math.cos(t) * r, g.y + 0.2, g.z + Math.sin(t) * r); o.rotation.set(0, 0, 0); o.scale.set(0.45, i % 2 ? 0.4 : 0.65, 0.45); o.updateMatrix(); this.ringMesh.setMatrixAt(n++, o.matrix); }
+    }
+    this.ringMesh.count = n; this.ringMesh.instanceMatrix.needsUpdate = true;
+    const h = m.potato && m.potato.f; this.potato.visible = !!h && !h.dead && h !== m.me;
+    if (this.potato.visible) { this.potato.position.set(h.pos.x, h.pos.y + 2.2 * h.scale, h.pos.z); this.potato.scale.setScalar(m.potato.t < 100 && m.potato.t % 8 < 4 ? 2.2 : 1.7); }
+  }
   drawParticles(dt) {
     const o = this._o; let n = 0;
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -274,7 +319,7 @@ export class View {
   // ---------------------------------------------------------------- hands
   drawHands(me) {
     const held = me.held(), id = held && held.n > 0 ? held.id : null;
-    const opt = id === 'bow' ? bowStage(me) : id === 'block' ? this.match.spawnIndex(this.match.idx(me)) : 0;
+    const opt = id === 'bow' ? bowStage(me) : id === 'block' ? this.match.spawnIndex(this.match.idx(me)) : id === 'blade' ? me.skin || 'steel' : 0;
     const R = this.vmRight, L = this.vmLeft;
     if (this.vmItemId !== id + '|' + opt) {
       this.vmItemId = id + '|' + opt; R.clear();
@@ -312,14 +357,20 @@ export class View {
     switch (e.t) {
       case 'hit': { const p = e.target.pos; this.burst(p.x, p.y + 1.1, p.z, e.crit ? 7 : 4, e.kind === 'venom' ? '#9be03a' : e.crit ? ['#ffe45c', '#ffffff'] : ['#ffffff', e.target.color], { size: e.crit ? 0.12 : 0.09, spread: 0.5 }); break; }
       case 'blocked': case 'shieldBreak': { const p = e.f.pos; this.burst(p.x - Math.sin(e.f.yaw) * 0.5, p.y + 1, p.z - Math.cos(e.f.yaw) * 0.5, e.t === 'blocked' ? 4 : 9, ['#ffe9a8', '#f2bd2e'], { size: 0.09 }); break; }
-      case 'death': if (e.cause !== 'void') { const p = e.f.pos; this.burst(p.x, p.y + 1, p.z, 16, [e.f.color, e.f.accent], { speed: 3.5, size: 0.2, life: 0.5, spread: 0.8 }); } break;
-      case 'explode': { const p = e.pos; this.flash(p, '#ffd27a', 0.9); this.burst(p.x, p.y, p.z, 16, ['#ffdf7a', '#ff8f3f', '#5b4a5f'], { speed: 6, size: 0.28, life: 0.45, up: 3 }); break; }
+      case 'death': if (e.cause !== 'void') {
+        const p = e.f.pos, k = e.by && e.by !== e.f ? e.by.spark : null, cols = SPARK_COLORS[k] || [e.f.color, e.f.accent], big = e.f.boss ? 3 : 1;
+        this.burst(p.x, p.y + 1 * e.f.scale, p.z, (k && k !== 'plain' ? 26 : 16) * big, cols, { speed: 3.5 * Math.sqrt(big), size: (k === 'blocks' ? 0.36 : k === 'confetti' || k === 'stars' ? 0.12 : 0.2) * Math.sqrt(big), life: k === 'confetti' ? 1 : 0.55, g: k === 'confetti' ? 4 : 9, up: k && k !== 'plain' ? 3 : 1.5, spread: 0.8 * e.f.scale });
+      } break;
+      case 'explode': { const p = e.pos; this.flash(p, '#ffd27a', e.soft ? 0.5 : 0.9); this.burst(p.x, p.y, p.z, 16, ['#ffdf7a', '#ff8f3f', '#5b4a5f'], { speed: 6, size: 0.28, life: 0.45, up: 3 }); break; }
       case 'gust': { const p = e.pos; this.flash(p, '#dff8ff', 0.75); this.burst(p.x, p.y, p.z, 8, ['#ffffff', '#bdefff'], { speed: 5, size: 0.12, g: 1 }); break; }
       case 'splash': { const c = { healflask: '#ff7aa5', swiftflask: '#6fd6ff', venomflask: '#a6e84a' }[e.kind], p = e.pos; this.burst(p.x, p.y + 0.2, p.z, 14, c, { speed: 3.5, size: 0.14, up: 2 }); break; }
       case 'healed': case 'ate': { const p = e.f.pos; this.burst(p.x, p.y + 1, p.z, 4, e.t === 'ate' ? '#ffd86b' : '#ff9dbd', { speed: 0.8, up: 1.5, g: 0, spread: 0.7 }); break; }
       case 'dig': this.burst(e.pos.x + 0.5, e.pos.y + 0.5, e.pos.z + 0.5, 2, '#ffffff', { speed: 1.5, size: 0.09, spread: 0.9 }); break;
       case 'break': this.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 7, e.id === B.TEAM_A ? '#ff7a45' : '#3f8cff', { speed: 2, size: 0.16, spread: 0.8 }); break;
       case 'crumble': this.burst(e.x + 0.5, e.y + 0.4, e.z + 0.5, 3, ['#ff6a3d', '#7fd0e8'], { speed: 0.8, up: -1, size: 0.2, spread: 0.8 }); break;
+      case 'crate': this.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, 10, ['#9a80d4', '#39b7a5', '#ffffff'], { speed: 3, size: 0.14, up: 2.5 }); break;
+      case 'slam': this.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, 10, '#c9957a', { speed: 4, size: 0.2, up: 2, spread: 2 }); break;
+      case 'guarded': { const p = e.f.pos; this.burst(p.x, p.y + 1.6, p.z, 3, '#8fd8ff', { speed: 2, size: 0.14, spread: 2 }); break; }
       case 'puff': this.burst(e.pos.x, e.pos.y, e.pos.z, 3, e.color, { speed: 1.2, size: 0.08 }); break;
     }
   }

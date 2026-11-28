@@ -4,7 +4,7 @@ import { ITEMS } from './data.js';
 import { icon } from './icons.js';
 
 const $ = id => document.getElementById(id);
-const CAUSE = { void: 'fell', fall: 'landed badly', arrow: 'was shot', bomb: 'was blown up', venom: 'was poisoned', melee: 'was knocked out', pebble: 'was knocked out' };
+const CAUSE = { void: 'fell', fall: 'landed badly', arrow: 'was shot', bomb: 'was blown up', venom: 'was poisoned', melee: 'was knocked out', pebble: 'was knocked out', boss: 'was flattened' };
 
 export class Hud {
   constructor() {
@@ -15,7 +15,7 @@ export class Hud {
     this.m = match; this.run = run; this.cache = {};
     this.root.hidden = false; $('feed').innerHTML = ''; $('pops').innerHTML = ''; $('big').textContent = ''; $('sub').textContent = ''; $('heldname').textContent = '';
     $('trainer').hidden = !match.training; this.bigT = this.subT = 0;
-    const multi = match.fighters.length > 2;
+    const multi = match.fighters.length > 2 && !match.boss; this.callT = 0; $('call').classList.remove('on'); $('twist').hidden = true;
     $('top').classList.toggle('solo', multi || !!match.training || match.modeKey === 'gauntlet');
     this.names();
   }
@@ -29,6 +29,7 @@ export class Hud {
 
   big(text, cls = '', secs = 1.2) { const b = $('big'); b.textContent = text; b.className = 'on ' + cls; this.bigT = secs; }
   sub(text, secs = 2.6) { $('sub').textContent = text; $('sub').classList.add('on'); this.subT = secs; }
+  shout(text, pts) { const c = $('call'); c.innerHTML = ''; c.append(text); if (pts) { const s = document.createElement('small'); s.textContent = '+' + pts + ' style'; c.append(s); } c.classList.add('on'); this.callT = 1.15; }
   feed(text) {
     const d = document.createElement('div'); d.textContent = text; $('feed').prepend(d);
     while ($('feed').children.length > 4) $('feed').lastChild.remove();
@@ -47,14 +48,21 @@ export class Hud {
       case 'roundStart':
         if (!m.training) {
           const foe = m.fighters[1];
-          if (m.modeKey === 'gauntlet') this.sub(`Bot 1 of ${m.mode.waves}: ${foe.name}`, 3);
+          if (e.twist) { $('twist').hidden = false; $('twist').innerHTML = `<b>${e.twist.name}</b>${e.twist.hint}`; this.big(e.twist.name, 'twist', 2.4); this.sub(e.twist.hint, 4); }
+          else if (m.boss) this.sub('Boss: ' + m.boss.name, 3.5);
+          else if (m.modeKey === 'gauntlet') this.sub(`Bot 1 of ${m.mode.waves}: ${foe.name}`, 3);
           else if (m.fighters.length > 2) this.sub('Last one standing wins', 3);
           else if (m.mode.first > 1 && m.modeKey !== 'skybridge') this.sub(`Round ${e.round}: ${foe.name}`, 3);
           else this.sub(m.modeKey === 'skybridge' ? 'Jump into the far goal' : foe.name, 3);
           this.names();
         } else this.sub('Press Esc to change the bot or leave', 4);
         break;
-      case 'go': this.big(m.modeKey === 'skybridge' ? 'Go!' : 'Fight!', 'go', 0.8); break;
+      case 'windup': if (e.hint) this.sub(e.hint, 1.6); break;
+      case 'enrage': this.big('Enraged!', 'bad', 1.4); break;
+      case 'bossStun': this.sub('It is dizzy! Extra damage!', 2); break;
+      case 'crate': if (e.f === me) this.sub(e.name + '!', 2); break;
+      case 'potato': this.sub(e.f === me ? 'You have the hot bomb! Hit your rival!' : 'They have the hot bomb! Run!', 2.4); break;
+      case 'go': this.big(m.modeKey === 'skybridge' ? 'Go!' : m.boss ? 'Boss fight!' : 'Fight!', 'go', 0.8); break;
       case 'hit':
         if (e.src === me && e.target !== me) {
           this.markT = 0.18; this.cross.classList.toggle('crit', !!e.crit);
@@ -67,7 +75,7 @@ export class Hud {
       case 'death': {
         const by = e.by && e.by !== e.f ? `, ${e.by === me ? 'by you' : 'by ' + e.by.name}` : '';
         const c = e.f === me ? (CAUSE[e.cause] || 'went down').replace('was', 'were') : CAUSE[e.cause] || 'went down';
-        this.feed(`${nm(e.f)} ${c}${by}`);
+        if (!e.f.minion) this.feed(`${nm(e.f)} ${c}${by}`);
         break;
       }
       case 'goal': this.big(e.f === me ? 'Goal!' : 'They scored', e.f === me ? 'go' : 'bad', 1.6); break;
@@ -77,13 +85,14 @@ export class Hud {
       case 'roundEnd':
         if (!e.over) { const w = e.winner; this.big(!w ? 'Draw' : w === me ? 'Round won' : 'Round lost', w === me ? 'go' : 'bad', 2); if (e.reason === 'time') this.sub('Time ran out', 2); }
         break;
-      case 'over': this.big(!e.winner ? (m.modeKey === 'gauntlet' || m.modeKey === 'rumble' ? 'Defeat' : 'Draw') : e.winner === me ? 'Victory' : 'Defeat', e.winner === me ? 'go' : 'bad', 3); break;
+      case 'over': this.big(!e.winner ? (['gauntlet', 'rumble', 'titan'].includes(m.modeKey) ? 'Defeat' : 'Draw') : e.winner === me ? 'Victory' : 'Defeat', e.winner === me ? 'go' : 'bad', 3); break;
     }
   }
 
   draw(dt) {
     const m = this.m, me = m.me; if (!me) return;
     if (this.bigT > 0 && (this.bigT -= dt) <= 0) $('big').className = '';
+    if (this.callT > 0 && (this.callT -= dt) <= 0) $('call').classList.remove('on');
     if (this.subT > 0 && (this.subT -= dt) <= 0) $('sub').classList.remove('on');
     this.markT = Math.max(0, this.markT - dt); this.cross.classList.toggle('hit', this.markT > 0);
     const info = me.heldInfo();
@@ -103,7 +112,7 @@ export class Hud {
     });
     this.set('sel', me.sel + (me.held() ? me.held().id : ''), () => { const h = $('heldname'); h.textContent = info ? info.name : ''; h.classList.add('on'); this.nameT = 1.4; });
     if (this.nameT > 0 && (this.nameT -= dt) <= 0) $('heldname').classList.remove('on');
-    this.set('status', (me.speedT > 0 ? 'Swift ' + Math.ceil(me.speedT / 20) : '') + (me.shieldCd > 0 ? ' Shield ' + Math.ceil(me.shieldCd / 20) : ''), v => { $('status').textContent = v.trim(); });
+    this.set('status', (me.speedT > 0 ? 'Swift ' + Math.ceil(me.speedT / 20) : '') + (me.shieldCd > 0 ? ' Shield ' + Math.ceil(me.shieldCd / 20) : '') + (me.mightT > 0 ? ' Double damage ' + Math.ceil(me.mightT / 20) : '') + (me.springT > 0 ? ' Springs ' + Math.ceil(me.springT / 20) : '') + (m.potato ? (m.potato.f === me ? ' HOT BOMB ' : ' Their bomb ') + Math.ceil(m.potato.t / 20) : ''), v => { $('status').textContent = v.trim(); });
 
     // scores
     if (m.training) {
@@ -112,12 +121,12 @@ export class Hud {
       this.set('tr', [s.hits, s.swings, s.bestCombo, s.crits, s.kos, s.combo, m.fighters[1].stats.kos].join(), () => { $('trainer').innerHTML = `<b>Your numbers</b><div><span>Accuracy</span><em>${acc}%</em></div><div><span>Hits</span><em>${s.hits}</em></div><div><span>Combo</span><em>${s.combo}</em></div><div><span>Best combo</span><em>${s.bestCombo}</em></div><div><span>Criticals</span><em>${s.crits}</em></div><div><span>Knockouts</span><em>${s.kos}</em></div><div><span>Times beaten</span><em>${m.fighters[1].stats.kos}</em></div>`; });
     } else {
       const secs = Math.ceil(m.timeLeft / 20);
-      const alive = m.modeKey === 'rumble' ? m.fighters.filter(f => !f.dead).length + ' left' : m.modeKey === 'gauntlet' ? `Bot ${Math.min(m.wave + 1, m.mode.waves)} of ${m.mode.waves}` : '';
+      const alive = m.modeKey === 'rumble' ? m.fighters.filter(f => !f.dead).length + ' left' : m.modeKey === 'gauntlet' ? `Bot ${Math.min(m.wave + 1, m.mode.waves)} of ${m.mode.waves}` : m.boss ? (m.boss.guarded ? 'Protected' : m.boss.enraged ? 'Enraged' : 'Boss') : '';
       this.set('clock', `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}|${alive}`, v => { const [a, b] = v.split('|'); $('clock').innerHTML = `${a}${b ? `<small>${b}</small>` : ''}`; $('clock').classList.toggle('low', secs <= 15); });
       const i = m.idx(me), o = 1 - i;
       this.set('pips', m.scores.join() + m.mode.first, () => { const p = n => Array.from({ length: m.mode.first }, (_, j) => `<i class="${j < n ? 'on' : ''}"></i>`).join(''); $('pipsA').innerHTML = p(m.scores[i]); $('pipsB').innerHTML = p(m.scores[o] || 0); });
     }
-    const foe = m.fighters.length === 2 ? m.fighters[1] : null;
+    const foe = m.boss || (m.fighters.length === 2 ? m.fighters[1] : null);
     this.set('foe', foe && !nd && !foe.dead ? Math.ceil(foe.hp * 4) : -1, v => { $('foe').hidden = v < 0; if (v >= 0) $('foe').querySelector('i').style.width = Math.ceil(foe.hp / foe.maxHp * 20) * 5 + '%'; });
   }
 }

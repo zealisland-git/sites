@@ -3,6 +3,7 @@
 import { MODES, MODE_KEYS, ITEMS, KITS, DIFFICULTY, BOT_TYPES, BOT_KEYS, RANKED_COST, RANKED_NEEDS, TIERS, DIV_RP, PRO_RP, rankOf } from './data.js';
 import { MAPS as MAP_INFO } from './world.js';
 import { COLORS } from './save.js';
+import { LOCKER, TROPHIES, challengeText, challengeReward } from './rewards.js';
 import { icon, badge } from './icons.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26,6 +27,7 @@ export class UI {
     this.el.addEventListener('submit', e => { e.preventDefault(); const c = e.target.querySelector('input'); if (c) this.app.joinFriend(c.value); });
   }
   show(screen, arg = null) {
+    if (this.screen === 'locker' && screen !== 'locker') { this.app.look = null; setTimeout(() => this.app.dress(), 0); }
     this.screen = screen; this.arg = arg;
     const f = this['s_' + screen];
     this.el.className = 'screen-' + screen;
@@ -61,7 +63,9 @@ export class UI {
       case 'resume': snd.ui('click'); this.app.resume(); break;
       case 'nolock': this.app.noLock = true; snd.ui('click'); this.app.resume(); break;
       case 'leave': snd.ui('back'); this.app.leave(); break;
-      case 'color': s.d.color = +arg; s.write(); snd.ui('click'); this.refresh(); break;
+      case 'color': s.d.color = +arg; s.write(); snd.ui('click'); this.app.dress(); this.refresh(); break;
+      case 'try': { const [g, k] = arg.split('.'); for (const x of Object.keys(LOCKER)) if (!s.d.owned[x].includes(this.app.look[x])) this.app.look[x] = s.d.wear[x]; this.app.look[g] = k; if (s.d.owned[g].includes(k)) s.wear(g, k); snd.ui('click'); this.app.dress(); if (g === 'spark') this.app.showSpark(); this.refresh(); break; }
+      case 'buy': if (s.buy(arg, this.app.look[arg])) { snd.ui('unlock'); this.toast(LOCKER[arg].items[s.d.wear[arg]][0] + ' is yours'); } else snd.ui('deny'); this.app.dress(); this.refresh(); break;
       case 'px': s.d.settings.px = +arg; s.write(); this.app.view.resize(); this.app.redraw(); snd.ui('click'); this.refresh(); break;
       case 'shadows': s.d.settings.quality = s.d.settings.quality === 'low' ? 'medium' : 'low'; s.write(); this.app.view.applyQuality(); this.app.redraw(); this.refresh(); break;
       case 'toggle': s.d.settings[arg] = !s.d.settings[arg]; s.write(); this.refresh(); break;
@@ -78,6 +82,7 @@ export class UI {
     if (k === 'tskill') { s.training.skill = +el.value; this.app.trainingChanged(); } else s.settings[k] = +el.value;
     const out = el.parentElement.querySelector('output'); if (out) out.textContent = this.fmt(k, +el.value);
     if (k === 'volume') this.app.sound.setVolume();
+    if (k === 'music') this.app.music.setVolume();
     this.save.write();
   }
   fmt(k, v) { return k === 'fov' ? v + '°' : k === 'sens' ? v.toFixed(2) + '×' : Math.round(v * 100) + '%'; }
@@ -101,7 +106,7 @@ export class UI {
     const best = MODE_KEYS.filter(k => d.ranks[k] && (d.ranks[k].w + d.ranks[k].l)).sort((a, b) => d.ranks[b].rp - d.ranks[a].rp)[0];
     const goal = nx
       ? `<div class="goal"><span>Next minigame: <b>${MODES[nx].name}</b></span><span class="gnum">${n(Math.min(d.points, MODES[nx].cost))} / ${n(MODES[nx].cost)}</span><div class="bar"><i style="width:${Math.min(100, d.points / MODES[nx].cost * 100)}%"></i></div></div>`
-      : `<div class="goal"><span>All ten minigames unlocked</span></div>`;
+      : `<div class="goal"><span>All ${MODE_KEYS.length} minigames unlocked</span></div>`;
     return `<div class="home">
       <div class="brand"><div class="logo" aria-hidden="true"></div><h1>Kitclash</h1><p>Win duels, earn points, unlock minigames, climb to Pro.</p></div>
       <nav class="menu">
@@ -109,10 +114,30 @@ export class UI {
         <button class="btn big" data-do="go:ranked">${best ? badge(rankOf(d.ranks[best].rp)) : icon(d.ranked ? 'trophy' : 'lock')}<span>Ranked<small>${d.ranked ? (best ? 'Best: ' + rankOf(d.ranks[best].rp).label : 'No matches yet') : 'Locked'}</small></span></button>
         <button class="btn big" data-do="go:training">${icon('target')}<span>Training<small>Basic kit, practice bot</small></span></button>
         <button class="btn big" data-do="go:friend">${icon('friend')}<span>Friend duel<small>Play another person</small></span></button>
+        <div class="row"><button class="btn" data-do="go:locker">${icon('hat')}Locker</button><button class="btn" data-do="go:trophies">${icon('star')}Trophies</button></div>
         <div class="row"><button class="btn" data-do="go:settings">${icon('gear')}Settings</button><button class="btn" data-do="go:help">${icon('help')}How to play</button></div>
       </nav>
+      <aside class="chal"><h3>Challenges</h3><ul>${this.chals()}</ul></aside>
       <div class="tally">${pts(d.points)}<span>${n(d.lifetime)} earned in total</span>${d.streak > 1 ? `<span>Win streak ${d.streak}</span>` : ''}${goal}</div>
     </div>`;
+  }
+  chals() {
+    return this.save.d.challenges.map(c => `<li><span>${challengeText(c)}</span><span class="gain">+${challengeReward(c)}</span><div class="bar"><i style="width:${c.n / c.goal * 100}%"></i></div></li>`).join('');
+  }
+  s_trophies() {
+    const d = this.save.d, got = d.trophies.length, all = Object.keys(TROPHIES).length;
+    return `<div class="panel wide">${this.head('Trophies')}<div class="scroll"><h3>Challenges</h3><ul class="chals">${this.chals()}</ul>
+      ${d.rivals.length ? `<h3>Rivals</h3><p>These bots beat you. They may turn up again: beat them for revenge points. ${d.rivals.map(r => `<b>${esc(r.name)}</b>${r.n > 1 ? ` (${r.n} times)` : ''}`).join(', ')}.</p>` : ''}
+      <h3>Trophies, ${got} of ${all}</h3><div class="trophies">${Object.entries(TROPHIES).map(([k, t]) => `<div class="${d.trophies.includes(k) ? '' : 'no'}">${icon(t.icon)}<b>${t.name}</b><span>+${t.reward}</span><p>${t.text}</p></div>`).join('')}</div></div></div>`;
+  }
+  s_locker() {
+    const d = this.save.d, look = this.app.look || (this.app.look = { ...d.wear }), want = Object.keys(LOCKER).find(g => !d.owned[g].includes(look[g]));
+    const price = want ? LOCKER[want].items[look[want]][1] : 0;
+    return `<div class="panel lockers">${this.head('Locker')}<div class="scroll">
+      <div class="buyline">${want ? `<button class="btn gold" data-do="buy:${want}" ${d.points >= price ? '' : 'disabled'}>Buy ${LOCKER[want].items[look[want]][0]} for ${price}</button>${d.points < price ? `<span>${n(price - d.points)} more points needed</span>` : ''}` : '<span>Pick something to see it on your fighter.</span>'}</div>
+      ${Object.entries(LOCKER).map(([g, o]) => `<h3>${o.title}</h3><div class="wear">${Object.entries(o.items).map(([k, [name, cost]]) => { const own = d.owned[g].includes(k), on = d.wear[g] === k; return `<button class="${on && look[g] === k ? 'on' : look[g] === k ? 'see' : own ? '' : 'not'}" data-do="try:${g}.${k}">${name}<small>${on ? 'Wearing' : own ? 'Owned' : cost}</small></button>`; }).join('')}</div>`).join('')}
+      <h3>Color</h3><div class="swatches">${COLORS.map((c, i) => `<button class="${i === d.color ? 'on' : ''}" style="--a:${c[0]};--b:${c[1]}" data-do="color:${i}" aria-label="Color ${i + 1}"></button>`).join('')}</div>
+    </div></div>`;
   }
   s_modes() {
     const s = this.save;
@@ -189,14 +214,13 @@ export class UI {
   settingsBody() {
     const s = this.save.d.settings, sl = (k, l, a, b, st) => `<label class="slider"><span>${l}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${s[k]}" data-set="${k}"><output>${this.fmt(k, s[k])}</output></label>`;
     const tg = (k, l) => `<button class="toggle ${s[k] ? 'on' : ''}" data-do="toggle:${k}" role="switch" aria-checked="${s[k]}"><span>${l}</span><i></i></button>`;
-    return `${sl('sens', 'Mouse speed', 0.2, 3, 0.05)}${sl('fov', 'Field of view', 60, 105, 1)}${sl('volume', 'Sound', 0, 1, 0.05)}
+    return `${sl('sens', 'Mouse speed', 0.2, 3, 0.05)}${sl('fov', 'Field of view', 60, 105, 1)}${sl('volume', 'Sound', 0, 1, 0.05)}${sl('music', 'Music', 0, 1, 0.05)}
       <h3>Pixel size</h3><div class="seg">${[[2, 'Small'], [3, 'Medium'], [5, 'Large']].map(([v, l]) => `<button class="${s.px === v ? 'on' : ''}" data-do="px:${v}">${l}</button>`).join('')}</div>
       <button class="toggle ${s.quality !== 'low' ? 'on' : ''}" data-do="shadows" role="switch" aria-checked="${s.quality !== 'low'}"><span>Shadows</span><i></i></button>
       ${tg('autoSprint', 'Always sprint when moving forward')}${tg('bob', 'Camera bob while walking')}${tg('invert', 'Flip up and down on the mouse')}`;
   }
   s_settings() {
     return `<div class="panel">${this.head('Settings')}<div class="scroll">${this.settingsBody()}
-      <h3>Your color</h3><div class="swatches">${COLORS.map((c, i) => `<button class="${i === this.save.d.color ? 'on' : ''}" style="--a:${c[0]};--b:${c[1]}" data-do="color:${i}" aria-label="Color ${i + 1}"></button>`).join('')}</div>
       <h3>Progress</h3><p>Points, unlocks and ranks are saved in this browser only.</p><button class="btn" data-do="reset">Erase all progress</button></div></div>`;
   }
   s_reset() { return `<div class="panel narrow">${this.head('Erase progress', 'settings')}<div class="scroll center"><p class="lead">This erases your points, unlocked minigames and every rank. It cannot be undone.</p><div class="actions"><button class="btn big" data-do="go:settings" data-focus>Keep my progress</button><button class="btn big danger" data-do="resetyes">Erase everything</button></div></div></div>`; }
@@ -206,7 +230,7 @@ export class UI {
   }
   s_help() {
     return `<div class="panel wide">${this.head('How to play')}<div class="scroll"><div class="two"><section><h3>Controls</h3>${this.controlsTable()}</section>
-      <section><h3>Fighting well</h3><ul class="tips"><li>Each weapon needs a moment to recharge. The bar under the crosshair fills as it does, and a full bar hits hardest.</li><li>Swing while falling from a jump for a critical: half again as much damage.</li><li>A sprinting hit knocks your rival further. Let go of W for a moment, then sprint again, to repeat it.</li><li>Sidestep while you swing. Standing still makes you easy to hit.</li><li>The maps cannot be broken. Only blocks that players place can.</li></ul>
+      <section><h3>Fighting well</h3><ul class="tips"><li>Good plays earn style points, which count if you win.</li><li>Each weapon needs a moment to recharge. The bar under the crosshair fills as it does, and a full bar hits hardest.</li><li>Swing while falling from a jump for a critical: half again as much damage.</li><li>A sprinting hit knocks your rival further. Let go of W for a moment, then sprint again, to repeat it.</li><li>Sidestep while you swing. Standing still makes you easy to hit.</li><li>The maps cannot be broken. Only blocks that players place can.</li></ul>
       <h3>Moving up</h3><ul class="tips"><li>Wins earn points. Points unlock minigames, then ranked.</li><li>Ranked costs ${RANKED_COST} points and opens once you own ${RANKED_NEEDS} minigames.</li><li>${DIV_RP} ranked points move you up one step. Pro starts at ${n(PRO_RP)}.</li></ul></section></div>
       <h3>The bots</h3><div class="bots">${BOT_KEYS.map(k => `<div class="bot" style="--c:${BOT_TYPES[k].color};--b:${BOT_TYPES[k].accent}"><span class="face"></span><div><b>${BOT_TYPES[k].name}</b><p>${BOT_TYPES[k].style}</p></div></div>`).join('')}</div></div></div>`;
   }
@@ -231,7 +255,8 @@ export class UI {
     return `<div class="panel narrow result ${won ? 'won' : r.draw ? 'draw' : 'lost'}"><h1>${won ? 'Victory' : r.draw ? 'Draw' : 'Defeat'}</h1>
       <p class="vs">${esc(r.title)}</p>
       ${rank}
-      ${r.award ? `<ul class="earn">${r.award.lines.map(([l, v]) => `<li><span>${l}</span><b>${v >= 0 ? '+' : '−'}${Math.abs(v)}</b></li>`).join('')}<li class="sum"><span>${won ? 'Points earned' : 'No points this time'}</span><b>${won ? '+' + r.award.total : ''}</b></li></ul>` : ''}
+      ${r.style ? `<p class="note">Style: ${r.style}</p>` : ''}
+      ${r.award ? `<ul class="earn">${r.award.lines.map(([l, v]) => `<li><span>${l}</span><b>${v >= 0 ? '+' : '−'}${Math.abs(v)}</b></li>`).join('')}<li class="sum"><span>${won || r.award.total ? 'Points earned' : 'No points this time'}</span><b>${r.award.total ? '+' + r.award.total : ''}</b></li></ul>` : ''}
       <dl class="stats">${st.swings ? `<div><dt>Hits landed</dt><dd>${st.hits} of ${st.swings} (${acc}%)</dd></div><div><dt>Best combo</dt><dd>${st.bestCombo}</dd></div>` : ''}${st.shots ? `<div><dt>Shots</dt><dd>${st.shots}</dd></div>` : ''}${st.crits ? `<div><dt>Criticals</dt><dd>${st.crits}</dd></div>` : ''}<div><dt>Knockouts</dt><dd>${st.kos}</dd></div></dl>
       ${can ? `<p class="callout">You can unlock <b>${MODES[nx].name}</b>. <button class="btn small gold" data-do="go:modes">Unlock it</button></p>` : buyR ? `<p class="callout">You can unlock <b>ranked</b>. <button class="btn small gold" data-do="go:ranked">Unlock it</button></p>` : ''}
       <div class="actions"><button class="btn big primary" data-do="again" data-focus>${r.friend ? 'Back to lobby' : 'Play again'}</button><button class="btn big" data-do="go:${r.rank ? 'ranked' : 'modes'}">${r.rank ? 'Ranked' : 'Minigames'}</button><button class="btn big" data-do="go:home">Home</button></div></div>`;
