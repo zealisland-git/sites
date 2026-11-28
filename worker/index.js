@@ -11,12 +11,13 @@
 //
 // /api/brain-blast/* saves Brain Blast Arena progress: see brain-blast.js.
 // /api/amc8/* keeps the online copy of the AMC 8 Prep site's practice results: see amc8.js.
-// /api/tumbletail/* lets Tumbletail players pat and gift each other: see tumbletail.js.
+// /api/evopets/* lets EvoPets:World players pat and gift each other: see evopets.js.
+// (/api/tumbletail/* is the same thing under the game's old name, for pages still open from before.)
 // /api/kitclash/* passes connection details between two Kitclash players: see kitclash.js.
 
 import { brainBlast } from './brain-blast.js';
 import { amc8 } from './amc8.js';
-import { tumbletail } from './tumbletail.js';
+import { evopets } from './evopets.js';
 import { kitclash } from './kitclash.js';
 
 const JSON_HEADERS = {
@@ -235,12 +236,12 @@ export default {
     // amc8() catches its own errors, so every answer carries the CORS headers the AMC 8 site needs
     const a8 = /^\/api\/amc8\/(.+)$/.exec(url.pathname);
     if (a8) return amc8(request, env, a8[1].replace(/\/+$/, ''));
-    const tt = /^\/api\/tumbletail\/(.+)$/.exec(url.pathname);
+    const tt = /^\/api\/(?:evopets|tumbletail)\/(.+)$/.exec(url.pathname);
     if (tt) {
       try {
-        return await tumbletail(request, env, tt[1].replace(/\/+$/, ''));
+        return await evopets(request, env, tt[1].replace(/\/+$/, ''));
       } catch (err) {
-        console.error('tumbletail api error', err && err.stack || err);
+        console.error('evopets api error', err && err.stack || err);
         return fail(500, 'Something went wrong in the Town Square. Your pet is still saved on this device.');
       }
     }

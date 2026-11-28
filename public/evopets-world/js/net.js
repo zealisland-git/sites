@@ -1,10 +1,10 @@
-// Other players: friendly visits, pats and coin gifts through /api/tumbletail/.
+// Other players: friendly visits, pats and coin gifts through /api/evopets/.
 // Nothing personal is ever sent: only a nickname made from two lists and what the pet looks like.
 import { S, save, earn, petDesc, stat } from './state.js';
 import { NAME_A, NAME_B, STICKERS, GIFT_AMOUNTS } from './data.js';
 import { cleanPet } from './pet.js';
 
-const API = new URL('../../api/tumbletail/', import.meta.url);
+const API = new URL('../../api/evopets/', import.meta.url);
 export const net = { ok: true, busy: false, me: null, players: [], friends: [], sent: 0, limit: 200, note: '' };
 const subs = []; export const onNet = f => subs.push(f); const tell = e => subs.forEach(f => f(e));
 export const nick = (a, b) => `${NAME_A[a] || NAME_A[0]} ${NAME_B[b] || NAME_B[0]}`;

@@ -2,16 +2,20 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, petDesc, tickNeeds, checkGoals } from './state.js';
-import { PLACES, NEEDS } from './data.js';
+import { PLACES, NEEDS, LEVELS } from './data.js';
 import { Pet, cleanPet } from './pet.js';
 import { Fx } from './fx.js';
 import { makeTown } from './town.js';
 import { makeShop, makeHome, makeChooser } from './rooms.js';
 import { clamp, damp, dispose } from './build.js';
-import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu } from './ui.js';
+import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu, render } from './ui.js';
 import { sync } from './net.js';
 import { sfx, startMusic } from './audio.js';
 import { U, Sky, Post, roomEnv, phone } from './gfx.js';
+import { makeHatchery } from './hatch.js';
+import { pw, usePower, updatePowers } from './powers.js';
+import { esc } from './thumbs.js';
+import './evo.js';
 
 const $ = s => document.querySelector(s), body = document.body, canvas = $('#c');
 try { await Promise.race([Promise.all([document.fonts.load('400 40px Marcellus'), document.fonts.load('600 16px Figtree')]), new Promise(r => setTimeout(r, 2500))]); } catch { /* system fonts will do */ }
@@ -22,7 +26,7 @@ const post = new Post(renderer);
 const camera = new T.PerspectiveCamera(40, 1, 0.08, 600);
 const goalPos = new T.Vector3(0, 8, 12), goalLook = new T.Vector3(), curLook = new T.Vector3(); let snap = true;
 let ratio = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1.75);
-function size() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.floor(w * ratio), Math.floor(h * ratio)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function size() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.floor(w * ratio), Math.floor(h * ratio)); camera.aspect = w / h; camera.updateProjectionMatrix(); U.px.value = h * ratio / (2 * Math.tan(20 * Math.PI / 180)); }
 addEventListener('resize', size); size();
 
 Object.assign(app, { renderer, sky: new Sky(renderer), roomEnv: roomEnv(renderer), post, camera, raycaster: new T.Raycaster(), fx: new Fx(), keys: {}, target: null, frozen: false, act: null, say, results, gameHud });
@@ -34,11 +38,14 @@ app.wait = s => new Promise(r => setTimeout(r, s * 1000));
 app.later = (s, f) => { const a = app.act; setTimeout(() => { if (app.act === a) f(); }, s * 1000); };
 app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#white').classList.remove('on'), 60); };
 app.refreshPet = () => { app.pet.set(cleanPet(petDesc())); };
+// big pets shrink a little indoors so they fit through the furniture
+app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' ? 1.35 : k === 'hatchery' ? 0.85 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
+app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${sp.evo.name}` : sp.names[st - 1]}</b><i>${st >= 7 ? 'A whole new species' : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', sp.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
 const shops = {}; let homePlace = null;
 function setPlace(pl) {
-  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.autoEnter = null; snap = true;
+  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.autoEnter = null; snap = true; pw.y = 0; app.fitPet(true);
 }
 const freshHome = () => { if (!homePlace || homePlace.level !== S.home) { if (homePlace) { homePlace.scene.traverse(o => o.isLight && o.dispose && o.dispose()); dispose(homePlace.scene); } homePlace = makeHome(); } homePlace.refit(); return homePlace; };
 let moving = null;
@@ -49,16 +56,17 @@ app.goTo = id => {
     const from = app.place.key; app.frozen = true; $('#fade').classList.add('on'); await app.wait(0.26);
     const p = app.pet; p.pose = 'stand'; p.speed = 0;
     if (id === 'town') {
-      setPlace(app.town); const d = PLACES[from] && app.town.spots[from];
+      setPlace(app.town); const d = PLACES[from] && app.town.spots[PLACES[from].inside || from];
       if (d) { p.root.position.set(d.door.x + Math.sin(d.yaw) * 1.4, 0, d.door.z + Math.cos(d.yaw) * 1.4); p.face(d.yaw); } else { p.root.position.copy(app.town.spawn); p.face(0); }
     } else {
-      const pl = id === 'home' ? freshHome() : (shops[id] = shops[id] || makeShop(id)); setPlace(pl);
+      const pl = id === 'home' ? freshHome() : (shops[id] = shops[id] || (id === 'hatchery' ? makeHatchery() : makeShop(id))); if (pl.setEgg) pl.setEgg(); setPlace(pl);
       p.root.position.copy(pl.stand); p.face(id === 'furn' ? 0.35 : 0); if (pl.keeper) pl.keeper.joy = 1.6; sfx('door');
     }
     app.place.update(0.016); hud(); $('#fade').classList.remove('on'); app.frozen = false; moving = null;
   })();
   return moving;
 };
+app.moveHome = () => { app.goTo('town').then(() => app.goTo('home')); };
 // a game brings its own scene; calling the returned function puts everything back
 app.enterScene = (pl, setup) => {
   const prev = app.place, pos = app.pet.root.position.clone(), yaw = app.pet.root.rotation.y; setPlace(pl); setup();
@@ -66,7 +74,7 @@ app.enterScene = (pl, setup) => {
 };
 app.setAct = a => { if (app.act) app.endAct(); closePanel(true); app.act = a; app.busy = a.key; app.target = null; app.padKey = null; body.classList.add('acting'); document.activeElement?.blur?.(); insets(); actBar(a); a.start && a.start(); };
 app.endAct = natural => { const a = app.act; if (!a) return; app.act = null; app.busy = null; app.padKey = null; body.classList.remove('acting'); actBar(null); a.end(natural); insets(); hud(); };
-app.startTown = () => { app.pet = new Pet(cleanPet(petDesc())); setPlace(app.town); app.pet.root.position.copy(app.town.spawn); app.pet.face(0); checkGoals(); hud(); };
+app.startTown = () => { app.pet = new Pet(cleanPet(petDesc()), 0, { light: true }); setPlace(app.town); app.pet.root.position.copy(app.town.spawn); app.pet.face(0); checkGoals(); hud(); };
 
 // ---- pointer and keys --------------------------------------------------------------
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3(); let hold = null;
@@ -95,6 +103,8 @@ canvas.addEventListener('pointerup', release); canvas.addEventListener('pointerc
 function tap(e) {
   app.ray(e);
   if (app.pet && app.raycaster.intersectObject(app.pet.root, true).length) { app.target = null; app.pet.joy = 1.6; sfx('heart'); app.fx.burst('heart', app.pet.headPos(), 3, { vy: 0.5 }); return; }
+  if (app.place.doors) { const d = app.raycaster.intersectObjects(app.place.doors, true)[0]; if (d) { let o = d.object; while (o && !o.userData.goto) o = o.parent; if (o) { enter(o.userData.goto); return; } } }
+  if (app.place.tapAt) { const id = app.place.tapAt(); if (id) { if (id === 'nest') { openTab('shop'); return; } ui.egg = id; app.place.select(id); sfx('tap'); openTab('shop', true); render(true); return; } }
   if (app.place === app.town) {
     const w = app.raycaster.intersectObjects(app.town.walkers.map(x => x.p.root), true)[0];
     if (w) { let o = w.object; while (o && !o.userData.walker) o = o.parent; if (o) { app.target = null; walkerMenu(o.userData.walker); return; } }
@@ -106,6 +116,7 @@ const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowL
 addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
+  if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; }
   if (app.act) { if (app.padKey && /^Digit[1-4]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
   if ((e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON')) && !$('#prompt').hidden && !app.frozen) { e.preventDefault(); $('#prompt').click(); }
 });
@@ -115,13 +126,14 @@ addEventListener('blur', () => { app.keys = {}; });
 // ---- walking -----------------------------------------------------------------------
 const before = new T.Vector3(); let stuck = 0;
 function walk(dt) {
-  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = app.place.key === 'home' ? 2.6 : 5.2;
+  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' ? 2.6 : 5.2) * (app.place === app.town ? pw.speed : 1);
+  if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
   if (k.up || k.down || k.left || k.right) { dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); app.target = null; app.autoEnter = null; }
   else if (app.target) { dx = app.target.x - pos.x; dz = app.target.z - pos.z; const d = Math.hypot(dx, dz); if (d < 0.18) { app.target = null; dx = dz = 0; } else sp = Math.min(sp, Math.max(1.5, d * 4)); }
   const l = Math.hypot(dx, dz);
   if (l > 0.01) {
-    before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; app.place.collide(pos);
+    before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) { const r = Math.hypot(pos.x, pos.z); if (r > 43) { pos.x *= 43 / r; pos.z *= 43 / r; } } else app.place.collide(pos);
     const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.5) { app.target = null; stuck = 0; } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
     p.speed = damp(p.speed, sp, 6, dt);
@@ -133,8 +145,9 @@ function prompts() {
     if (app.place === app.town) {
       const q = app.pet.root.position; let best = null, bd = 2.6;
       for (const [id, s] of Object.entries(app.town.spots)) { const d = s.door.distanceTo(q); if (d < bd) { bd = d; best = id; } }
-      if (best) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
-    } else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
+      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
+    } else if (app.place.key === 'hatchery') { text = 'Back to the school'; fn = () => { closePanel(true); app.goTo('school').then(() => openTab('shop')); }; }
+    else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
   }
   if (el.textContent !== text) el.textContent = text; el.hidden = !fn; el.onclick = fn;
 }
@@ -148,11 +161,11 @@ function thought() {
   if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = ICON[k]; el.style.setProperty('--nc', `var(--${k})`); el.setAttribute('aria-label', `${pet().name} ${NEEDS[k].low}`); el.title = `${pet().name} ${NEEDS[k].low}`; el.dataset.do = k === 'love' ? 'cuddle' : `thought:${k}`; }
   const s = app.toScreen(app.pet.headPos().add(new T.Vector3(0.22, 0.42 * app.pet.size, 0))); el.hidden = s.z > 1; el.style.transform = `translate(${Math.round(clamp(s.x - 10, 4, innerWidth - 62))}px, ${Math.round(Math.max(86, s.y - 40))}px)`;
 }
-$('#thought').addEventListener('click', e => { const k = e.currentTarget.dataset.k; if (k === 'love') return; openTab('needs'); if (k === 'food' || k === 'bath') { ui.sub = k; openTab('needs', true); } });
+$('#thought').addEventListener('click', e => { const k = e.currentTarget.dataset.k; if (k === 'love') return; openTab('needs'); if (k === 'food' || k === 'bath' || k === 'shelter') { ui.sub = k; openTab('needs', true); } });
 
 // ---- weather -----------------------------------------------------------------------
-let rainTo = 0, weather = 70;
-function sky(dt) { app.day = (app.day + dt / 900) % 1; weather -= dt; if (weather < 0) { rainTo = rainTo ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Shelter drops faster outside!'); } app.rain = damp(app.rain, rainTo, 0.6, dt); }
+let rainTo = 0, weather = 70, nightK = 0;
+function sky(dt) { app.day = (app.day + dt / 900) % 1; weather -= dt; const sk = pw.sky && pw.sky.mode; nightK = damp(nightK, sk === 'night' || sk === 'aurora' ? 1 : 0, 0.9, dt); app.dayShown = ((app.day + ((0.64 - app.day + 1.5) % 1 - 0.5) * nightK) % 1 + 1) % 1; if (weather < 0) { rainTo = rainTo ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Shelter drops faster outside!'); } app.rain = damp(app.rain, sk === 'rain' ? 1 : sk ? 0 : rainTo, sk ? 1.2 : 0.6, dt); }
 
 // ---- main loop ---------------------------------------------------------------------
 const inset = { x: 0, y: 0 }; let last = performance.now(), slow = 0, seen = 0;
@@ -165,16 +178,18 @@ function tick(real, dt) {
   if (S.pets.length && app.pet) {
     sky(dt); tickNeeds(Math.min(1, real), { place: app.place.key, rain: app.rain > 0.4, busy: app.busy }); walk(dt);
     if (app.act) app.act.update(dt);
-    app.pet.update(dt); prompts(); thought(); uiFrame(dt);
+    app.pet.update(dt); updatePowers(dt); prompts(); thought(); uiFrame(dt);
   }
+  app.dim = damp(app.dim || 0, app.act && app.act.dark ? 1 : 0, app.act && app.act.dark ? 2.2 : 1.4, dt);
   app.place.update(dt); app.fx.update(dt);
   // camera
   const asp = innerWidth / innerHeight;
   if (app.act) app.act.cam(goalPos, goalLook);
-  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + app.pet.size * 0.28; goalPos.set(q.x, 2.75 * z * sz, q.z + 6.7 * z * sz); goalLook.set(q.x, 1.25, q.z - 2.6); }
+  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + app.pet.size * 0.28, up = pw.y * 0.9, fast = pw.on && pw.on.kind === 'dash' ? 1.18 : 1; goalPos.set(q.x, 2.75 * z * sz + up, q.z + 6.7 * z * sz * fast); goalLook.set(q.x, 1.25 + (app.pet.size - 1) * 0.25 + up * 0.8, q.z - 2.6); }
   else if (app.place.cam) app.place.cam(goalPos, goalLook, asp);
   if (!app.act && app.inset.zoom > 1) goalPos.sub(goalLook).multiplyScalar(app.inset.zoom).add(goalLook);
   if (snap) { camera.position.copy(goalPos); curLook.copy(goalLook); snap = false; } else { const k = app.act && !app.act.game ? 2.4 : 5; for (const a of ['x', 'y', 'z']) { camera.position[a] = damp(camera.position[a], goalPos[a], k, dt); curLook[a] = damp(curLook[a], goalLook[a], k, dt); } }
+  if (app.shake > 0) { app.shake = Math.max(0, app.shake - dt * 1.2); const a = app.shake * app.shake * 0.12; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; }
   camera.lookAt(curLook);
   const ix = (app.inset.r - app.inset.l) / 2, iy = (app.inset.b - app.inset.t) / 2; inset.x = damp(inset.x, ix, 9, dt); inset.y = damp(inset.y, iy, 9, dt);
   camera.setViewOffset(innerWidth, innerHeight, inset.x, inset.y, innerWidth, innerHeight);

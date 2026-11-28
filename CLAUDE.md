@@ -51,10 +51,12 @@ Do not touch other sites' folders unless asked.
   `amc8_devices`, `amc8_tries`, `amc8_gone`). It is the one API called from another origin, so it
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
-  Tumbletail uses `/api/tumbletail/` and tables `tt_players`, `tt_gifts` (code in `worker/tumbletail.js`) so players
-  can pat and gift coins to each other. It is opt-in, has no typed text (nicknames and messages are list
-  positions), and the game works without it. Keep the lists in `public/tumbletail/js/data.js` (`NAME_A`, `NAME_B`,
-  `STICKERS`, `GIFT_AMOUNTS`) in step with the limits in the Worker file.
+  EvoPets:World (called Tumbletail at first; `public/tumbletail/` only redirects to `public/evopets-world/`) uses
+  `/api/evopets/` and tables `tt_players`, `tt_gifts` (code in `worker/evopets.js`) so players can pat and gift coins to
+  each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text (nicknames and
+  messages are list positions), and the game works without it. Keep the lists in `public/evopets-world/js/data.js`
+  (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`) and the highest pet level (7) in step with the limits in the Worker file.
+  Saves are in the browser (`evopets.save.v2`); a `tumbletail.save.v1` save is converted when there is no newer one.
   Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. Progress is kept in the browser (`localStorage`). Its game rules (`world.js`, `physics.js`, `data.js`,

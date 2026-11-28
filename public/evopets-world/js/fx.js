@@ -13,9 +13,10 @@ const draw = {
   petal(c) { c.fillStyle = 'rgba(214,160,172,.95)'; c.beginPath(); c.ellipse(32, 32, 20, 10, 0.6, 0, 7); c.fill(); },
   drop(c) { const g = c.createRadialGradient(30, 28, 2, 32, 32, 18); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(190,215,225,.25)'); c.fillStyle = g; c.beginPath(); c.arc(32, 32, 15, 0, 7); c.fill(); },
   smoke(c) { soft(c, '200,180,150', 30, 0.5); },
+  glow(c) { soft(c, '255,255,255', 30, 1); },
   note(c) { soft(c, '255,220,160', 20, 0.8); },
 };
-const ADD = { heart: 1, spark: 1, coin: 1, zzz: 1, note: 1 };
+const ADD = { heart: 1, spark: 1, coin: 1, zzz: 1, note: 1, glow: 1 };
 const mats = {};
 function material(k) {
   if (mats[k]) return mats[k];
@@ -29,10 +30,10 @@ export class Fx {
   clear() { for (const p of this.live) this.free(p); this.live.length = 0; }
   free(p) { p.s.visible = false; this.pool.push(p.s); }
   add(kind, pos, o = {}) {
-    if (this.live.length > 220) return;
+    if (this.live.length > 260) return;
     const s = this.pool.pop() || new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false }));
     if (!s.parent) this.group.add(s);
-    s.material.map = material(kind); s.material.blending = ADD[kind] ? T.AdditiveBlending : T.NormalBlending; s.material.fog = false; s.material.needsUpdate = true; s.material.opacity = 1; s.visible = true; s.position.copy(pos); s.material.rotation = o.rot || 0;
+    s.material.map = material(kind); s.material.blending = ADD[kind] ? T.AdditiveBlending : T.NormalBlending; s.material.fog = false; s.material.needsUpdate = true; s.material.opacity = 1; s.visible = true; s.position.copy(pos); s.material.rotation = o.rot || 0; s.material.color.set(o.color || '#ffffff');
     this.live.push({ s, v: new T.Vector3(o.vx || 0, o.vy ?? 1, o.vz || 0), g: o.g || 0, life: o.life || 1.2, age: 0, size: (o.size || 0.3) * (ADD[kind] ? 0.5 : 0.6), sway: o.sway || 0, spin: o.spin || 0, ph: Math.random() * 6 });
   }
   burst(kind, pos, n = 8, o = {}) {

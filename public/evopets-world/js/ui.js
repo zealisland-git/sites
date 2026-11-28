@@ -1,15 +1,18 @@
 // Everything on top of the 3D view: side tabs, drawer, shops, messages and pop-ups.
 import { app } from './app.js';
-import { S, save, pet, petDesc, newPet, spend, stat, on, checkGoals, goalValue, nextStage, canEvolve, cozy, cozyBonus, wipe, earn } from './state.js';
-import { SPECIES, STAGES, PATHS, NEEDS, FOODS, SUPPLIES, TOPPINGS, CAFE, SLOTS, WEAR, HOMES, FSLOTS, FURN, WALLS, FURS, EYES, PATTERNS, STYLES, SALON_PRICE, SKILLS, PLACES, GOALS, NAME_A, STICKERS, GIFT_AMOUNTS, PET_NAMES } from './data.js';
+import { S, save, pet, petDesc, newPet, spend, stat, on, checkGoals, goalValue, nextStage, canEvolve, cozy, cozyBonus, petBonus, evoCount, roomLeft, rollEgg, hatchPet, rankUp, wipe, earn } from './state.js';
+import { SPECIES, STAGES, LEVELS, RARITY, EGGS, JOBS, RANKS, NEEDS, FOODS, SUPPLIES, TOPPINGS, CAFE, SLOTS, WEAR, HOMES, FSLOTS, FURN, WALLS, FURS, EYES, PATTERNS, STYLES, SALON_PRICE, SKILLS, PLACES, GOALS, NAME_A, STICKERS, GIFT_AMOUNTS, PET_NAMES } from './data.js';
 import { thumb, FOOD, FURN_MODEL, HOME_MODEL, pizza } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { Pet, cleanPet, freshLook, evoLook } from './pet.js';
+import { petThumb, lazyPet, runLazy, esc } from './thumbs.js';
+import { usePower, powerOf, coolLeft } from './powers.js';
+import { startJob } from './jobs.js';
+import { hatchAct } from './hatch.js';
 import * as play from './play.js';
 import { net, onNet, nick, join, leave, rename, sync, canPat, pat, gift, addFriend, dropFriend } from './net.js';
 import { sfx, startMusic } from './audio.js';
 
 const $ = s => document.querySelector(s), body = document.body;
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const svg = d => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICON = {
   needs: svg('<path d="M4 16h24c0 6-5 10-12 10S4 22 4 16z" fill="currentColor"/><path d="M11 11c-2-2 1-3 0-6M17 11c-2-2 1-3 0-6M23 11c-2-2 1-3 0-6"/>'),
@@ -31,29 +34,35 @@ export const ICON = {
   salon: svg('<circle cx="9" cy="24" r="4"/><circle cx="23" cy="24" r="4"/><path d="M11.500 21L22 5M20.500 21L10 5"/>'),
   cafe: svg('<path d="M5 12h18v8c0 4-3 7-7 7h-4c-4 0-7-3-7-7z" fill="currentColor" fill-opacity=".3"/><path d="M23 14c6-1 6 8 0 7M11 8c-1-2 1-2 0-4M17 8c-1-2 1-2 0-4"/>'),
   furn: svg('<path d="M7 15V9c0-5 18-5 18 0v6" fill="currentColor" fill-opacity=".3"/><path d="M4 15c4 0 4 5 4 5h16s0-5 4-5v10H4zM8 25v3M24 25v3"/>'),
+  power: svg('<path d="M18 3L7 18h7l-2 11 12-16h-8z" fill="currentColor" fill-opacity=".35"/>'),
+  hatchery: svg('<path d="M16 4c6 0 9 9 9 14 0 6-4 10-9 10s-9-4-9-10c0-5 3-14 9-14z" fill="currentColor" fill-opacity=".3"/><path d="M8 18l4-3 3 4 4-4 5 4"/>'),
   home: svg('<path d="M4 16L16 5l12 11"/><path d="M8 14v13h16V14" fill="currentColor" fill-opacity=".3"/><path d="M13 27v-7h6v7"/>'),
 };
 const NC = { food: 'var(--food)', shelter: 'var(--shelter)', bath: 'var(--bath)', sleep: 'var(--sleep)', love: 'var(--love)' };
 const TAB = { needs: ['Needs', '#e0643a'], map: ['Map', '#1f8580'], dress: ['Dress up', '#8a55b0'], friends: ['Friends', '#cf3f6c'], evolve: ['Evolve', '#b87a10'], me: ['My pets', '#4c8a3c'] };
-const ui = { tab: null, sub: null, tops: [], slot: 'head', cat: 'home', sal: 'fur', draft: null, dslot: 'all', path: null, hcat: 'bed', view: null };
+const ui = { tab: null, sub: null, tops: [], slot: 'head', cat: 'home', sal: 'fur', draft: null, dslot: 'all', path: null, hcat: 'bed', view: null, egg: null, shop: null };
 export { ui };
 const mobile = () => innerWidth <= 760;
-const price = n => `<span class="c">${n}</span>`;
-const petThumb = d => { const c = cleanPet(d), make = () => { const p = new Pet(c, 1); p.pose = 'sit'; p.sit = 1; p.t = 0; for (let i = 0; i < 40; i++) { p.lookTo = 0; p.nodTo = 0; p.update(1 / 30); } p.blink = 1; p.update(0.001); p.root.rotation.y = -0.5; return p.root; }; make.size = [0.66, 0.8, 0.95, 1.08, 1.18][c.stage - 1] * (c.species === 'bunny' ? 0.82 : 1); return thumb('pet', JSON.stringify(c), make); };
+const price = n => `<span class="c">${typeof n === 'number' ? n.toLocaleString('en') : n}</span>`;
 const can = n => S.coins >= n;
+// what this animal is called at its level ("Hopper"), and its level ("Pre-teen")
+export const rankName = (sp, st) => (st >= 7 ? `Evo ${SPECIES[sp].evo.name}` : SPECIES[sp].names[st - 1]);
+const kindLine = p => `${p.rad ? 'Radiant ' : ''}${rankName(p.species, p.stage)}`;
+const look4 = (sp, st, p) => ({ species: sp, stage: st, rad: p?.rad, look: st >= 7 ? { ...(p ? p.look : {}), ...evoLook(sp) } : p && p.stage < 7 ? p.look : freshLook(sp), wear: p ? p.wear : {} });
+const rare = sp => RARITY[SPECIES[sp].rarity], pill = sp => `<i class="pill" style="--rc:${rare(sp).color}">${rare(sp).name}</i>`;
 
 // ---- messages ---------------------------------------------------------------------
 export function say(text, cls = '') { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('#say').append(d); while ($('#say').children.length > 3) $('#say').firstChild.remove(); setTimeout(() => d.remove(), cls === 'big' ? 4400 : 3200); }
 function floatCoins(n) { if (!app.pet || !app.place) return; const s = app.toScreen(app.pet.headPos()), b = document.createElement('b'); b.textContent = `+${n}`; b.style.left = `${s.x - 18 + (Math.random() - 0.5) * 40}px`; b.style.top = `${s.y - 50}px`; $('#float').append(b); setTimeout(() => b.remove(), 1300); }
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; app.frozen = true; m.querySelector('button')?.focus({ preventScroll: true }); }
-function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; app.frozen = false; ui.ask = null; }
+function closeModal() { if (ui.lock) return; $('#modal').hidden = true; $('#modal').innerHTML = ''; app.frozen = false; ui.ask = null; }
 function ask(title, text, yes, fn, cls = '') { modal(`<h2>${title}</h2><p>${text}</p><div class="row"><button class="btn ${cls}" data-do="yes">${yes}</button><button class="btn alt" data-do="closeModal">Cancel</button></div>`); ui.ask = fn; }
 
 // ---- HUD --------------------------------------------------------------------------
 export function hud() {
   const p = pet(); if (!p) return;
   const n = nextStage();
-  $('#meName').textContent = p.name; $('#meStage').textContent = `${STAGES[p.stage - 1].name} ${SPECIES[p.species].name.toLowerCase()}`;
+  $('#meName').textContent = p.name; $('#meStage').textContent = p.stage >= 7 ? kindLine(p) : `${LEVELS[p.stage - 1]} · ${kindLine(p)}`; $('#me').classList.toggle('evo', p.stage >= 7);
   $('#meXp').style.width = n ? Math.min(100, p.xp / n.xp * 100) + '%' : '100%';
   $('#coins').textContent = S.coins.toLocaleString('en');
   $('#meFace').style.backgroundImage = `url(${petThumb(petDesc())})`;
@@ -63,7 +72,7 @@ export function hud() {
   const tabs = [...(ctx ? [ctx] : []), ['needs', ...TAB.needs, 'needs'], ['map', ...TAB.map, 'map'], ['dress', ...TAB.dress, 'dress']];
   const html = tabs.map(([id, t, c, ic]) => `<button data-do="tab:${id}" style="--tc:${c}" aria-pressed="${ui.tab === id}">${ICON[ic]}${t}${id === 'needs' && low ? `<span class="dot" aria-label="${low} low">${low}</span>` : ''}</button>`).join('');
   if ($('#tabs').dataset.h !== html) { $('#tabs').dataset.h = html; $('#tabs').innerHTML = html; }
-  const ready = canEvolve(), act = `<button data-do="cuddle" >${ICON.love}Cuddle${p.needs.love < 40 ? '<span class="dot"></span>' : ''}</button><button data-do="tab:evolve" class="${ready ? 'ready' : ''}" >${ICON.up}Evolve</button><button data-do="tab:friends" >${ICON.friends}Friends</button>`;
+  const ready = canEvolve(), P = powerOf(p), cl = P ? coolLeft() : 0, act = `<button data-do="cuddle" >${ICON.love}Cuddle${p.needs.love < 40 ? '<span class="dot"></span>' : ''}</button><button data-do="tab:evolve" class="${ready ? 'ready' : ''}" >${ICON.up}Evolve</button><button data-do="tab:friends" >${ICON.friends}Friends</button>${P ? `<button data-do="power" class="power ${cl > 0 ? 'cool' : ''}" style="--pc:${SPECIES[p.species].evo.aura}">${ICON.power}${cl > 0 ? Math.ceil(cl) + ' s' : 'Power'}</button>` : ''}`;
   if ($('#actions').dataset.h !== act) { $('#actions').dataset.h = act; $('#actions').innerHTML = act; }
 }
 let hudT = 0;
@@ -83,7 +92,7 @@ export function openTab(t, keep) {
 }
 export function closePanel(quiet) { if (!ui.tab) return; unpreview(); ui.tab = null; ui.sub = null; body.classList.remove('open'); $('#panel').hidden = true; hud(); insets(); if (!quiet) sfx('close'); }
 function unpreview() { if (ui.view) { ui.view = null; app.refreshPet(); } if (app.place?.showItem && app.place.r?.spin) app.place.showItem(null); if (ui.draft && JSON.stringify(ui.draft) !== JSON.stringify(pet().look)) app.refreshPet(); ui.draft = null; }
-export function insets() { const o = !!ui.tab && !app.act; app.inset.l = o && !mobile() ? 384 : 0; app.inset.zoom = o && mobile() ? 1.32 : 1; app.inset.b = o && mobile() ? innerHeight * 0.54 + 50 : app.act && !app.act.game ? 110 : 0; }
+export function insets() { const o = !!ui.tab && !app.act; app.inset.l = o && !mobile() ? 384 : 0; app.inset.zoom = o && mobile() ? 1.32 : 1; app.inset.b = o && mobile() ? innerHeight * 0.54 + 50 : app.act && app.act.key === 'job' ? (mobile() ? 190 : 130) : app.act && !app.act.game ? 110 : 0; }
 addEventListener('resize', insets);
 
 export function render(top) {
@@ -93,7 +102,7 @@ export function render(top) {
   $('#pTitle').textContent = ui.tab === 'shop' ? (k === 'home' ? 'My home' : PLACES[k].name) : ui.tab === 'needs' && ui.sub ? NEEDS[ui.sub].name : TAB[ui.tab][0];
   const chipX = b.querySelector('.chips')?.scrollLeft || 0;
   b.innerHTML = ui.tab === 'shop' ? `${PLACES[k]?.hello ? `<p class="hello">${PLACES[k].hello}</p>` : ''}${SHOP[k]()}` : PANEL[ui.tab]();
-  b.scrollTop = top ? 0 : st; const ch = b.querySelector('.chips'); if (ch) ch.scrollLeft = chipX;
+  b.scrollTop = top ? 0 : st; const ch = b.querySelector('.chips'); if (ch) ch.scrollLeft = chipX; runLazy();
 }
 const buyBtn = (n, cmd, label = '') => `<button class="btn sm" data-do="${cmd}" ${can(n) ? '' : 'disabled'} aria-label="Buy for ${n} coins">${label}${price(n)}</button>`;
 const chips = (obj, cur, cmd) => `<div class="chips">${Object.entries(obj).map(([k, v]) => `<button class="chip" data-do="${cmd}:${k}" aria-pressed="${cur === k}">${v}</button>`).join('')}</div>`;
@@ -107,14 +116,15 @@ const PANEL = {
       <h3>Need a top-up?</h3><div class="row"><button class="btn alt sm" data-do="freebie">Free plain cracker</button><button class="btn teal sm" data-do="go:market">Go to Supermarket</button></div>${back()}`;
     }
     if (ui.sub === 'bath') return `<p>Scrub the mud off in your ${FURN[S.placed.tub].name.toLowerCase()}.</p><button class="btn wide teal" data-do="bath:">Run a plain bath</button><h3>With something special</h3>${['soap', 'bomb'].map(k => `<div class="item"><img src="${thumb('food', k)}" alt=""><span><b>${SUPPLIES[k].name}</b><small>${SUPPLIES[k].line}. You have ${S.supplies[k] || 0}.</small></span><button class="btn sm" data-do="bath:${k}" ${S.supplies[k] ? '' : 'disabled'}>Use</button></div>`).join('')}<p>Both are sold at the Supermarket.</p>${back()}`;
+    if (ui.sub === 'shelter') return homesPanel();
     return `<p>Fill a need to earn coins. The lower it was, the more you earn${cozy() ? `, and your cosy home adds ${Math.round((cozyBonus() - 1) * 100)}%` : ''}.</p>${['food', 'shelter', 'bath', 'sleep'].map(k => `<button class="need" style="--nc:${NC[k]}" data-do="need:${k}"><span class="ic">${ICON[k]}</span><b>${NEEDS[k].name}</b><em id="nv-${k}">${Math.round(p.needs[k])}%</em><span class="bar"><i id="nb-${k}" style="width:${p.needs[k]}%"></i></span></button>`).join('')}
     ${nextBits()}`;
   },
   map() {
     const cur = app.place.key, R = (a, r) => [50 + Math.sin(a * Math.PI / 180) * r, 47 - Math.cos(a * Math.PI / 180) * r * 0.95];
-    const here = PLACES[cur] ? R(PLACES[cur].ang, 37) : (() => { const q = app.pet.root.position; return [50 + q.x / 44 * 46, 48 + q.z / 44 * 44]; })();
-    return `<p>Tap a place to go straight there.</p><div class="map"><svg viewBox="0 0 100 102" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="50" rx="49" ry="49.500" fill="#a88d60"/><ellipse cx="50" cy="50" rx="46" ry="46.500" fill="#59622f"/>${Object.values(PLACES).map(p => { const [x, y] = R(p.ang, 33); return `<path d="M50 48 Q${50 + (x - 50) * 0.55} ${48 + (y - 48) * 0.45} ${x} ${y}" stroke="#a39176" stroke-width="5" fill="none" stroke-linecap="round"/>`; }).join('')}<circle cx="50" cy="48" r="9" fill="#a39176"/><circle cx="50" cy="48" r="4" fill="#2f6268"/><ellipse cx="33" cy="76" rx="9" ry="6" fill="#2f6268"/><g fill="#434c25">${[[62, 80], [70, 74], [58, 88], [75, 82], [42, 90], [24, 85]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</g></svg>
-    ${Object.entries(PLACES).map(([k, p]) => { const [x, y] = R(p.ang, 37); return `<button class="pin" style="left:${x}%;top:${y}%;--pc:${p.color}" data-do="go:${k}"><i>${ICON[k]}</i><b>${p.short}</b></button>`; }).join('')}
+    const pc = PLACES[cur]?.inside || cur, here = PLACES[pc] ? R(PLACES[pc].ang, 37) : (() => { const q = app.pet.root.position; return [50 + q.x / 44 * 46, 48 + q.z / 44 * 44]; })();
+    return `<p>Tap a place to go straight there.</p><div class="map"><svg viewBox="0 0 100 102" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="50" rx="49" ry="49.500" fill="#a88d60"/><ellipse cx="50" cy="50" rx="46" ry="46.500" fill="#59622f"/>${Object.values(PLACES).filter(p => !p.inside).map(p => { const [x, y] = R(p.ang, 33); return `<path d="M50 48 Q${50 + (x - 50) * 0.55} ${48 + (y - 48) * 0.45} ${x} ${y}" stroke="#a39176" stroke-width="5" fill="none" stroke-linecap="round"/>`; }).join('')}<circle cx="50" cy="48" r="9" fill="#a39176"/><circle cx="50" cy="48" r="4" fill="#2f6268"/><ellipse cx="33" cy="76" rx="9" ry="6" fill="#2f6268"/><g fill="#434c25">${[[62, 80], [70, 74], [58, 88], [75, 82], [42, 90], [24, 85]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</g></svg>
+    ${Object.entries(PLACES).filter(([, p]) => !p.inside).map(([k, p]) => { const [x, y] = R(p.ang, 37); return `<button class="pin" style="left:${x}%;top:${y}%;--pc:${p.color}" data-do="go:${k}"><i>${ICON[k]}</i><b>${p.short}</b></button>`; }).join('')}
     <button class="pin" style="left:50%;top:66%;--pc:#8a5a35" data-do="go:town"><i>${ICON.paw}</i><b>Town square</b></button><span class="youdot" style="left:${here[0]}%;top:${here[1]}%" title="You are here"></span></div>`;
   },
   dress() {
@@ -124,18 +134,21 @@ const PANEL = {
     <div class="row" style="margin-top:16px"><button class="btn alt sm" data-do="undress">Take everything off</button><button class="btn sm" data-do="go:acc">Shop for more</button></div>`;
   },
   evolve() {
-    const p = pet(), n = nextStage();
-    const line = STAGES.map((s, i) => `<span style="opacity:${i < p.stage ? 1 : 0.4};font-weight:800">${s.name}</span>`).join(' → ');
-    if (!n) return `<p>${line}</p><div class="empty"><img src="${petThumb(petDesc())}" alt="" width="168"><p><b>${esc(p.name)} is fully grown.</b> The Nursery at School has more pets to adopt and raise.</p><button class="btn" data-do="go:school">Visit the Nursery</button></div>`;
-    const pick = p.stage === 3, path = ui.path || 'sun';
-    return `<p>${line}</p><div class="empty" style="padding:10px"><img src="${petThumb({ ...petDesc(), stage: p.stage + 1, path: p.path || (p.stage >= 3 ? path : null) })}" alt="Next look" width="180" height="180"><h3 style="margin:0">Next: ${n.name}</h3></div>
-    ${pick ? `<h3>Choose a path</h3><div class="grid">${Object.entries(PATHS).map(([k, v]) => `<button class="card" data-do="path:${k}" aria-pressed="${path === k}"><img src="${petThumb({ ...petDesc(), stage: 5, path: k })}" alt=""><b>${v.name}</b><small>${v.line}</small></button>`).join('')}</div>` : ''}
-    <h3>What it takes</h3><div style="--nc:var(--teal)"><p style="margin:0 0 4px"><b>Growth ${Math.min(Math.floor(p.xp), n.xp)} / ${n.xp}</b></p><div class="bar"><i style="width:${Math.min(100, p.xp / n.xp * 100)}%"></i></div><p style="margin:12px 0 4px"><b>Coins ${Math.min(S.coins, n.coins)} / ${n.coins}</b></p><div class="bar" style="--nc:#d7921b"><i style="width:${Math.min(100, S.coins / n.coins * 100)}%"></i></div></div>
-    <button class="btn wide leaf" style="margin-top:16px" data-do="evolve" ${canEvolve() ? '' : 'disabled'}>Evolve for ${price(n.coins)}</button><p style="margin-top:10px">Cuddles, full needs and classes all help your pet grow.</p>`;
+    const p = pet(), n = nextStage(), s = SPECIES[p.species], P = s.evo.power, cur = p.stage;
+    const strip = `<div class="evoline">${LEVELS.map((l, i) => `<div class="${i + 1 === cur ? 'now' : i + 1 < cur ? 'past' : 'next'} ${i === 6 ? 'evo' : ''}">${lazyPet(look4(p.species, i + 1, p))}<b>${i === 6 ? s.evo.name : s.names[i]}</b><small>${l}</small></div>`).join('')}</div>`;
+    const power = `<div class="powercard" style="--pc:${s.evo.aura}"><span>${ICON.power}</span><div><b>${P.name}</b><small>${P.line}.</small></div></div>`;
+    if (!n) return `<div class="evohero" style="--pc:${s.evo.aura}"><img src="${petThumb(petDesc())}" alt=""><h3>Evo ${s.evo.name}</h3><p>${esc(p.name)} has reached the top and become a new species.</p></div><h3>Power</h3>${power}<p>Use it with the Power button, or press Q.</p><h3>The journey</h3>${strip}<button class="btn wide" data-do="go:hatchery">Hatch another pet</button>`;
+    return `<div class="evohero" style="--pc:${s.evo.aura}"><img src="${petThumb(look4(p.species, cur + 1, p))}" alt="Next look"><small>Next level: ${LEVELS[cur]}</small><h3>${rankName(p.species, cur + 1)}</h3><p>${cur === 6 ? `Becomes a new species: big, wrapped in white light, with the power ${P.name}` : STAGES[cur].line}.</p></div>
+    <h3>What it takes</h3><div style="--nc:var(--teal)"><p style="margin:0 0 4px"><b>Growth ${Math.min(Math.floor(p.xp), n.xp)} / ${n.xp}</b></p><div class="bar"><i style="width:${Math.min(100, p.xp / n.xp * 100)}%"></i></div><p style="margin:12px 0 4px"><b>Coins ${Math.min(S.coins, n.coins).toLocaleString('en')} / ${n.coins.toLocaleString('en')}</b></p><div class="bar" style="--nc:#d7921b"><i style="width:${Math.min(100, S.coins / n.coins * 100)}%"></i></div></div>
+    <button class="btn wide leaf" style="margin-top:16px" data-do="evolve" ${canEvolve() ? '' : 'disabled'}>Evolve for ${price(n.coins.toLocaleString('en'))}</button><p style="margin-top:10px">Cuddles, full needs, classes and jobs all help your pet grow.</p>
+    <h3>All seven levels</h3>${strip}<h3>Evo power</h3>${power}`;
   },
   me() {
-    return `<h3>Pets</h3>${S.pets.map((p, i) => `<div class="item"><img src="${petThumb(petDesc(p))}" alt=""><span><b>${esc(p.name)}</b><small>${STAGES[p.stage - 1].name} ${SPECIES[p.species].name.toLowerCase()}${p.path ? `, ${PATHS[p.path].name}` : ''}</small></span><span class="btns">${i === S.active ? '<button class="btn alt sm" data-do="rename">Rename</button>' : `<button class="btn sm" data-do="switch:${i}">Play</button>`}</span></div>`).join('')}<p>Adopt more at the Nursery in the School.</p>
+    const all = Object.keys(SPECIES), got = all.filter(k => S.seen[k]);
+    return `<h3>Pets <small class="dim">${S.pets.length} of ${HOMES[S.home].room}</small></h3>${S.pets.map((p, i) => `<div class="item ${i === S.active ? 'now' : ''}">${lazyPet(petDesc(p))}<span><b>${esc(p.name)}</b><small>${kindLine(p)} · ${LEVELS[p.stage - 1]}</small><small>${pill(p.species)}${petBonus(p) > 1.001 ? ` earns +${Math.round((petBonus(p) - 1) * 100)}%` : ''}</small></span><span class="btns">${i === S.active ? '<button class="btn alt sm" data-do="rename">Rename</button>' : `<button class="btn sm" data-do="switch:${i}">Play</button>`}</span></div>`).join('')}<button class="btn wide teal" data-do="go:hatchery">Get more pets at the hatchery</button>
+    <h3>Collection <small class="dim">${got.length} of ${all.length} animals</small></h3><p>Every Evo pet in your family adds 5% to everything you earn.${evoCount() ? ` You have ${evoCount()}.` : ''}</p><div class="album">${all.map(k => `<div class="${S.seen[k] ? (S.seen[k] >= 7 ? 'evo' : '') : 'no'}" style="--rc:${rare(k).color}">${S.seen[k] ? `${lazyPet(look4(k, S.seen[k] >= 7 ? 7 : 2))}` : ICON.paw}<b>${S.seen[k] ? (S.seen[k] >= 7 ? SPECIES[k].evo.name : SPECIES[k].name) : '???'}</b></div>`).join('')}</div>
     <h3>Skills</h3>${Object.entries(SKILLS).map(([k, s]) => { const x = S.skills[k]; return `<div style="--nc:var(--teal);margin-bottom:8px"><b>${s.name} level ${x.lv}</b><div class="bar"><i style="width:${x.lv >= 10 ? 100 : x.xp / (x.lv * 45) * 100}%"></i></div></div>`; }).join('')}
+    <h3>Jobs</h3>${Object.entries(JOBS).map(([k, J]) => { const j = S.jobs[k]; return `<div style="--nc:var(--leaf);margin-bottom:8px"><b>${J.name}: ${RANKS[j.lv - 1]}</b><div class="bar"><i style="width:${j.lv >= 10 ? 100 : j.xp / rankUp(j.lv) * 100}%"></i></div></div>`; }).join('')}
     <h3>Goals done: ${S.goal} of ${GOALS.length}</h3>${GOALS[S.goal] ? `<p>Next: ${esc(GOALS[S.goal].t)}</p>` : '<p>You have finished every goal in town!</p>'}
     <h3>Settings</h3><div class="toggle">Sounds<button class="btn alt sm" data-do="set:sfx" aria-pressed="${S.sfx}">${S.sfx ? 'On' : 'Off'}</button></div><div class="toggle">Music<button class="btn alt sm" data-do="set:music" aria-pressed="${S.music}">${S.music ? 'On' : 'Off'}</button></div>
     <p style="margin-top:14px">Your game saves by itself in this browser.</p><button class="btn alt sm" data-do="wipe">Start over</button>`;
@@ -151,23 +164,32 @@ const PANEL = {
     <p>Gifts sent today: ${net.sent} of ${net.limit} coins. A pat gives them 5 coins and you 3, once a day each.</p><button class="btn alt sm" data-do="leaveSq">Leave the Town Square</button>`;
   },
 };
+// better homes, sold right here in Needs > Shelter
+const homeRow = (h, i) => `<div class="item home ${i === S.home ? 'now' : ''}"><img src="${thumb('home', h.id)}" alt=""><span><b>${h.name}</b><small>${h.line}</small><small>Room for ${h.room} pets · Cosy +${h.cozy} · warms ${h.warm}× as fast</small></span>${i === S.home ? '<small><b>Your home</b></small>' : i < S.home ? '<small>Outgrown</small>' : buyBtn(h.price, 'buyHome:' + i)}</div>`;
+const homesPanel = () => { const p = pet(), h = HOMES[S.home]; return `<div class="homecard"><img src="${thumb('home', h.id)}" alt=""><div><b>${h.name}</b><small>${S.pets.length} of ${h.room} pets · Cosy ${cozy()}</small><div class="bar" style="--nc:var(--shelter)"><i style="width:${p.needs.shelter}%"></i></div><small>Shelter ${Math.round(p.needs.shelter)}%</small></div></div><div class="row"><button class="btn" data-do="shelterGo">Warm up at home</button>${app.place.key === 'home' ? '' : '<button class="btn alt" data-do="go:home">Go home</button>'}</div><h3>Buy a better home</h3><p>A better home warms up faster, makes every need pay more, and has room for more pets.</p>${HOMES.map((x, i) => (i > S.home ? homeRow(x, i) : '')).join('') || '<p><b>You own the best home on the island!</b></p>'}${back()}`; };
+const jobCard = id => { const j = S.jobs[id], J = JOBS[id], max = j.lv >= 10; return `<h3>Work here</h3><div class="item job"><span class="pic ic">${ICON[id]}</span><span><b>${J.name}</b><small>${J.line}</small><small>Rank ${j.lv}: ${RANKS[j.lv - 1]}${max ? '' : ` · ${Math.round(j.xp / rankUp(j.lv) * 100)}% to next`}</small></span><button class="btn sm leaf" data-do="job:${id}">Start shift</button></div>`; };
 const back = () => '<div class="row" style="margin-top:18px"><button class="btn alt sm" data-do="sub:">Back to needs</button></div>';
 const nextBits = () => `<p style="margin-top:4px">Love is filled by cuddling. Use the Cuddle button any time.</p>`;
 
 const SHOP = {
-  market: () => `<h3>Food</h3><div class="grid">${Object.entries(FOODS).filter(([, f]) => f.shop === 'market').map(([k, f]) => foodCard(k, f)).join('')}</div><h3>For bath time</h3><div class="grid">${Object.entries(SUPPLIES).map(([k, s]) => `<div class="card">${S.supplies[k] ? `<span class="n">${S.supplies[k]}</span>` : ''}<img src="${thumb('food', k)}" alt=""><b>${s.name}</b><small>${s.line}</small>${buyBtn(s.price, 'buySup:' + k)}</div>`).join('')}</div>`,
-  pizza: () => { const cost = 12 + ui.tops.reduce((a, t) => a + TOPPINGS[t].price, 0); return `<h3>Build a pizza</h3><p>Pick up to 3 toppings. ${esc(pet().name)} has a secret favourite!</p><div class="grid">${Object.entries(TOPPINGS).map(([k, t]) => `<button class="card" data-do="top:${k}" aria-pressed="${ui.tops.includes(k)}"><img src="${thumb('food', k)}" alt=""><b>${t.name}</b><small>${pet().knows.includes('t' + k) && pet().favTop === k ? 'Favourite!' : price(t.price)}</small></button>`).join('')}</div><button class="btn wide" style="margin:14px 0 4px" data-do="bake" ${can(cost) ? '' : 'disabled'}>Bake and eat ${price(cost)}</button><p>Fills ${26 + ui.tops.length * 8} Food</p><h3>Take away</h3><div class="grid">${foodCard('slice', FOODS.slice)}</div>`; },
-  acc: () => `<p>Tap to try on. Tap the price to buy.</p>${chips(SLOTS, ui.slot, 'slot')}<div class="grid">${Object.entries(WEAR).filter(([, w]) => w.slot === ui.slot).map(([k, w]) => `<div class="card ${ui.view === k ? 'on' : ''}"><button data-do="try:${k}" aria-label="Try on ${w.name}"><img src="${thumb('wear', k)}" alt=""></button><b>${w.name}</b>${w.line ? `<small>${w.line}</small>` : ''}${S.wear.includes(k) ? `<button class="btn alt sm" data-do="wear:${k}">${pet().wear[w.slot] === k ? 'Wearing' : 'Wear'}</button>` : buyBtn(w.price, 'buyWear:' + k)}</div>`).join('')}</div>`,
+  market: () => `${jobCard('market')}<h3>Food</h3><div class="grid">${Object.entries(FOODS).filter(([, f]) => f.shop === 'market').map(([k, f]) => foodCard(k, f)).join('')}</div><h3>For bath time</h3><div class="grid">${Object.entries(SUPPLIES).map(([k, s]) => `<div class="card">${S.supplies[k] ? `<span class="n">${S.supplies[k]}</span>` : ''}<img src="${thumb('food', k)}" alt=""><b>${s.name}</b><small>${s.line}</small>${buyBtn(s.price, 'buySup:' + k)}</div>`).join('')}</div>`,
+  pizza: () => { const cost = 12 + ui.tops.reduce((a, t) => a + TOPPINGS[t].price, 0); return `${jobCard('pizza')}<h3>Build a pizza</h3><p>Pick up to 3 toppings. ${esc(pet().name)} has a secret favourite!</p><div class="grid">${Object.entries(TOPPINGS).map(([k, t]) => `<button class="card" data-do="top:${k}" aria-pressed="${ui.tops.includes(k)}"><img src="${thumb('food', k)}" alt=""><b>${t.name}</b><small>${pet().knows.includes('t' + k) && pet().favTop === k ? 'Favourite!' : price(t.price)}</small></button>`).join('')}</div><button class="btn wide" style="margin:14px 0 4px" data-do="bake" ${can(cost) ? '' : 'disabled'}>Bake and eat ${price(cost)}</button><p>Fills ${26 + ui.tops.length * 8} Food</p><h3>Take away</h3><div class="grid">${foodCard('slice', FOODS.slice)}</div>`; },
+  acc: () => `${jobCard('acc')}<h3>Shop</h3><p>Tap to try on. Tap the price to buy.</p>${chips(SLOTS, ui.slot, 'slot')}<div class="grid">${Object.entries(WEAR).filter(([, w]) => w.slot === ui.slot).map(([k, w]) => `<div class="card ${ui.view === k ? 'on' : ''}"><button data-do="try:${k}" aria-label="Try on ${w.name}"><img src="${thumb('wear', k)}" alt=""></button><b>${w.name}</b>${w.line ? `<small>${w.line}</small>` : ''}${S.wear.includes(k) ? `<button class="btn alt sm" data-do="wear:${k}">${pet().wear[w.slot] === k ? 'Wearing' : 'Wear'}</button>` : buyBtn(w.price, 'buyWear:' + k)}</div>`).join('')}</div>`,
   salon: () => { const d = ui.draft || (ui.draft = { ...pet().look }), cost = salonCost(), sw = (o, key) => `<div class="sw">${Object.entries(o).map(([n, c]) => `<button style="background:${c}" data-do="sal:${key}=${c}" aria-pressed="${d[key] === c}" aria-label="${n}"></button>`).join('')}</div>`;
-    return `${chips({ fur: 'Fur', pattern: 'Pattern', accent: 'Markings', style: 'Hair', eyes: 'Eyes', spa: 'Spa' }, ui.sal, 'saltab')}${{ fur: () => `<p>New fur colour, ${price(SALON_PRICE.fur)}</p>${sw({ natural: SPECIES[pet().species].fur, ...FURS }, 'fur')}`, accent: () => `<p>Colour for ears, hair and patterns, ${price(SALON_PRICE.accent)}</p>${sw({ natural: SPECIES[pet().species].accent, ...FURS }, 'accent')}`, eyes: () => `<p>Sparkly new eyes, ${price(SALON_PRICE.eyes)}</p>${sw(EYES, 'eyes')}`,
+    return `${jobCard('salon')}<h3>New look</h3>${chips({ fur: 'Fur', pattern: 'Pattern', accent: 'Markings', style: 'Hair', eyes: 'Eyes', spa: 'Spa' }, ui.sal, 'saltab')}${{ fur: () => `<p>New fur colour, ${price(SALON_PRICE.fur)}</p>${sw({ natural: SPECIES[pet().species].fur, ...FURS }, 'fur')}`, accent: () => `<p>Colour for ears, hair and patterns, ${price(SALON_PRICE.accent)}</p>${sw({ natural: SPECIES[pet().species].accent, ...FURS }, 'accent')}`, eyes: () => `<p>Sparkly new eyes, ${price(SALON_PRICE.eyes)}</p>${sw(EYES, 'eyes')}`,
       pattern: () => `<p>Fur pattern, ${price(SALON_PRICE.pattern)}</p><div class="grid">${Object.entries(PATTERNS).map(([k, v]) => `<button class="card" data-do="sal:pattern=${k}" aria-pressed="${d.pattern === k}"><img src="${petThumb({ ...petDesc(), wear: {}, look: { ...d, pattern: k } })}" alt=""><b>${v}</b></button>`).join('')}</div>`, style: () => `<p>Hair style, ${price(SALON_PRICE.style)}. Most hats hide it.</p><div class="grid">${Object.entries(STYLES).map(([k, v]) => `<button class="card" data-do="sal:style=${k}" aria-pressed="${d.style === k}"><img src="${petThumb({ ...petDesc(), wear: {}, look: { ...d, style: k } })}" alt=""><b>${v}</b></button>`).join('')}</div>`,
       spa: () => `<p>A full wash and brush by the experts. Bath goes straight to 100% and Love gets a boost.</p><button class="btn wide teal" data-do="spa" ${can(SALON_PRICE.spa) ? '' : 'disabled'}>Spa treatment ${price(SALON_PRICE.spa)}</button>` }[ui.sal]()}
     ${ui.sal !== 'spa' ? `<div class="foot"><button class="btn alt sm" data-do="salreset" ${cost ? '' : 'disabled'}>Undo</button><button class="btn" data-do="salpay" ${cost && can(cost) ? '' : 'disabled'}>${cost ? `Keep this look ${price(cost)}` : 'Pick a new look'}</button></div>` : ''}`; },
-  cafe: () => `<div class="grid two">${Object.entries(CAFE).map(([k, c]) => `<div class="card"><img src="${thumb('food', k)}" alt=""><b>${c.name}</b><small>${c.line}</small>${buyBtn(c.price, 'order:' + k)}</div>`).join('')}</div>${Date.now() < S.boost ? `<p style="margin-top:12px"><b>Zoom!</b> Double school pay for ${Math.ceil((S.boost - Date.now()) / 60000)} more min.</p>` : ''}`,
-  furn: () => `${chips({ home: 'Homes', ...FSLOTS, paint: 'Walls' }, ui.cat, 'cat')}${ui.cat === 'home' ? HOMES.map((h, i) => `<div class="item"><button data-do="showHome:${i}" aria-label="Look at ${h.name}"><img src="${thumb('home', h.id)}" alt=""></button><span><b>${h.name}</b><small>${h.line}. Cosy +${h.cozy}</small></span>${i < S.home ? '<small>Outgrown</small>' : i === S.home ? '<small><b>Yours</b></small>' : i === S.home + 1 ? buyBtn(h.price, 'buyHome:' + i) : `<small>${price(h.price)}<br>Later</small>`}</div>`).join('') : ui.cat === 'paint' ? wallGrid(true) : `<p>Tap to look closer. A cosier home makes every need pay more.</p><div class="grid">${Object.entries(FURN).filter(([, f]) => f.slot === ui.cat).map(([k, f]) => `<div class="card ${ui.item === k ? 'on' : ''}"><button data-do="show:${k}" aria-label="Look at ${f.name}"><img src="${thumb('furn', k)}" alt=""></button><b>${f.name}</b><small>Cosy +${f.cozy}${f.slot === 'bed' && f.rate > 9 ? ', faster sleep' : f.slot === 'tub' && f.rate > 1 ? ', faster baths' : ''}</small>${S.furn.includes(k) ? `<button class="btn alt sm" data-do="placeF:${k}">${S.placed[f.slot] === k ? 'In use' : 'Use'}</button>` : buyBtn(f.price, 'buyFurn:' + k)}</div>`).join('')}</div>`}`,
+  cafe: () => `${jobCard('cafe')}<h3>Menu</h3><div class="grid two">${Object.entries(CAFE).map(([k, c]) => `<div class="card"><img src="${thumb('food', k)}" alt=""><b>${c.name}</b><small>${c.line}</small>${buyBtn(c.price, 'order:' + k)}</div>`).join('')}</div>${Date.now() < S.boost ? `<p style="margin-top:12px"><b>Zoom!</b> Double school pay for ${Math.ceil((S.boost - Date.now()) / 60000)} more min.</p>` : ''}`,
+  furn: () => `${chips({ home: 'Homes', ...FSLOTS, paint: 'Walls' }, ui.cat, 'cat')}${ui.cat === 'home' ? `<p>You can also buy homes any time in Needs, Shelter.</p>${HOMES.map((h, i) => homeRow(h, i).replace('<img ', `<img data-do="showHome:${i}" `)).join('')}` : ui.cat === 'paint' ? wallGrid(true) : `<p>Tap to look closer. A cosier home makes every need pay more.</p><div class="grid">${Object.entries(FURN).filter(([, f]) => f.slot === ui.cat).map(([k, f]) => `<div class="card ${ui.item === k ? 'on' : ''}"><button data-do="show:${k}" aria-label="Look at ${f.name}"><img src="${thumb('furn', k)}" alt=""></button><b>${f.name}</b><small>Cosy +${f.cozy}${f.slot === 'bed' && f.rate > 9 ? ', faster sleep' : f.slot === 'tub' && f.rate > 1 ? ', faster baths' : ''}</small>${S.furn.includes(k) ? `<button class="btn alt sm" data-do="placeF:${k}">${S.placed[f.slot] === k ? 'In use' : 'Use'}</button>` : buyBtn(f.price, 'buyFurn:' + k)}</div>`).join('')}</div>`}`,
   home: () => `<p>Cosy score <b>${cozy()}</b>: needs pay ${Math.round((cozyBonus() - 1) * 100)}% more.</p>${chips({ ...FSLOTS, paint: 'Walls' }, ui.hcat, 'hcat')}${ui.hcat === 'paint' ? wallGrid(false) : (() => { const l = S.furn.filter(f => FURN[f].slot === ui.hcat); return l.length ? `<div class="grid">${l.map(k => `<button class="card" data-do="placeF:${k}" aria-pressed="${S.placed[ui.hcat] === k}"><img src="${thumb('furn', k)}" alt=""><b>${FURN[k].name}</b><small>${S.placed[ui.hcat] === k ? (['bed', 'tub'].includes(ui.hcat) ? 'In use' : 'Put away') : 'Use'}</small></button>`).join('')}</div>` : '<div class="empty"><p>You don’t own any of these yet.</p></div>'; })()}<div class="row" style="margin-top:16px"><button class="btn sm" data-do="go:furn">Go to furniture store</button></div>`,
-  school: () => `<h3>Classes</h3><p>Every class pays coins. Higher skill pays more.${Date.now() < S.boost ? ' <b>Zoom smoothie: double pay!</b>' : ''}</p>${Object.entries(SKILLS).map(([k, s]) => `<div class="item" style="grid-template-columns:1fr auto;padding-left:14px"><span><b>${s.title}</b><small>${s.line}</small><small>${s.name} level ${S.skills[k].lv}</small></span><button class="btn sm" data-do="class:${k}">Start</button></div>`).join('')}
-    <h3>Nursery: adopt a pet</h3>${Object.entries(SPECIES).map(([k, s]) => { const n = s.price || 500; return `<div class="item"><img src="${petThumb({ species: k, stage: 1, look: freshLook(k) })}" alt=""><span><b>${s.name}</b><small>${s.blurb}</small></span>${S.pets.length >= 12 ? '<small>Full house</small>' : buyBtn(n, 'adopt:' + k)}</div>`; }).join('')}`,
+  school: () => `<div class="hatchcard"><span>${['cosmic', 'frost', 'dragon'].map(k => `<img src="${thumb('egg', k)}" alt="">`).join('')}</span><b>The hatchery</b><small>A room full of eggs, with ${Object.keys(SPECIES).length} kinds of animal to hatch.</small><button class="btn wide" data-do="go:hatchery">Go into the hatchery</button></div><h3>Classes</h3><p>Every class pays coins. Higher skill pays more.${Date.now() < S.boost ? ' <b>Zoom smoothie: double pay!</b>' : ''}</p>${Object.entries(SKILLS).map(([k, s]) => `<div class="item" style="grid-template-columns:1fr auto;padding-left:14px"><span><b>${s.title}</b><small>${s.line}</small><small>${s.name} level ${S.skills[k].lv}</small></span><button class="btn sm" data-do="class:${k}">Start</button></div>`).join('')}
+    ${jobCard('school')}`,
+  hatchery: () => { const e = ui.egg && EGGS[ui.egg], left = roomLeft();
+    const waiting = S.egg ? `<div class="evohero" style="--pc:${EGGS[S.egg.type].look[1]}"><img src="${thumb('egg', S.egg.type)}" alt=""><h3>Your ${EGGS[S.egg.type].name}</h3><p>It is waiting in the nest.</p><button class="btn wide leaf" data-do="hatch">Hatch it now</button></div>` : '';
+    const room = left > 0 ? `<p>Your home has room for ${left} more ${left === 1 ? 'pet' : 'pets'}.</p>` : `<div class="empty"><p><b>Your home is full.</b> A better home has room for more pets.</p><button class="btn" data-do="shelterTab">Look at homes</button></div>`;
+    const one = e ? `<div class="evohero" style="--pc:${e.look[1]}"><img src="${thumb('egg', ui.egg)}" alt=""><h3>${e.name}</h3><div class="odds">${Object.entries(e.odds).sort((a, b) => b[1] - a[1]).map(([k, w]) => `<div><span>${SPECIES[k].name}</span>${pill(k)}<b>${w}%</b></div>`).join('')}<div><span>Radiant coat</span><i class="pill rad">Shiny</i><b>${e.radiant}%</b></div></div><button class="btn wide" data-do="buyEgg:${ui.egg}" ${can(e.price) && left > 0 && !S.egg ? '' : 'disabled'}>${S.egg ? 'Hatch your egg first' : `Buy for ${price(e.price.toLocaleString('en'))}`}</button></div>` : '';
+    return `${waiting}${one}${room}<h3>Eggs</h3><p>Better eggs cost more. They hold rarer animals, which earn more coins.</p><div class="grid">${Object.entries(EGGS).map(([k, x]) => `<button class="card egg" data-do="egg:${k}" aria-pressed="${ui.egg === k}" style="--pc:${x.look[1]}"><img src="${thumb('egg', k)}" alt=""><b>${x.name}</b>${price(x.price.toLocaleString('en'))}</button>`).join('')}</div>`; },
 };
 const foodCard = (k, f) => `<div class="card">${S.pantry[k] ? `<span class="n">${S.pantry[k]}</span>` : ''}<img src="${thumb('food', k)}" alt=""><b>${f.name}</b><small>+${f.fill} Food${pet().knows.includes(k) && pet().fav === k ? ' · favourite' : ''}</small>${buyBtn(f.price, 'buyFood:' + k)}</div>`;
 const wallGrid = buy => `<div class="grid">${WALLS.filter(w => buy || S.walls.includes(w.id)).map(w => `<div class="card ${S.wall === w.id ? 'on' : ''}"><span style="width:64px;height:64px;border-radius:14px;border:2px solid var(--line);background:${w.color || 'repeating-linear-gradient(45deg,#4a3d31 0 8px,#5c4d3e 8px 16px)'}"></span><b>${w.name}</b>${S.walls.includes(w.id) ? `<button class="btn alt sm" data-do="paint:${w.id}">${S.wall === w.id ? 'In use' : 'Use'}</button>` : buyBtn(w.price, 'paint:' + w.id)}</div>`).join('')}</div>`;
@@ -178,12 +200,16 @@ const refreshAll = () => { hud(); render(); };
 const DO = {
   tab: t => (ui.tab === t ? (ui.sub ? (ui.sub = null, render(true)) : closePanel()) : openTab(t)), close: () => closePanel(), closeModal, yes: () => { const f = ui.ask; closeModal(); f && f(); },
   sub: s => { ui.sub = s || null; render(true); },
-  need: k => { if (k === 'food' || k === 'bath') { ui.sub = k; render(true); sfx('tap'); } else DO[k + 'Go'](); },
+  need: k => { if (k === 'food' || k === 'bath' || k === 'shelter') { ui.sub = k; render(true); sfx('tap'); } else DO[k + 'Go'](); },
+  shelterTab: () => { ui.sub = 'shelter'; openTab('needs', true); }, job: k => { closePanel(true); startJob(k); if (!app.act && !app.frozen && k !== 'school') openTab('shop'); }, power: () => { if (mobile()) closePanel(true); usePower(); hud(); },
+  egg: k => { ui.egg = ui.egg === k ? null : k; app.place.select?.(ui.egg); sfx('tap'); render(!!ui.egg); },
+  buyEgg: k => { const e = EGGS[k]; if (S.egg || roomLeft() <= 0 || !spend(e.price)) return; S.egg = rollEgg(k); ui.egg = null; app.place.select?.(null); app.place.setEgg?.(); save(); sfx('buy'); hud(); DO.hatch(); },
+  hatch: () => { if (!S.egg || app.act) return; if (app.place.key !== 'hatchery') { DO.go('hatchery'); return; } closePanel(true); hatchAct(done => hatchBox(done)); },
   shelterGo: () => start('shelter', play.shelter), sleepGo: () => start('sleep', play.sleep),
   bath: x => start('bath', () => play.bath(x)), cuddle: () => start('love', play.cuddle),
   async feed(k) { if (!S.pantry[k] || app.act || busyEating()) return; if (pet().needs.food >= 97) return full(); S.pantry[k]--; if (!S.pantry[k]) delete S.pantry[k]; const fav = pet().fav === k; if (fav && !pet().knows.includes(k)) pet().knows.push(k); if (mobile()) closePanel(true); await eatNow(() => FOOD[k](), { food: FOODS[k].fill, ...(fav ? { love: 12 } : {}) }, { fav }); },
   async freebie() { const t = Date.now(); if (t < (S.waves.cracker || 0)) return say(`Another free cracker in ${Math.ceil((S.waves.cracker - t) / 1000)} s.`); if (busyEating()) return; if (pet().needs.food >= 97) return full(); S.waves.cracker = t + 60000; if (mobile()) closePanel(true); await eatNow(() => FOOD.biscuit(), { food: 12 }, { free: true }); },
-  go: k => { closePanel(true); app.goTo(k).then(() => { if (k !== 'town' && k !== 'home') openTab('shop'); }); },
+  go: k => { closePanel(true); if (app.act) return; app.goTo(k).then(() => { if (k !== 'town' && k !== 'home') openTab('shop'); }); },
   buyFood: k => { if (spend(FOODS[k].price)) { S.pantry[k] = (S.pantry[k] || 0) + 1; bought(`${FOODS[k].name} is in your bag.`); } }, buySup: k => { if (spend(SUPPLIES[k].price)) { S.supplies[k] = (S.supplies[k] || 0) + 1; bought(`${SUPPLIES[k].name} packed.`); } },
   top: k => { const i = ui.tops.indexOf(k); if (i >= 0) ui.tops.splice(i, 1); else if (ui.tops.length < 3) ui.tops.push(k); else return say('Three toppings is plenty!'); sfx('tap'); app.place.setPizza(ui.tops); render(); },
   async bake() { if (busyEating()) return; if (pet().needs.food >= 97) return full(); const tops = [...ui.tops], cost = 12 + tops.reduce((a, t) => a + TOPPINGS[t].price, 0); if (!spend(cost)) return; sfx('buy'); const p = pet(), fav = tops.includes(p.favTop); if (fav && !p.knows.includes('t' + p.favTop)) p.knows.push('t' + p.favTop); ui.tops = []; app.place.setPizza([]); await eatNow(() => pizza(tops), { food: 26 + tops.length * 8, ...(fav ? { love: 20 } : {}) }, { fav, big: true }); stat('pizzas'); },
@@ -200,16 +226,14 @@ const DO = {
   show: k => { ui.item = k; app.place.showItem?.(FURN_MODEL[k]()); sfx('tap'); render(); }, showHome: i => { app.place.showItem?.(HOME_MODEL[HOMES[i].id]()); sfx('tap'); },
   buyFurn: k => { const f = FURN[k]; if (spend(f.price)) { S.furn.push(k); S.placed[f.slot] = k; ui.item = k; app.place.showItem?.(FURN_MODEL[k]()); checkGoals(); bought(`${f.name} will be waiting at home.`); } },
   placeF: k => { const s = FURN[k].slot; if (S.placed[s] === k) { if (s === 'bed' || s === 'tub') return; delete S.placed[s]; } else S.placed[s] = k; if (app.place.refit) app.place.refit(); sfx('tap'); save(); refreshAll(); },
-  buyHome: i => { const h = HOMES[i]; ask(`Move into the ${h.name.toLowerCase()}?`, `It costs ${h.price} coins. Your furniture comes with you.`, 'Move in', () => { if (spend(h.price)) { S.home = +i; app.place.showItem?.(HOME_MODEL[h.id]()); sfx('up'); checkGoals(); bought(`Welcome to your ${h.name.toLowerCase()}!`, true); } }); },
+  buyHome: i => { const h = HOMES[i]; ask(`Move into the ${h.name.toLowerCase()}?`, `<img src="${thumb('home', h.id)}" alt="" width="150"><br>It costs ${h.price.toLocaleString('en')} coins. Your furniture and pets come with you.`, 'Move in', () => { if (spend(h.price)) { S.home = +i; app.place.showItem?.(HOME_MODEL[h.id]()); sfx('up'); checkGoals(); bought(`Welcome to your ${h.name.toLowerCase()}!`, true); if (app.place.key === 'home') { closePanel(true); app.moveHome(); } } }); },
   paint: id => { const w = WALLS.find(x => x.id === id); if (!S.walls.includes(id)) { if (!spend(w.price)) return; S.walls.push(id); sfx('buy'); } S.wall = id; if (app.place.refit) app.place.refit(); save(); refreshAll(); },
   class: k => { closePanel(true); play.playClass(k); if (!app.act) openTab('shop'); },
-  adopt: k => { const n = SPECIES[k].price || 500; nameBox(`Adopt a ${SPECIES[k].name.toLowerCase()}?`, `${SPECIES[k].blurb} This costs ${n} coins.`, name => { if (!spend(n)) return; S.pets.push(newPet(k, name)); S.active = S.pets.length - 1; app.refreshPet(); app.fx.burst('heart', app.pet.headPos(), 20, { vy: 2 }); sfx('up'); checkGoals(); save(); say(`Welcome to the family, ${name}!`, 'goal'); refreshAll(); }, 'Adopt'); },
-  switch: i => { S.active = +i; app.refreshPet(); app.pet.joy = 1.5; app.fx.burst('spark', app.pet.headPos(), 10, {}); sfx('star'); save(); refreshAll(); },
+  switch: i => { S.active = +i; app.refreshPet(); app.fitPet(); if (app.place.refit) app.place.refit(); app.pet.joy = 1.5; app.fx.burst('spark', app.pet.headPos(), 10, {}); sfx('star'); save(); refreshAll(); },
   rename: () => nameBox('New name?', '', n => { pet().name = n; save(); refreshAll(); }, 'Save', pet().name),
   set: k => { S[k] = !S[k]; save(); if (k === 'music' && S.music) startMusic(); refreshAll(); },
   wipe: () => ask('Start over?', 'This deletes your pets, coins and home from this browser. It can’t be undone.', 'Delete everything', async () => { if (S.online.joined) await leave().catch(() => {}); wipe(); location.reload(); }, 'berry'),
-  path: k => { ui.path = k; sfx('tap'); render(); },
-  evolve: () => { if (!canEvolve()) return; const path = ui.path || 'sun'; closePanel(true); if (app.place.key !== 'town' && app.place.key !== 'home' && !PLACES[app.place.key]) return; play.evolveShow(path); },
+  evolve: () => { if (!canEvolve() || app.act) return; closePanel(true); play.evolveShow(); },
   async join() { ui.joining = true; render(); try { await join(); say('You are in the Town Square!', 'goal'); } catch (e) { say(e.message); } ui.joining = false; if (ui.tab === 'friends') render(); },
   leaveSq: () => ask('Leave the Town Square?', 'Your nickname, code and waiting gifts are deleted. Your pets and coins stay.', 'Leave', () => leave().then(() => { say('You left the Town Square.'); refreshAll(); }).catch(e => say(e.message))),
   nick: () => rename().then(refreshAll).catch(e => say(e.message)),
@@ -218,7 +242,7 @@ const DO = {
   async gsend() { const g = ui.gift; $('#modal .btn')?.setAttribute('disabled', ''); try { await gift(g.id, g.amt, g.st); closeModal(); sfx('buy'); say(`Sent ${g.amt} coins with “${STICKERS[g.st]}”`, 'gift'); stat('sent'); refreshAll(); } catch (e) { closeModal(); sfx('no'); say(e.message); refreshAll(); } },
   wave: id => { const w = app.town.walkers.find(x => x.info.id === id); closeModal(); if (!w) return; const t = Date.now(); if (t < (S.waves[id] || 0)) { say(`${w.info.name} waves back!`); } else { S.waves[id] = t + 360000; earn(4, 'wave'); say(`${w.info.name} gives your pet a treat coin. +4`, 'coin'); } w.p.joy = 2; w.hold = 2; app.pet.joy = 1.5; app.fx.burst('heart', w.p.headPos(), 6, { vy: 1.4 }); sfx('heart'); },
   again: () => { const f = ui.again; closeModal(); f && f(); }, endAct: () => app.endAct(),
-  pickPet: k => { ui.pick = k; sfx('tap'); drawChoose(); }, dice: () => { ui.name = PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)]; $('#petname').value = ui.name; },
+  pickPet: k => { if (ui.pick !== k) ui.peek = 1; ui.pick = k; sfx('tap'); drawChoose(); }, peek: n => { ui.peek = +n; sfx(+n === 7 ? 'power' : 'tap'); drawChoose(); }, dice: () => { ui.name = PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)]; $('#petname').value = ui.name; },
   startGame: () => beginGame(),
 };
 const busyEating = () => app.frozen;
@@ -228,13 +252,19 @@ function start(k, fn) { if (app.act || app.frozen) return; const n = pet().needs
 function bought(text, quiet) { if (!quiet) sfx('buy'); say(text); save(); refreshAll(); }
 const cleanName = v => String(v || '').replace(/[<>&"]/g, '').trim().slice(0, 14);
 function nameBox(title, text, fn, yes, val) { modal(`<h2>${title}</h2>${text ? `<p>${text}</p>` : ''}<input class="field" id="nm" maxlength="14" value="${esc(val || PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)])}" aria-label="Pet name"><div class="row"><button class="btn" data-do="yes">${yes}</button><button class="btn alt" data-do="closeModal">Cancel</button></div>`); ui.ask = null; const inp = $('#nm'); inp.focus(); inp.select(); $('#modal [data-do=yes]').addEventListener('click', () => { ui.ask = null; const n = cleanName(inp.value) || 'Pip'; setTimeout(() => fn(n)); }); }
+function hatchBox(done) {
+  const e = S.egg, s = SPECIES[e.sp], first = !S.seen[e.sp]; const spare = PET_NAMES.filter(n => !S.pets.some(p => p.name === n)), nm = (spare.length ? spare : PET_NAMES)[Math.floor(Math.random() * (spare.length || PET_NAMES.length))];
+  modal(`<p class="rare" style="--rc:${rare(e.sp).color}">${first ? 'New! ' : ''}${e.rad ? 'Radiant ' : ''}${rare(e.sp).name}</p><h2>It’s a ${s.name.toLowerCase()}!</h2><img src="${petThumb({ species: e.sp, stage: 1, rad: e.rad, look: freshLook(e.sp) })}" alt="" width="180" height="180"><p>${s.blurb}</p><input class="field" id="nm" maxlength="14" value="${esc(nm)}" aria-label="Pet name"><div class="row"><button class="btn" data-hb="play">Play with it now</button><button class="btn alt" data-hb="keep">Send it home</button></div>`);
+  ui.lock = true; const inp = $('#nm'); inp.focus({ preventScroll: true }); inp.select();
+  for (const b of $('#modal').querySelectorAll('[data-hb]')) b.addEventListener('click', () => { const name = cleanName(inp.value) || nm, go = b.dataset.hb === 'play'; ui.lock = false; closeModal(); done(); const r = hatchPet(name); if (!r) return; app.place.setEgg?.(); if (go) { S.active = r.i; app.refreshPet(); app.fitPet(); app.pet.joy = 2; } app.fx.burst('heart', app.pet.headPos(), 14, { vy: 1 }); say(`Welcome to the family, ${name}!`, 'goal'); save(); refreshAll(); openTab('shop'); });
+}
 function giftBox() { const g = ui.gift, f = [...net.friends, ...net.players].find(x => x.id === g.id); if (!f) return; const left = net.limit - net.sent; modal(`<h2>Gift for ${esc(f.name)}</h2><img src="${petThumb(f.look)}" alt="" width="110"><p>How many coins?</p><div class="row" style="margin:0">${GIFT_AMOUNTS.map(n => `<button class="btn sm ${g.amt === n ? '' : 'alt'}" data-do="gamt:${n}" ${can(n) && n <= left ? '' : 'disabled'}>${price(n)}</button>`).join('')}</div><p style="margin-top:14px">Add a sticker</p><div class="row" style="margin:0">${STICKERS.map((s, i) => `<button class="btn sm ${g.st === i ? 'teal' : 'alt'}" data-do="gst:${i}">${s}</button>`).join('')}</div><div class="row"><button class="btn berry" data-do="gsend" ${can(g.amt) && g.amt <= left ? '' : 'disabled'}>Send ${price(g.amt)}</button><button class="btn alt" data-do="closeModal">Cancel</button></div>`); }
 export function walkerMenu(w) {
   w.hold = 4; const i = w.info;
   if (i.folk) { DO.wave(i.id); return; }
   modal(`<h2>${esc(i.name)}</h2><img src="${petThumb(i.look)}" alt="" width="140"><div class="row"><button class="btn leaf" data-do="pat:${i.id}" ${canPat(i.id) ? '' : 'disabled'}>${canPat(i.id) ? 'Pat their pet' : 'Patted today'}</button><button class="btn berry" data-do="giftUI:${i.id}">Send a gift</button><button class="btn alt" data-do="closeModal">Bye!</button></div>`);
 }
-export function results(r) { ui.again = r.again; modal(`<h2>${r.title}</h2><p>${esc(r.line)}</p><div class="pay c">${r.coins}</div><p>+${r.xp} growth${r.up ? ` · <b>${SKILLS[r.skill].name} is now level ${r.up}!</b>` : ''}</p><div class="row"><button class="btn" data-do="again">Play again</button><button class="btn alt" data-do="closeModal">Done</button></div>`); hud(); if (app.place.key === 'school') openTab('shop'); }
+export function results(r) { ui.again = r.again; modal(`<h2>${r.title}</h2><p>${esc(r.line)}</p><div class="pay c">${r.coins}</div><p>+${r.xp} growth${r.up ? ` · <b>${r.job ? `Promoted to ${RANKS[r.up - 1]}!` : `${SKILLS[r.skill].name} is now level ${r.up}!`}</b>` : ''}</p><div class="row"><button class="btn" data-do="again">Play again</button><button class="btn alt" data-do="closeModal">Done</button></div>`); hud(); if (PLACES[app.place.key] && app.place.key !== 'home') openTab('shop'); }
 
 // ---- acts and games -----------------------------------------------------------------
 export function actBar(a) {
@@ -254,18 +284,20 @@ export function gameHud(o) {
 }
 
 // ---- first screen ---------------------------------------------------------------------
+export const TITLE = '<h1>EvoPets<span>:World</span></h1>';
 export function choose() {
-  ui.pick = null; ui.name = PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)];
-  const d = document.createElement('div'); d.id = 'choose'; d.innerHTML = `<div><h1>Tumbletail</h1><p class="sub">Pick your first pet</p></div><div class="sheet"><div class="trio"></div><p class="blurb"></p><form class="name" data-form="start"><input class="field" id="petname" maxlength="14" aria-label="Pet name" value="${esc(ui.name)}"><button type="button" class="btn alt" data-do="dice">New name</button><button class="btn" id="startBtn" disabled>Start</button></form></div>`;
+  ui.pick = null; ui.name = PET_NAMES[Math.floor(Math.random() * PET_NAMES.length)]; ui.peek = 1;
+  const d = document.createElement('div'); d.id = 'choose'; d.innerHTML = `<div>${TITLE}<p class="sub">Pick your first pet. Where will it evolve?</p></div><div class="sheet"><div class="trio"></div><p class="blurb"></p><div class="peek"></div><form class="name" data-form="start"><input class="field" id="petname" maxlength="14" aria-label="Pet name" value="${esc(ui.name)}"><button type="button" class="btn alt" data-do="dice">New name</button><button class="btn" id="startBtn" disabled>Start</button></form></div>`;
   document.body.append(d); body.classList.add('choosing'); drawChoose();
 }
 export function drawChoose() {
   if (!$('#choose')) return;
   $('#choose .trio').innerHTML = Object.entries(SPECIES).filter(([, s]) => s.starter).map(([k, s]) => `<button data-do="pickPet:${k}" aria-pressed="${ui.pick === k}">${s.name}</button>`).join('');
-  $('#choose .blurb').textContent = ui.pick ? SPECIES[ui.pick].blurb : 'You can adopt more later.'; $('#startBtn').disabled = !ui.pick;
-  for (const p of app.place.pets || []) { const onIt = p.d.species === ui.pick; p.pose = onIt ? 'stand' : 'sit'; if (onIt) p.joy = 2.5; }
+  const s = ui.pick && SPECIES[ui.pick]; $('#choose .blurb').textContent = s ? s.blurb : `Hatch ${Object.keys(SPECIES).length} kinds of animal later on.`; $('#startBtn').disabled = !ui.pick;
+  $('#choose .peek').innerHTML = s ? LEVELS.map((l, i) => `<button data-do="peek:${i + 1}" aria-pressed="${ui.peek === i + 1}" class="${i === 6 ? 'evo' : ''}"><b>${i === 6 ? s.evo.name : s.names[i]}</b><small>${l}</small></button>`).join('') : '';
+  for (const p of app.place.pets || []) { const onIt = p.d.species === ui.pick; app.place.show(p.d.species, onIt ? ui.peek : 1); p.pose = onIt ? 'stand' : 'sit'; if (onIt) p.joy = 2.5; }
 }
-function beginGame() { if (!ui.pick) return; const n = cleanName($('#petname').value) || ui.name; S.pets = [newPet(ui.pick, n)]; S.active = 0; save(); $('#choose').remove(); body.classList.remove('choosing'); app.startTown(); say(`Welcome to Tumbletail, ${n}!`, 'goal'); setTimeout(() => say('Tap the ground to walk. Your goal is up in the corner.'), 2200); }
+function beginGame() { if (!ui.pick) return; const n = cleanName($('#petname').value) || ui.name; S.pets = [newPet(ui.pick, n)]; S.active = 0; S.seen[ui.pick] = 1; save(); $('#choose').remove(); body.classList.remove('choosing'); app.startTown(); say(`Welcome to EvoPets:World, ${n}!`, 'goal'); setTimeout(() => say('Tap the ground to walk. Your goal is up in the corner.'), 2200); }
 
 // ---- wiring -------------------------------------------------------------------------
 document.addEventListener('click', e => {
@@ -277,7 +309,7 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.dataset.form; if (f === 'start') beginGame(); if (f === 'friend') addFriend($('#fcode').value).then(n => { say(`${n} is now your friend!`, 'goal'); refreshAll(); }).catch(x => { say(x.message); sfx('no'); }); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(); else if (app.act && !app.act.locked) app.endAct(); else closePanel(); } });
 on('coins', n => { hud(); const p = $('#purse'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); if (n > 0) { floatCoins(n); sfx('coin'); } });
-on('poor', n => { say(`You need ${n} coins. Try a class or a cuddle!`); sfx('no'); });
+on('poor', n => { say(`You need ${n.toLocaleString('en')} coins. Try a job, a class or a cuddle!`); sfx('no'); });
 on('goal', g => { say(`Goal done! +${g.r} coins`, 'goal'); setTimeout(() => sfx('goal'), 200); });
 on('goalview', () => hud());
 onNet(e => { if (e.got) for (const g of e.got.slice(0, 4)) say(g.kind === 'pat' ? `${g.name} patted your pet! +${g.n}` : `${g.name} sent ${g.n} coins: “${g.sticker}”`, 'gift'); if (app.town) { const seen = new Set(), all = [...net.friends, ...net.players].filter(x => !seen.has(x.id) && seen.add(x.id)); app.town.setVisitors(S.online.joined ? all : []); } if (ui.tab === 'friends' && document.activeElement?.id !== 'fcode') render(); });

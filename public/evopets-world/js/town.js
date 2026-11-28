@@ -44,7 +44,7 @@ export function makeTown() {
   // where everything stands
   const spots = {}, colliders = [];
   for (const [id, p] of Object.entries(PLACES)) {
-    const a = p.ang * RAD, x = Math.sin(a) * RING, z = -Math.cos(a) * RING, yaw = -a * 0.62, dd = id === 'home' ? 4.9 : id === 'pizza' || id === 'cafe' ? 6.4 : 5.2, off = id === 'pizza' ? -1.2 : id === 'cafe' ? 0.5 : 0;
+    if (p.inside) continue; const a = p.ang * RAD, x = Math.sin(a) * RING, z = -Math.cos(a) * RING, yaw = -a * 0.62, dd = id === 'home' ? 4.9 : id === 'pizza' || id === 'cafe' ? 6.4 : 5.2, off = id === 'pizza' ? -1.2 : id === 'cafe' ? 0.5 : 0;
     spots[id] = { x, z, yaw, door: new T.Vector3(x + Math.sin(yaw) * dd + Math.cos(yaw) * off, 0, z + Math.cos(yaw) * dd - Math.sin(yaw) * off) }; colliders.push([x, z, 4.3]);
   }
   const curves = [...Object.values(spots).map(s => [[0, 0], [s.door.x * 0.55, s.door.z * 0.45], [s.door.x, s.door.z]]), [[0, 0], [3, 18], [0, 40]]], samples = curves.flatMap(([a, b, c]) => Array.from({ length: 26 }, (_, i) => { const t = i / 25, u = 1 - t; return [a[0] * u * u + b[0] * 2 * u * t + c[0] * t * t, a[1] * u * u + b[1] * 2 * u * t + c[1] * t * t]; }));
@@ -121,15 +121,16 @@ export function makeTown() {
   // townsfolk and visiting players' pets
   const walkers = [];
   function addWalker(d, info) {
-    const p = new Pet(cleanPet(d), 1); scene.add(p.root);
+    const p = new Pet(cleanPet(d), 1); if (p.size > 1.7) p.fit = p.fitTo = 1.7 / p.size; scene.add(p.root);
     const a = R() * 6.283; p.root.position.set(Math.cos(a) * 7, 0, Math.sin(a) * 7);
     const l = label(info.name, !info.folk), s = new T.Sprite(new T.SpriteMaterial({ map: l.t, depthTest: false, transparent: true, fog: false })); s.scale.set(0.3 * l.ratio, 0.3, 1); s.renderOrder = 5; scene.add(s);
     const w = { p, info, tag: s, goal: p.root.position.clone(), wait: R() * 3, sp: 0.9 + R() * 0.5, desc: JSON.stringify(d) }; p.root.userData.walker = w; walkers.push(w); return w;
   }
   const dropWalker = w => { scene.remove(w.p.root, w.tag); dispose(w.p.root); w.tag.material.map.dispose(); w.tag.material.dispose(); walkers.splice(walkers.indexOf(w), 1); };
-  addWalker({ species: 'fox', stage: 3, wear: { neck: 'scarf', head: 'straw' }, look: freshLook('fox') }, { folk: true, id: 'f1', name: 'Marigold' });
-  addWalker({ species: 'panda', stage: 2, wear: { body: 'raincoat' }, look: freshLook('panda') }, { folk: true, id: 'f2', name: 'Dumpling' });
-  addWalker({ species: 'bunny', stage: 3, wear: { face: 'glasses', back: 'pack' }, look: { ...freshLook('bunny'), fur: '#8c7a66', accent: '#4b3f36' } }, { folk: true, id: 'f3', name: 'Professor Hop' });
+  addWalker({ species: 'fox', stage: 4, wear: { neck: 'scarf', head: 'straw' }, look: freshLook('fox') }, { folk: true, id: 'f1', name: 'Marigold' });
+  addWalker({ species: 'camel', stage: 3, wear: { neck: 'bandana' }, look: freshLook('camel') }, { folk: true, id: 'f2', name: 'Dumpling' });
+  addWalker({ species: 'ferret', stage: 5, wear: { face: 'glasses' }, look: freshLook('ferret') }, { folk: true, id: 'f3', name: 'Professor Wriggle' });
+  if (!phone) addWalker({ species: 'penguin', stage: 2, wear: {}, look: freshLook('penguin') }, { folk: true, id: 'f4', name: 'Pebbles' });
   function setVisitors(list) {
     for (const w of [...walkers]) if (!w.info.folk && !list.some(v => v.id === w.info.id)) dropWalker(w);
     for (const v of list.slice(0, phone ? 4 : 8)) { const w = walkers.find(x => x.info.id === v.id); if (w && (w.desc !== JSON.stringify(v.look) || w.info.name !== v.name)) { const at0 = w.p.root.position.clone(); dropWalker(w); addWalker(v.look, v).p.root.position.copy(at0); } else if (!w) addWalker(v.look, v); else w.info = v; }
@@ -141,7 +142,7 @@ export function makeTown() {
   let time = 0, envK = '';
   function update(dt) {
     time += dt; setHome();
-    const wet = app.rain, o = skyAt(app.day, wet), k = `${Math.round(app.day * 60)}/${Math.round(wet * 4)}`; app.sky.set(o); U.wet.value = wet; U.sunCol.value.copy(o.s).multiplyScalar(Math.min(1, o.p / 4));
+    const wet = app.rain, dayN = app.dayShown ?? app.day, o = skyAt(dayN, wet), k = `${Math.round(dayN * 60)}/${Math.round(wet * 4)}`; const dim = app.dim || 0; if (dim > 0.005) { for (const c of ['z', 'h', 'f']) o[c].multiplyScalar(1 - dim * 0.86); o.p *= 1 - dim * 0.9; o.a *= 1 - dim * 0.72; o.lamp += dim * 0.8; } app.sky.set(o); U.wet.value = wet; U.sunCol.value.copy(o.s).multiplyScalar(Math.min(1, o.p / 4));
     U.sun.value.set(-0.78, o.e, 0.5).normalize(); scene.fog.color.copy(o.f); scene.fog.near = 50 - wet * 26; scene.fog.far = 330 - wet * 190;
     if (k !== envK) { envK = k; scene.environment = app.sky.env(k); } scene.environmentIntensity = o.a;
     sun.intensity = o.p; sun.color.copy(o.s); winMat.emissiveIntensity = 0.5 + o.lamp * 0.75; lampMat.emissiveIntensity = 0.35 + o.lamp * 1.6; for (const l of night) l.intensity = Math.max(0, o.lamp - 0.7) * 16;
@@ -155,7 +156,7 @@ export function makeTown() {
       const pos = w.p.root.position, dx = w.goal.x - pos.x, dz = w.goal.z - pos.z, d = Math.hypot(dx, dz);
       if (w.hold > 0) { w.hold -= dt; w.p.speed = 0; } else if (d < 0.3) { w.wait -= dt; w.p.speed = damp(w.p.speed, 0, 6, dt); w.p.pose = w.sits && w.wait > 1 ? 'sit' : 'stand'; if (w.wait < 0) { const an = Math.random() * 6.283, r = 5 + Math.random() * 13; w.goal.set(Math.cos(an) * r, 0, Math.sin(an) * r); collide(w.goal, 1); w.wait = 3 + Math.random() * 7; w.sits = Math.random() < 0.5; } }
       else { w.p.pose = 'stand'; const st2 = Math.min(d, w.sp * dt * (1 - w.p.sit)); pos.x += dx / d * st2; pos.z += dz / d * st2; const bx = pos.x, bz = pos.z; collide(pos); if (Math.hypot(pos.x - bx, pos.z - bz) > st2 * 0.7) w.goal.copy(pos); w.p.speed = damp(w.p.speed, w.sp * 1.5, 4, dt); const yaw = Math.atan2(dx, dz); let dy = yaw - w.p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); w.p.root.rotation.y += dy * Math.min(1, dt * 4); }
-      w.p.root.visible = w.tag.visible = !(app.act && !app.act.game && pos.distanceTo(p) < 6.5); w.p.update(dt); w.tag.position.set(pos.x, 1.5 * w.p.size + 0.15, pos.z);
+      w.p.root.visible = w.tag.visible = !(app.act && !app.act.game && pos.distanceTo(p) < 6.5); w.p.update(dt); w.tag.position.set(pos.x, 1.45 * w.p.size + 0.22, pos.z);
     }
   }
   return { key: 'town', scene, walk: true, spots, hit, walkers, setVisitors, collide, update, sun, spawn: new T.Vector3(0, 0, 6.6) };

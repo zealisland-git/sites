@@ -1,11 +1,11 @@
-// /api/tumbletail/* : lets Tumbletail players visit, pat and gift coins to each other (D1 binding: DB).
+// /api/evopets/* : lets EvoPets:World players visit, pat and gift coins to each other (D1 binding: DB).
 //   - Optional: the game works fully without it. A player row is only made when someone joins the Town Square.
 //   - Every browser sends a random device key ("Authorization: Bearer <key>"), stored only as a SHA-256 hash.
 //   - No typed text is stored or shared. A nickname is two list positions, a gift message is a sticker number,
 //     and a pet look is checked field by field. Other players can see only those.
 //   - A player's public id doubles as their friend code. It gives no access to anything.
 //   - Coins live in each browser's own save, so gift sizes and daily totals are capped here.
-// Tables: tt_players, tt_gifts.
+// Tables: tt_players, tt_gifts (named when the game was called Tumbletail).
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -75,7 +75,7 @@ const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null
 // Rebuild the look from known fields only, so nothing else can be stored.
 function cleanLook(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const out = { species: word(v.species) || 'dog', stage: int(v.stage, 1, 5) || 1, path: word(v.path), look: {}, wear: {} };
+  const out = { species: word(v.species) || 'dog', stage: int(v.stage, 1, 7) || 1, rad: v.rad === true, look: {}, wear: {} };
   const l = v.look && typeof v.look === 'object' ? v.look : {}, w = v.wear && typeof v.wear === 'object' ? v.wear : {};
   for (const k of ['fur', 'belly', 'accent', 'eyes']) if (typeof l[k] === 'string' && COLOR.test(l[k])) out.look[k] = l[k];
   for (const k of ['pattern', 'style']) if (word(l[k])) out.look[k] = l[k];
@@ -94,7 +94,7 @@ async function readBody(request) {
   try { const b = JSON.parse(text); return b && typeof b === 'object' && !Array.isArray(b) ? b : null; } catch { return null; }
 }
 
-export async function tumbletail(request, env, path) {
+export async function evopets(request, env, path) {
   const db = env.DB;
   if (!db) return fail(503, 'The Town Square is not set up yet.');
   if (request.method !== 'POST') return fail(405, 'Unknown request.');

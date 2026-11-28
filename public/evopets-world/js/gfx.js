@@ -87,7 +87,7 @@ export const SKY = { // zenith, horizon, sun colour, sun power, ambient, haze, s
 const CYCLE = ['golden', 'golden', 'sunset', 'dusk', 'morning'];
 const cA = new T.Color(), cB = new T.Color();
 export function skyAt(day, rain) {
-  const n = CYCLE.length, f = (day % 1) * n, i = Math.floor(f) % n, k = Math.min(1, Math.max(0, (f - Math.floor(f) - 0.4) / 0.6)), A = SKY[CYCLE[i]], B = SKY[CYCLE[(i + 1) % n]], o = {};
+  const n = CYCLE.length, f = ((day % 1 + 1) % 1) * n, i = Math.floor(f) % n, k = Math.min(1, Math.max(0, (f - Math.floor(f) - 0.4) / 0.6)), A = SKY[CYCLE[i]], B = SKY[CYCLE[(i + 1) % n]], o = {};
   for (const q of ['z', 'h', 's', 'f']) o[q] = cA.set(A[q]).lerp(cB.set(B[q]), k).clone();
   for (const q of ['p', 'a', 'e', 'lamp']) o[q] = A[q] + (B[q] - A[q]) * k;
   if (rain > 0) { const g = cB.set('#7d8894'); o.z.lerp(g, rain * 0.6); o.h.lerp(cB.set('#a9aba8'), rain * 0.7); o.f.lerp(cB.set('#9aa2a6'), rain * 0.65); o.p *= 1 - rain * 0.72; o.lamp += rain * 0.6; }
