@@ -1,18 +1,19 @@
-// 音效与音乐：全部由 WebAudio 合成
-let ac = null, master, mus, fxg, muted = { sfx: false, bgm: false }, timer = 0, cur = null, next = 0, step = 0, song = null;
+// 音效（WebAudio 合成）与音乐开关；曲子在 music.js
+import { createMusic } from './music.js';
+let ac = null, master, mus, fxg, player = null, muted = { sfx: false, bgm: false }, cur = null;
 const buf = new Map();
 export function initAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   ac = new C(); master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
-  mus = ac.createGain(); mus.gain.value = muted.bgm ? 0 : 0.32; fxg = ac.createGain(); fxg.gain.value = muted.sfx ? 0 : 0.6; fxg.connect(master);
-  // 简单混响
-  const len = ac.sampleRate * 1.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
-  const cv = ac.createConvolver(); cv.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.35; mus.connect(master); mus.connect(cv); cv.connect(wet); wet.connect(master);
-  if (cur) { const c = cur; cur = null; playMusic(c); }
+  mus = ac.createGain(); mus.gain.value = muted.bgm ? 0 : 1; mus.connect(master);
+  // 音效收掉一点高频，不扎耳
+  fxg = ac.createGain(); fxg.gain.value = muted.sfx ? 0 : 0.55; const soft = ac.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 2800; soft.gain.value = -9; fxg.connect(soft); soft.connect(master);
+  player = createMusic(ac, mus); setInterval(() => { if (ac.state === 'running' && !muted.bgm) player.tick(); }, 150);
+  if (cur) player.play(cur);
   document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
 }
-export function setMute(k, v) { muted[k] = v; if (!ac) return; (k === 'bgm' ? mus : fxg).gain.setTargetAtTime(v ? 0 : k === 'bgm' ? 0.32 : 0.6, ac.currentTime, 0.05); }
+export function setMute(k, v) { muted[k] = v; if (!ac) return; (k === 'bgm' ? mus : fxg).gain.setTargetAtTime(v ? 0 : k === 'bgm' ? 1 : 0.55, ac.currentTime, v ? 0.05 : 0.4); if (k === 'bgm' && !v) player.skip(); }
 function pluck(freq, bright = 0.5) {
   const k = freq.toFixed(1) + bright; let b = buf.get(k); if (b) return b;
   const sr = ac.sampleRate, N = Math.round(sr / freq), L = Math.round(sr * 1.9); b = ac.createBuffer(1, L, sr); const d = b.getChannelData(0), r = new Float32Array(N); let pv = 0;
@@ -20,10 +21,10 @@ function pluck(freq, bright = 0.5) {
   let p = 0; for (let i = 0; i < L; i++) { const n = (p + 1) % N; const v = r[p]; d[i] = v * Math.min(1, i / 60) * (1 - i / L); r[p] = (r[p] + r[n]) * 0.4985; p = n; }
   buf.set(k, b); return b;
 }
-function playPluck(f, t, g, dst, bright, bend) { const s = ac.createBufferSource(); s.buffer = pluck(f, bright); const a = ac.createGain(); a.gain.value = g; if (bend) { s.playbackRate.setValueAtTime(1, t); s.playbackRate.linearRampToValueAtTime(1.06, t + 0.12); s.playbackRate.linearRampToValueAtTime(1, t + 0.3); } s.connect(a); a.connect(dst); s.start(t); }
+function playPluck(f, t, g, dst, bright) { const s = ac.createBufferSource(); s.buffer = pluck(f, bright); const a = ac.createGain(); a.gain.value = g; s.playbackRate.value = f * (Math.round(ac.sampleRate / f) + 0.5) / ac.sampleRate; s.connect(a); a.connect(dst); s.start(t); }
 function noise(t, d, g, type, f0, f1, q = 1, dst = fxg) { const L = Math.max(1, Math.round(ac.sampleRate * d)), b = ac.createBuffer(1, L, ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < L; i++) x[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); const a = ac.createGain(); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(f); f.connect(a); a.connect(dst); s.start(t); }
 function tone(t, d, g, type, f0, f1, dst = fxg) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); const a = ac.createGain(); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.012); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a); a.connect(dst); o.start(t); o.stop(t + d + 0.02); }
-function drum(t, g, f = 90, dst = mus) { tone(t, 0.32, g, 'sine', f, 38, dst); noise(t, 0.06, g * 0.4, 'lowpass', 900, 200, 1, dst); }
+function drum(t, g, f = 90, dst = fxg) { tone(t, 0.32, g, 'sine', f, 38, dst); noise(t, 0.06, g * 0.4, 'lowpass', 900, 200, 1, dst); }
 let lastS = {};
 export function sfx(k) {
   if (!ac || muted.sfx || ac.state !== 'running') return; const t = ac.currentTime; if (lastS[k] && t - lastS[k] < 0.045) return; lastS[k] = t;
@@ -64,32 +65,4 @@ export function sfx(k) {
     case 'lose': [392, 330, 294, 220].forEach((f, i) => playPluck(f, t + i * 0.24, 0.7, fxg, 0.4)); break;
   }
 }
-// —— 音乐：五声音阶生成 ——
-const SONGS = {
-  title: { root: 146.8, scale: [0, 2, 4, 7, 9], bpm: 62, dens: 0.6, drum: 0, seed: 11, bend: 0.3 },
-  inn: { root: 174.6, scale: [0, 2, 4, 7, 9], bpm: 84, dens: 0.7, drum: 0.12, seed: 23, bend: 0.2 },
-  story: { root: 130.8, scale: [0, 3, 5, 7, 10], bpm: 58, dens: 0.5, drum: 0, seed: 37, bend: 0.4 },
-  war: { root: 146.8, scale: [0, 3, 5, 7, 10], bpm: 108, dens: 0.8, drum: 0.5, seed: 51, bend: 0.15 },
-  boss: { root: 130.8, scale: [0, 3, 5, 7, 10], bpm: 124, dens: 0.86, drum: 0.75, seed: 77, bend: 0.15 },
-  final: { root: 123.5, scale: [0, 2, 3, 7, 8], bpm: 128, dens: 0.9, drum: 0.85, seed: 91, bend: 0.2 },
-};
-function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-function compose(S) {
-  const r = rng(S.seed), bars = {}; const mk = () => { let n = 5 + (r() * 3 | 0), out = []; for (let i = 0; i < 16; i++) { const strong = i % 4 === 0; if (r() < (strong ? 0.92 : i % 2 === 0 ? S.dens * 0.62 : S.dens * 0.2)) { n += [-2, -1, -1, 1, 1, 2, 0][(r() * 7) | 0]; n = Math.max(2, Math.min(13, n)); out.push({ s: i, n, b: r() < S.bend }); } } return out; };
-  const A = mk(), B = mk(), C = mk(), D = mk(); return [A, B, A, C, A, B, D, C].map((m, i) => ({ m, base: [0, 0, 3, 2, 0, 3, 4, 0][i] }));
-}
-function freq(S, n) { const l = S.scale.length; return S.root * 2 ** (Math.floor(n / l) + S.scale[((n % l) + l) % l] / 12); }
-export function playMusic(name) { if (cur === name) return; cur = name; if (!ac) return; song = SONGS[name]; if (song && !song.bars) song.bars = compose(song); step = 0; next = ac.currentTime + 0.15; clearInterval(timer); timer = setInterval(tick, 90); }
-function tick() {
-  if (!ac || !song || ac.state !== 'running') return; const S = song, sp = 60 / S.bpm / 4;
-  if (next < ac.currentTime - 0.5) next = ac.currentTime + 0.1;
-  while (next < ac.currentTime + 0.35) {
-    const bar = S.bars[Math.floor(step / 16) % S.bars.length], i = step % 16, t = next;
-    if (!muted.bgm) {
-      for (const n of bar.m) if (n.s === i) { playPluck(freq(S, n.n), t + Math.random() * 0.012, 0.5, mus, 0.55, n.b); if (n.b && S.bpm < 70) playPluck(freq(S, n.n + 2), t + sp * 0.5, 0.2, mus, 0.5); }
-      if (i === 0 || i === 8) { playPluck(freq(S, bar.base) / 2, t, 0.55, mus, 0.3); if (i === 0) playPluck(freq(S, bar.base + 2) / 2, t + 0.04, 0.35, mus, 0.3); }
-      if (S.drum) { const pat = [1, 0, 0, 0.4, 0, 0, 0.7, 0, 0.9, 0, 0.35, 0, 0.6, 0, 0.5, 0.5]; const g = pat[i] * S.drum; if (g > 0.18) drum(t, g * 0.9, i % 8 === 0 ? 92 : 130); if (S.drum > 0.6 && i % 4 === 2) noise(t, 0.05, 0.07, 'highpass', 6000, 8000, 1, mus); }
-    }
-    step++; next += sp;
-  }
-}
+export function playMusic(name) { if (cur === name) return; cur = name; if (player) player.play(name); }
