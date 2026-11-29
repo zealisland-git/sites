@@ -1,10 +1,11 @@
 // The save file and the money rules.
-import { SPECIES, STAGES, NEEDS, FOODS, WEAR, FURN, HOMES, WALLS, GOALS, TOPPINGS, SKILLS, EGGS, RARITY, JOBS, TRICKS, TRICK_MAX, TRICK_STEP, TEAM, AURA_WORDS } from './data.js';
+import { SPECIES, STAGES, NEEDS, FOODS, TASTE, WEAR, FURN, HOMES, DECO, GOALS, TOPPINGS, SKILLS, EGGS, RARITY, JOBS, TRICKS, TRICK_MAX, TRICK_STEP, TEAM, AURA_WORDS } from './data.js';
 import { BREEDS, rollBreed } from './breeds.js';
 import { furAura } from './evo.js';
 import { freshLook, evoLook, cleanPet } from './pet.js';
 import { clamp } from './build.js';
 
+let live = null;
 const KEY = 'evopets.save.v2', OLD = 'tumbletail.save.v1';
 const listeners = {};
 export const on = (e, f) => (listeners[e] = listeners[e] || []).push(f);
@@ -12,7 +13,7 @@ export const emit = (e, ...a) => (listeners[e] || []).forEach(f => f(...a));
 
 const blank = () => ({
   v: 2, coins: 60, pets: [], active: 0, pantry: { kibble: 1, carrot: 1 }, supplies: {}, wear: [],
-  furn: ['mat', 'bucket'], placed: { bed: 'mat', tub: 'bucket' }, home: 0, walls: [''], wall: '',
+  furn: ['mat', 'bucket'], placed: { bed: 'mat', tub: 'bucket' }, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, owned: { paint: [''], paper: [''], floor: [''], trim: [''], out: [''] }, dye: {}, outfits: [], tips: {}, gl: 2, lessons: {},
   stats: {}, goal: 0, skills: { speed: { lv: 1, xp: 0 }, smarts: { lv: 1, xp: 0 }, focus: { lv: 1, xp: 0 } },
   jobs: {}, seen: {}, breeds: {}, egg: null, calm: 0, team: [], slots: 2, npc: { day: 0, n: 0, done: [] }, held: [],
   boost: 0, sfx: true, music: true, seed: Math.floor(Math.random() * 1e6), waves: {},
@@ -24,10 +25,16 @@ const arr = v => (Array.isArray(v) ? v : []);
 const has = (o, k) => Object.hasOwn(o, k);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+// a pet's favourite is usually something its kind likes, but can be anything. Two pets rarely share one.
+export function rollFav(species) {
+  const taken = (live ? live.pets : []).map(p => p.fav), all = Object.keys(FOODS).filter(k => FOODS[k].shop === 'market' && !taken.includes(k)), kinds = (TASTE[species] || '').split(' '), like = all.filter(k => kinds.includes(FOODS[k].kind)), l = like.length && Math.random() < 0.75 ? like : all; return l[Math.floor(Math.random() * l.length)] || 'apple';
+}
+// every day each pet fancies something different
+export function craving(p = pet()) { const all = Object.keys(FOODS).filter(k => FOODS[k].shop === 'market' && k !== p.fav); let h = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) * 7919; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return all[h % all.length]; }
 export function newPet(species, name, rad) {
-  const tops = Object.keys(TOPPINGS), foods = Object.keys(FOODS);
+  const tops = Object.keys(TOPPINGS);
   return { id: uid(), species, name, stage: 1, breed: '', rad: !!rad, xp: 0, look: freshLook(species), wear: {}, needs: { food: 55, bath: 58, sleep: 70, love: 50 }, tricks: {},
-    fav: foods[Math.floor(Math.random() * foods.length)], favTop: tops[Math.floor(Math.random() * tops.length)], knows: [] };
+    fav: rollFav(species), fv: 2, favTop: tops[Math.floor(Math.random() * tops.length)], knows: [] };
 }
 
 const okItem = v => !!v && (v.k === 'pet' ? has(SPECIES, v.species) : v.k === 'wear' ? has(WEAR, v.id) : v.k === 'food' ? has(FOODS, v.id) && v.n > 0 && v.n < 10 : v.k === 'coins' && Number.isInteger(v.n) && v.n > 0 && v.n <= 5000);
@@ -38,17 +45,16 @@ function load() {
   let r, old = false; try { r = JSON.parse(localStorage.getItem(KEY)); if (!r) { r = JSON.parse(localStorage.getItem(OLD)); old = !!r; } } catch { r = null; }
   if (!r || r.v !== (old ? 1 : 2)) return s;
   s.coins = Math.floor(num(r.coins, 60, 0, 1e7));
-  s.pets = arr(r.pets).slice(0, 60).map(p0 => {
-    const p = old ? { ...obj(p0), stage: [1, 1, 2, 4, 5, 6][clamp(Math.round(num(obj(p0).stage, 1)), 1, 5)] } : obj(p0), c = cleanPet(p), n = newPet(c.species, String(p.name || SPECIES[c.species].name).slice(0, 14));
+  for (const p0 of arr(r.pets).slice(0, 60)) {
+    let reroll = false; const p = old ? { ...obj(p0), stage: [1, 1, 2, 4, 5, 6][clamp(Math.round(num(obj(p0).stage, 1)), 1, 5)] } : obj(p0), c = cleanPet(p), n = newPet(c.species, String(p.name || SPECIES[c.species].name).slice(0, 14));
     delete c.au; Object.assign(n, c, { xp: num(p.xp, 0, 0, 1e6) }); if (typeof p.id === 'string' && /^[a-z0-9]{4,12}$/.test(p.id)) n.id = p.id;
     for (const k in TRICKS) { const v = Math.floor(num(obj(p.tricks)[k], 0, 0, TRICK_MAX * TRICK_STEP)); if (v) n.tricks[k] = v; }
     // an Evo pet from before the mystery breeds finds out what it is now
     if (n.stage >= 7 && !has(BREEDS[n.species], p.breed)) { const was = SPECIES[n.species].evo.look; n.breed = rollBreed(n.species); if (String(n.look.fur).toLowerCase() === String(was.fur).toLowerCase()) n.look = { ...n.look, ...evoLook(n.species, n.breed) }; s.found = (s.found || 0) + 1; }
     for (const k in NEEDS) n.needs[k] = num(obj(p.needs)[k], 50, 0, 100);
-    if (has(FOODS, p.fav)) n.fav = p.fav; if (has(TOPPINGS, p.favTop)) n.favTop = p.favTop;
-    n.knows = arr(p.knows).filter(x => typeof x === 'string').slice(0, 20);
-    return n;
-  });
+    if (has(FOODS, p.fav) && p.fv === 2) n.fav = p.fav; else { const used = s.pets.map(q => q && q.fav); for (let t = 0; t < 12; t++) { n.fav = rollFav(n.species); if (n.fav !== 'carrot' && !used.includes(n.fav)) break; } reroll = true; } if (has(TOPPINGS, p.favTop)) n.favTop = p.favTop;
+    n.knows = arr(p.knows).filter(x => typeof x === 'string' && (!reroll || x[0] === 't' && has(TOPPINGS, x.slice(1)))).slice(0, 20); s.pets.push(n);
+  }
   s.active = clamp(Math.floor(num(r.active, 0)), 0, Math.max(0, s.pets.length - 1));
   for (const k in FOODS) if (num(obj(r.pantry)[k], 0) > 0) s.pantry[k] = Math.floor(num(r.pantry[k], 0, 0, 999)); else delete s.pantry[k];
   for (const k of ['soap', 'bomb']) s.supplies[k] = Math.floor(num(obj(r.supplies)[k], 0, 0, 999));
@@ -56,9 +62,13 @@ function load() {
   s.furn = [...new Set(['mat', 'bucket', ...arr(r.furn).filter(x => has(FURN, x))])];
   for (const k of Object.keys(obj(r.placed))) { const f = r.placed[k]; if (has(FURN, f) && FURN[f].slot === k && s.furn.includes(f)) s.placed[k] = f; }
   s.home = old ? [0, 2, 3, 5, 8][clamp(Math.floor(num(r.home, 0)), 0, 4)] : clamp(Math.floor(num(r.home, 0)), 0, HOMES.length - 1);
-  s.walls = [...new Set(['', ...arr(r.walls).filter(w => WALLS.some(x => x.id === w))])]; s.wall = s.walls.includes(r.wall) ? r.wall : '';
+  if (Array.isArray(r.walls)) { s.owned.paint.push(...r.walls); s.deco.paint = String(r.wall || ''); }
+  for (const k in DECO) { const ids = DECO[k][1].map(x => x.id); s.owned[k] = [...new Set([...s.owned[k], ...arr(obj(r.owned)[k])])].filter(x => ids.includes(x)); const v = obj(r.deco)[k] ?? s.deco[k]; s.deco[k] = s.owned[k].includes(v) ? v : ''; }
+  for (const [k, v] of Object.entries(obj(r.dye))) if (has(WEAR, k) && /^#[0-9a-f]{6}$/i.test(v)) s.dye[k] = v;
+  s.outfits = arr(r.outfits).slice(0, 4).map(o => { const w = {}; for (const [k, v] of Object.entries(obj(o))) if (has(WEAR, v) && WEAR[v].slot === k) w[k] = v; return w; });
+  s.tips = { ...obj(r.tips) }; for (const [k, v] of Object.entries(obj(r.lessons))) if (has(TRICKS, k)) s.lessons[k] = num(v, 0, 0, 100);
   for (const [k, v] of Object.entries(obj(r.stats))) s.stats[k] = num(v, 0, 0, 1e7);
-  s.goal = clamp(Math.floor(num(r.goal, 0)), 0, GOALS.length);
+  { let g = Math.floor(num(r.goal, 0)); if (!old && r.gl !== 2) g += (g > 12) + (g > 16) + (g > 32); s.goal = clamp(g, 0, GOALS.length); }
   for (const k in SKILLS) { const x = obj(obj(r.skills)[k]); s.skills[k] = { lv: clamp(Math.floor(num(x.lv, 1)), 1, 10), xp: num(x.xp, 0, 0, 1e6) }; }
   for (const k in JOBS) { const x = obj(obj(r.jobs)[k]); s.jobs[k] = { lv: clamp(Math.floor(num(x.lv, 1)), 1, 10), xp: num(x.xp, 0, 0, 1e6) }; }
   for (const [k, v] of Object.entries(obj(r.seen))) if (has(SPECIES, k)) s.seen[k] = clamp(Math.round(num(v, 1)), 1, 7);
@@ -79,10 +89,13 @@ function load() {
   s.pets.forEach((p, i) => { if (i === s.active || s.team.includes(p.id)) for (const k in NEEDS) p.needs[k] = Math.max(Math.min(p.needs[k], 25), p.needs[k] - away * NEEDS[k].decay * 0.05); });
   return s;
 }
-export const S = load();
+export const S = load(); live = S;
 for (const k in JOBS) S.jobs[k] = S.jobs[k] || { lv: 1, xp: 0 };
 let wiped = false;
 export function save() { if (wiped) return; S.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private window: play on without saving */ } }
+// put another save in this browser's place (used by accounts); the page reloads straight after
+export function replaceSave(text) { wiped = true; try { if (text == null) { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } else localStorage.setItem(KEY, text); return true; } catch { wiped = false; return false; } }
+export const isWiped = () => wiped;
 export function wipe() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* nothing to remove */ } }
 setInterval(() => { if (S.pets.length) save(); }, 5000);
 addEventListener('pagehide', () => { if (S.pets.length) save(); });
@@ -91,7 +104,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.p
 export const pet = () => S.pets[S.active];
 export const petById = id => S.pets.find(p => p.id === id);
 export const team = () => S.team.map(petById).filter(Boolean);
-export const petDesc = (p = pet()) => { const a = auraStats(p); return { species: p.species, stage: p.stage, breed: p.breed, rad: p.rad, look: { ...p.look }, wear: { ...p.wear }, au: [a.n, a.l, a.t].map(v => Math.round(v * 4)) }; };
+export const dyeOf = wear => Object.fromEntries(Object.entries(wear).filter(([, id]) => S.dye[id]).map(([k, id]) => [k, S.dye[id]]));
+export const petDesc = (p = pet()) => { const a = auraStats(p); return { species: p.species, stage: p.stage, breed: p.breed, rad: p.rad, look: { ...p.look }, wear: { ...p.wear }, dye: dyeOf(p.wear), au: [a.n, a.l, a.t].map(v => Math.round(v * 4)) }; };
 
 // ---- tricks and the aura -----------------------------------------------------------
 export const trickLevel = (p, k) => Math.min(TRICK_MAX, Math.floor((p.tricks[k] || 0) / TRICK_STEP));
@@ -194,6 +208,7 @@ export function goalValue(s) {
   if (s === 'stage') return Math.max(0, ...S.pets.map(p => p.stage));
   if (s === 'home') return S.home;
   if (s === 'furn') return S.furn.length - 2;
+  if (s === 'wears') return S.wear.length;
   if (s === 'pets') return S.pets.length;
   if (s === 'kinds') return Object.keys(S.seen).length;
   if (s === 'evos') return evoCount();

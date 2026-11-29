@@ -1,10 +1,11 @@
 // The pet: a skinned body with strand fur, real eyes, and natural movement.
 import T from './three.js';
-import { SPECIES, PATTERNS, STYLES, WEAR } from './data.js';
+import { SPECIES, PATTERNS, STYLES, WEAR, SLOTS } from './data.js';
 import { BREEDS, breedsOf } from './breeds.js';
 import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, rot, sc, ring, mat, glow, damp, dispose, canvasTex, rng } from './build.js';
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
+import { moreWear, dyeModel } from './wearables.js';
 import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor, furAura } from './evo.js';
 
 const SIZE = [0.72, 0.84, 0.95, 1.04, 1.13, 1.18];
@@ -17,10 +18,10 @@ const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : 
 // Make any pet description safe to draw (also used for other players' pets).
 export function cleanPet(d) {
   const species = Object.hasOwn(SPECIES, d && d.species) ? d.species : 'dog';
-  const base = freshLook(species), l = (d && d.look) || {}, w = (d && d.wear) || {}, wear = {};
-  for (const s of ['head', 'face', 'neck', 'body', 'back']) if (Object.hasOwn(WEAR, w[s]) && WEAR[w[s]].slot === s) wear[s] = w[s];
+  const base = freshLook(species), l = (d && d.look) || {}, w = (d && d.wear) || {}, wear = {}, dy = (d && d.dye) || {}, dye = {};
+  for (const s of Object.keys(SLOTS)) if (Object.hasOwn(WEAR, w[s]) && WEAR[w[s]].slot === s) { wear[s] = w[s]; if (hex(dy[s], '')) dye[s] = dy[s]; }
   return {
-    species, wear,
+    species, wear, ...(Object.keys(dye).length ? { dye } : {}),
     stage: Math.max(1, Math.min(7, Math.round(+d.stage || 1))), rad: !!d.rad,
     breed: +d.stage >= 7 ? (Object.hasOwn(BREEDS[species], d.breed) ? d.breed : breedsOf(species)[0]) : '',
     ...(Array.isArray(d.au) ? { au: [0, 1, 2].map(i => Math.max(0, Math.min(4, Math.round(+d.au[i] || 0)))) } : {}),
@@ -30,6 +31,10 @@ export function cleanPet(d) {
     },
   };
 }
+
+const OPEN_HAT = new Set(['phones', 'flowers', 'crown', 'bunnyears', 'catears', 'bearears', 'antlers', 'hairbow', 'tiara', 'laurel', 'starband', 'unihorn', 'halohat', 'imphorns', 'moonpin', 'icecrown', 'starcrown', 'galaxcrown', 'firecrown', 'astro']);
+// how far a hat is pulled down over the head
+const DROP = { beanie: 0.22, flowers: 0.14, crown: 0.14, ballcap: 0.2, propeller: 0.2, froghat: 0.18, knight: 0.26, snowcap: 0.18, viking: 0.2, pirate: 0.18, bowler: 0.1, dragonhood: 0.24, safari: 0.12, beret: 0.1, sailor: 0.1, berryhat: 0.12, cakehat: 0.06, laurel: 0.14, tiara: 0.12, icecrown: 0.1, starcrown: 0.1, galaxcrown: 0.1, firecrown: 0.1, bunnyears: 0.12, catears: 0.12, bearears: 0.14, antlers: 0.12, starband: 0.12, unihorn: 0.12, imphorns: 0.12, moonpin: 0.12, hairbow: 0.06, shroomhat: 0.08, bucketh: 0.08, astro: 0.04 };
 
 // ---- things to wear --------------------------------------------------------------
 const INK = '#26222a', GOLD = () => surf('grain', '#c9973f', { metalness: 0.9, roughness: 0.32, bump: 0.004 }), LEATHER = c => surf('grain', c, { roughness: 0.55, bump: 0.02, scale: 2 }), CLOTH = (c, k = 'fabric') => surf(k, c, { roughness: 0.95, scale: 3, bump: 0.01 });
@@ -56,7 +61,7 @@ export const WEAR_MODEL = {
   cape: () => { const g = new T.PlaneGeometry(0.95, 1.05, 14, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), t = (0.52 - y); p.setXYZ(i, x * (0.62 + t * 0.5), -t * 0.3 - x * x * t * 0.5, -t * 0.82 + Math.sin(x * 16) * 0.035 * t); } g.computeVertexNormals(); const m = new T.Mesh(g, surf('fabric', '#6e1f28', { side: T.DoubleSide, scale: 3, bump: 0.01 })); m.castShadow = m.receiveShadow = true; m.position.set(0, 0.08, 0.26); return grp(m, ball(0.045, GOLD(), 0, 0.02, 0.3)); },
   bwings: () => { const g = grp(petalWing(-1, '#b8702e', '#2a1a14', 0.62), petalWing(1, '#b8702e', '#2a1a14', 0.62)); g.userData.flap = true; return g; },
 };
-const CLOTHES = { tee: ['#d9d3c6', '#2c4668', 1, 0.95], sweater: ['#6f2f38', '#d8c9b2', 2, 0.97], raincoat: ['#c99a24', '#8a6612', 3, 0.28], pajamas: ['#2b3150', '#d9c27a', 4, 0.9], tutu: ['#b98a96', '#d9b5bd', 5, 0.6] };
+const CLOTHES = { tee: ['#d9d3c6', '#2c4668', 1, 0.95], sweater: ['#6f2f38', '#d8c9b2', 2, 0.97], raincoat: ['#c99a24', '#8a6612', 3, 0.28], pajamas: ['#2b3150', '#d9c27a', 4, 0.9], tutu: ['#b98a96', '#d9b5bd', 5, 0.6], dotty: ['#e6c9a2', '#c9546a', 6, 0.95], flannel: ['#8c2f3a', '#2a2028', 7, 0.95], hoodie: ['#5f7a8a', '#3f5566', 0, 0.96], marine: ['#f2ede2', '#1f3a66', 1, 0.95], camo: ['#7a7a4a', '#3f4a2c', 8, 0.95], herosuit: ['#2a4ab0', '#e0a03a', 0, 0.35], tux: ['#1d1c22', '#f4f0e6', 12, 0.6], rainbow: ['#f4f0e6', '#ffffff', 9, 0.9], galaxy: ['#1a1440', '#c9a8ff', 10, 0.5], royal: ['#5a1f4a', '#d9a441', 6, 0.5], aloha: ['#2f8a8a', '#f4c84a', 11, 0.9], denim: ['#3f5a80', '#c9a05a', 0, 0.95], leafy: ['#4f6f3a', '#a8c070', 11, 0.95] };
 function flower(c, r) { return grp(...ring(6, (a, i) => rot(ball(r * 0.6, c, Math.cos(a) * r * 0.7, 0.01 + (i % 2) * 0.01, Math.sin(a) * r * 0.7, 1, 0.28, 0.75), 0, -a, 0.25)), ball(r * 0.3, '#b8862f', 0, 0.02, 0)); }
 
 // thin wings: a leaf outline with veins drawn on
@@ -74,6 +79,7 @@ function featherWing(s, c1, c2, k, glowC) {
   for (const [num, L, z, c] of rows) for (let i = 0; i < num; i++) { const t = i / (num - 1), x = 0.02 + t * 0.76, y = 0.14 + Math.sin(0.25 + t * 2.1) * 0.25; E.set(0.1, 0, -s * (2.75 - t * 1.15) + (R() - 0.5) * 0.06); Q.setFromEuler(E); M.compose(new T.Vector3(s * x, y, z), Q, new T.Vector3(L * 0.95, L * (0.72 + t * 0.5), L)); m.setMatrixAt(j, M); m.setColorAt(j++, col.set(c).multiplyScalar(0.85 + R() * 0.3)); }
   m.castShadow = m.receiveShadow = true; const arm = tube([[0, 0.1, 0.05], [s * 0.2, 0.3, 0.06], [s * 0.48, 0.4, 0.05], [s * 0.8, 0.28, 0.03]], 0.022, surf('fabric', c1, { scale: 4 }), 'arm' + s + c1); const g = grp(m, arm); g.scale.setScalar(k); return g;
 }
+Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }));
 
 // ---- fur shader ----------------------------------------------------------------------
 const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3, zebra: 7, cheetah: 4, giraffe: 5, snowleopard: 6 };
@@ -167,6 +173,9 @@ function clothMaterial(u, rough) {
       vec3 cc = uC1; float ang = atan(vRn.x, vRn.y); float wv = 1.;
       if (uKind == 1) cc = mix(uC1, uC2, step(.5, fract(vR.z * 9.))); if (uKind == 2) { vec2 kq = vec2(ang * 11., vR.z * 26. + abs(fract(ang * 11.) - .5) * .9); wv = .7 + .3 * sin(kq.y * 6.283); cc = mix(uC1, uC2, step(abs(fract(vR.z * 3.2) - .5), .06)); }
       if (uKind == 4) { vec3 dp = vR * 11.; cc = mix(uC1, uC2, step(.8, h31(floor(dp))) * smoothstep(.2, .14, length(fract(dp) - .5))); }
+      if (uKind == 6) { vec2 dq = fract(vec2(ang * 2.6, vR.z * 13.)) - .5; cc = mix(uC1, uC2, smoothstep(.33, .27, length(dq))); } if (uKind == 7) cc = mix(uC1, uC2, (step(.5, fract(ang * 2.4)) + step(.5, fract(vR.z * 8.))) * .5); if (uKind == 8) { float n8 = vn(vR * 13.); cc = n8 > .62 ? uC2 : n8 > .45 ? mix(uC1, uC2, .5) : n8 < .25 ? uC1 * 1.35 : uC1; }
+      if (uKind == 9) cc = .5 + .42 * cos(6.283 * (vR.z * 2.1 + vec3(0., .33, .67))); if (uKind == 10) { float n9 = vn(vR * 5.); cc = mix(uC1, vec3(.35, .12, .5), n9 * n9); vec3 sp9 = vR * 16.; cc += uC2 * step(.86, h31(floor(sp9))) * smoothstep(.3, .05, length(fract(sp9) - .5)) * 1.6; }
+      if (uKind == 11) { vec2 fq = fract(vec2(ang * 2.2, vR.z * 9.)) - .5; float fa = atan(fq.y, fq.x); cc = mix(uC1, uC2, smoothstep(.36, .3, length(fq) / (.72 + .28 * cos(fa * 5.)))); cc = mix(cc, vec3(.95, .9, .8), smoothstep(.1, .06, length(fq))); } if (uKind == 12) cc = mix(uC1, uC2, step(vRn.y, -.1) * smoothstep(.62, .5, abs(vRn.x)));
       float fine = uKind == 3 ? 1. : .86 + .14 * sin(vR.z * 520.) * sin(ang * 130.); cc *= wv * fine * (.88 + .24 * vn(vR * 9.)); if (e1 < .022) cc = mix(uC2, uC1, .35) * .8; float sH = vn(vR * vec3(7., 11., 9.)) + wv * .12; diffuseColor.rgb = cc;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 dh = vec2(dFdx(sH), dFdy(sH)) * .03; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
@@ -187,9 +196,11 @@ function iris(color, kind) {
 const C = c => new T.Color(c), PROXY = new T.SphereGeometry(1, 10, 8), PROXYM = new T.MeshBasicMaterial(); PROXY.userData.shared = PROXYM.userData.shared = true;
 
 // where each slot sits when shown on its own (for shop pictures)
-export function wearThumb(id) {
-  if (CLOTHES[id]) { const p = new Pet(cleanPet({ species: 'dog', stage: 5, wear: { body: id }, look: { ...freshLook('dog'), fur: '#b9a68c', belly: '#c9bba4', accent: '#a8967c' } }), 1, { thumb: true, plain: true }); p.bare(); p.update(0.001); return rot(p.root, 0, -0.75, 0); }
-  return rot(grp(WEAR_MODEL[id]()), WEAR[id].slot === 'neck' ? 0.35 : 0.12, WEAR[id].slot === 'back' ? Math.PI + 0.5 : -0.5, 0);
+export function wearThumb(id, dye) {
+  const slot = WEAR[id].slot;
+  if (slot === 'body') { const p = new Pet(cleanPet({ species: 'dog', stage: 5, wear: { body: id }, dye: dye ? { body: dye } : {}, look: { ...freshLook('dog'), fur: '#b9a68c', belly: '#c9bba4', accent: '#a8967c' } }), 1, { thumb: true, plain: true }); p.bare(); p.update(0.001); return rot(p.root, 0, -0.75, 0); }
+  const g = WEAR_MODEL[id](); if (dye) dyeModel(g, dye); if (slot === 'feet') return rot(grp(at(g, 0, 0, 0)), 0.25, -0.7, 0);
+  return rot(grp(g), slot === 'neck' ? 0.35 : 0.12, slot === 'back' ? Math.PI + 0.5 : slot === 'tail' ? Math.PI + 0.35 : -0.5, 0);
 }
 
 export class Pet {
@@ -212,12 +223,12 @@ export class Pet {
     A.B.forEach((q, i) => { const par = q.par && A.B.find(x => x.n === q.par); list[i].position.set(q.p[0] - (par ? par.p[0] : 0), q.p[1] - (par ? par.p[1] : 0), q.p[2] - (par ? par.p[2] : 0)); list[i].userData.rest = list[i].position.clone(); (par ? this.bones[q.par] : bob).add(list[i]); });
     bob.updateMatrixWorld(true); this.skel = new T.Skeleton(list, A.B.map(q => new T.Matrix4().makeTranslation(-q.p[0], -q.p[1], -q.p[2])));
     const bare = S.skin !== 'fur', scales = S.skin === 'scales', clothOn = !!CLOTHES[W.body] && !A.bird, cl = new T.Vector4(A.hz + (W.body === 'tutu' ? A.BL * 0.3 : A.BL * 0.12), A.cz + A.cr * 0.62, A.leg * 0.72, clothOn ? 1 : 0), auC = auraColor(evo, st), furL = A.fur * (st === 6 ? 1.15 : 1);
-    const eR = b.eyes[1].p; this.u = { uFur: { value: C(Lk.fur) }, uBelly: { value: C(Lk.belly) }, uAcc: { value: C(Lk.accent) }, uPink: { value: C(scales ? Lk.belly : S.skin === 'hide' ? '#b08a84' : '#d8b0a4') }, uLen: { value: furL }, uTime: U.time, uMove: { value: 0 }, uCloth: { value: cl }, uStyle: { value: W.head && !['phones', 'flowers', 'crown'].includes(W.head) ? 0 : STY[Lk.style] || 0 }, uHead: { value: new T.Vector3(...A.hd) }, uH: { value: A.H }, uDens: { value: (this.lod ? 120 : 185) * (A.hd[1] > 1.3 ? 0.85 : 1) }, uMud: { value: 0 }, uWetFur: { value: 0 }, uLeg: { value: A.leg }, uPat: { value: PAT[Lk.pattern] || 0 }, uEyeR: { value: new T.Vector3((eR[0] - A.hd[0]) / A.H, (eR[1] - A.hd[1]) / A.H, (eR[2] - A.hd[2]) / A.H) }, uSunCol: U.sunCol,
+    const eR = b.eyes[1].p; this.u = { uFur: { value: C(Lk.fur) }, uBelly: { value: C(Lk.belly) }, uAcc: { value: C(Lk.accent) }, uPink: { value: C(scales ? Lk.belly : S.skin === 'hide' ? '#b08a84' : '#d8b0a4') }, uLen: { value: furL }, uTime: U.time, uMove: { value: 0 }, uCloth: { value: cl }, uStyle: { value: W.head && !OPEN_HAT.has(W.head) ? 0 : STY[Lk.style] || 0 }, uHead: { value: new T.Vector3(...A.hd) }, uH: { value: A.H }, uDens: { value: (this.lod ? 120 : 185) * (A.hd[1] > 1.3 ? 0.85 : 1) }, uMud: { value: 0 }, uWetFur: { value: 0 }, uLeg: { value: A.leg }, uPat: { value: PAT[Lk.pattern] || 0 }, uEyeR: { value: new T.Vector3((eR[0] - A.hd[0]) / A.H, (eR[1] - A.hd[1]) / A.H, (eR[2] - A.hd[2]) / A.H) }, uSunCol: U.sunCol,
       uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
     const layers = bare ? 1 : this.lod ? 10 : phone ? 14 : 26, fm = furMaterial(this.u, S.skin), fur = new T.SkinnedMesh(furGeo(b, layers), fm), bind = m => { m.bind(this.skel, new T.Matrix4()); m.frustumCulled = false; m.raycast = () => {}; bob.add(m); return m; };
     fur.receiveShadow = true; bind(fur); this.fur = fur;
     const sh = new T.SkinnedMesh(b.g, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; bind(sh);
-    if (clothOn) { const [c1, c2, kind, rough] = CLOTHES[W.body], cm = new T.SkinnedMesh(clothGeo(b), clothMaterial({ uCloth: { value: cl }, uC1: { value: C(c1) }, uC2: { value: C(c2) }, uKind: { value: kind }, uOff: { value: 0.018 + A.fur * 0.16 }, uLeg: { value: A.leg } }, rough)); cm.castShadow = cm.receiveShadow = true; bind(cm); }
+    if (clothOn) { const [c0, c2, kind, rough] = CLOTHES[W.body], c1 = (d.dye && d.dye.body) || c0, cm = new T.SkinnedMesh(clothGeo(b), clothMaterial({ uCloth: { value: cl }, uC1: { value: C(c1) }, uC2: { value: C(c2) }, uKind: { value: kind }, uOff: { value: 0.018 + A.fur * 0.16 }, uLeg: { value: A.leg } }, rough)); cm.castShadow = cm.receiveShadow = true; bind(cm); }
     // simple unseen shapes stand in for the body when it is touched or tapped
     for (const [bo, r] of [['body', A.cr * 1.25], ['hips', A.hr * 1.3], ['spine', A.cr * 1.1], ['head', A.H * 1.3]]) { const m = new T.Mesh(PROXY, PROXYM); m.scale.setScalar(r); m.visible = false; this.bones[bo].add(m); }
     this.buildFace(b, A, Lk, sp, st, auC); this.buildNature(b, A, Lk, sp, st, evo); this.buildWear(b, A, W, d);
@@ -302,13 +313,16 @@ export class Pet {
   }
   buildWear(b, A, W, d) {
     const H = this.head, B = this.bones.body, hd = A.hd, bp = A.B[0].p, S = A.S;
-    const add = (slot, par, pos, k, rx = 0) => { if (!W[slot] || !WEAR_MODEL[W[slot]]) return null; const g = WEAR_MODEL[W[slot]](); g.position.set(...pos); g.scale.setScalar(k); g.rotation.x = rx; par.add(g); if (g.userData.flap) g.children.forEach((c, i) => this.flaps.push({ g: c, s: i ? 1 : -1, a: 0.45 })); return g; };
-    const hk = A.H / 0.37, top = b.top[1] - hd[1], phones = W.head === 'phones'; const hg = add('head', H, [0, phones ? A.H * 0.92 : top + (W.head === 'beanie' ? -A.H * 0.22 : W.head === 'flowers' || W.head === 'crown' ? -A.H * 0.14 : -A.H * 0.02), -A.H * 0.12], phones ? A.H * S.hw / 0.47 : hk * 0.92, phones ? 0 : -0.14); if (hg && phones) hg.position.y = A.H * 0.98;
+    const add = (slot, par, pos, k, rx = 0) => { if (!W[slot] || !WEAR_MODEL[W[slot]]) return null; const g = WEAR_MODEL[W[slot]](); if (d.dye && d.dye[slot]) dyeModel(g, d.dye[slot]); g.position.set(...pos); g.scale.setScalar(k); g.rotation.x = rx; par.add(g); if (g.userData.flap) g.children.forEach((c, i) => this.flaps.push({ g: c, s: i ? 1 : -1, a: 0.45 })); return g; };
+    const hk = A.H / 0.37, top = b.top[1] - hd[1], phones = W.head === 'phones'; const hg = add('head', H, [0, phones ? A.H * 0.92 : top - A.H * (DROP[W.head] ?? 0.02), -A.H * 0.12], phones ? A.H * S.hw / 0.47 : hk * 0.92, phones ? 0 : -0.14); if (hg && phones) hg.position.y = A.H * 0.98;
     const eyeMid = [0, (b.eyes[0].p[1] + b.eyes[1].p[1]) / 2 - hd[1], Math.max(b.eyes[0].p[2], b.eyes[1].p[2]) - hd[2]], sp = Math.abs(b.eyes[1].p[0]), fz = project(A.P, [0, b.eyes[0].p[1], hd[2] + A.H * 3])[2] - hd[2]; add('face', H, [0, eyeMid[1], Math.max(eyeMid[2] + b.er * 0.9, fz * 0.92)], Math.min(Math.max(sp, A.H * 0.36), A.H * 0.5) / 0.2);
     // neck ring sits where the neck is narrowest
     const nx = [0, (A.nb[1] * 0.62 + hd[1] * 0.38), (A.nb[2] * 0.62 + hd[2] * 0.38)], dir = [0, hd[1] - A.nb[1], hd[2] - A.nb[2]], dl = Math.hypot(...dir) || 1; let r = 0; for (let a = 0; a < 12; a++) { const q = a / 12 * 6.283, v = [Math.cos(q), Math.sin(q) * dir[2] / dl, -Math.sin(q) * dir[1] / dl]; let t = 0.02; while (t < 0.5 && sdf(A.P, nx[0] + v[0] * t, nx[1] + v[1] * t, nx[2] + v[2] * t) < 0) t += 0.01; r += t / 12; }
     const ng = new T.Group(), nb = A.B.find(q => q.n === 'neck').p; ng.position.set(0, nx[1] - nb[1], nx[2] - nb[2]); ng.rotation.x = Math.atan2(dir[2], dir[1]) * 0.8; this.bones.neck.add(ng); const nk = (r + A.fur * 0.42) / 0.35; add('neck', ng, [0, 0, 0], nk, 0.1); this.nr = r;
-    add('back', B, [0, b.back[1] - bp[1] + A.fur * 0.3 + (S.shell ? A.cr * 0.7 : 0), b.back[2] - bp[2]], A.cr / 0.3 * ({ bwings: 1.9, balloon: 1.25, cape: 1.15, pack: 1.1 }[W.back] || 0.9));
+    add('back', B, [0, b.back[1] - bp[1] + A.fur * 0.3 + (S.shell ? A.cr * 0.7 : 0), b.back[2] - bp[2]], A.cr / 0.3 * ({ bwings: 1.9, fairy: 1.8, batwings: 1.9, beewings: 1.7, drakewings: 2.0, angel: 1.5, firewings: 1.7, icewings: 1.7, balloon: 1.25, balloons: 1.2, kite: 1.2, cape: 1.15, royalcape: 1.15, starcape: 1.15, pack: 1.1 }[W.back] || 0.9));
+    // shoes on every paw, and something for the tail
+    if (W.feet && WEAR_MODEL[W.feet]) for (const [n, f] of [['fpL', 1], ['fpR', 1], ['hkL', 0], ['hkR', 0]]) { if (f && A.bird) continue; const bn = A.B.find(q => q.n === n); if (!bn) continue; const g = WEAR_MODEL[W.feet](); if (d.dye && d.dye.feet) dyeModel(g, d.dye.feet); const r = bn.p, k = A.pr * 1.2, zc = A.bird ? r[2] + A.pr * 0.75 : f ? r[2] + A.pr * 0.45 : S.haunch || A.S.gait === 'bound' ? A.hz + A.leg * 0.12 + A.pr * 0.7 : A.hz - A.leg * 0.06 + A.pr * 0.45, xc = A.bird ? r[0] * 1.06 : r[0]; g.scale.setScalar(k); g.position.set(xc - r[0], 0.004 - r[1], zc - r[2]); this.bones[n].add(g); }
+    if (W.tail && WEAR_MODEL[W.tail]) { const t2 = A.B.find(q => q.n === 't2') || A.B.find(q => q.n === 't1'), par = t2 ? this.bones[t2.n] : this.bones.hips, h0 = A.B.find(q => q.n === 'hips').p, g = WEAR_MODEL[W.tail](), tr = S.tail ? S.tail.r || 0.05 : 0.05; if (d.dye && d.dye.tail) dyeModel(g, d.dye.tail); const fat = S.tail && S.tail.prof ? S.tail.prof[1] : tr, hoop = /ring|bells|ribbon|gem/.test(W.tail) && t2, k = hoop ? Math.max(0.5, (fat + A.fur * 0.5) / 0.095) : Math.max(0.7, A.cr / 0.21); g.scale.setScalar(k); if (t2) g.position.set(0, hoop ? 0 : fat * 0.8 + A.fur * 0.4, t2.n === 't1' ? -0.03 : 0); else g.position.set(0, A.hr * 0.75, -A.hr * 0.8); par.add(g); }
     if (W.body === 'tutu') { const g = new T.PlaneGeometry(1, 1, 90, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = (p.getX(i) + 0.5) * 6.2832, v = 0.5 - p.getY(i), R = A.hr * 1.05 + v * 0.2, rr = R + Math.sin(a * 22) * 0.02 * v; if (A.bird) p.setXYZ(i, Math.cos(a) * rr, -v * 0.1, Math.sin(a) * rr); else p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, -v * 0.1 + Math.sin(a * 22) * 0.03 * v); } g.computeVertexNormals(); for (const k of [1, 0.85]) { const m = new T.Mesh(g, surf('fabric', '#c79aa5', { side: T.DoubleSide, transparent: true, opacity: 0.8, scale: 4 })); m.castShadow = true; m.scale.setScalar(k); m.position.z = A.bird ? 0 : A.BL * 0.16 + (1 - k) * 0.1; this.bones.hips.add(m); } }
   }
 

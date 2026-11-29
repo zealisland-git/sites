@@ -1,4 +1,5 @@
 // Food, furniture and house models, plus the little shop pictures made from them.
+import { MORE_FOOD } from './foods.js';
 import T from './three.js';
 import { ball, cyl, cone, tor, cap, box, disc, tube, star, heart, crescent, ext, starShape, grp, at, rot, sc, ring, mat, glow, canvasTex, rng, dispose } from './build.js';
 import { surf, roomEnv } from './gfx.js';
@@ -41,6 +42,7 @@ export const FOOD = {
   smoothie: () => grp(cyl(0.24, 0.17, 0.55, mat('#8f5fc0', { roughness: 0.25 }), 0, 0, 0), ball(0.24, '#f6e9ff', 0, 0.28, 0, 1, 0.6, 1), rot(cyl(0.03, 0.03, 0.5, '#f7c548', 0.08, 0.45, 0, 10), 0, 0, -0.2), star(0.09, 0.02, '#f7c548', 0, 0, 0.24)),
   pie: () => grp(cyl(0.42, 0.34, 0.16, '#c7c2cc', 0, -0.06, 0), cyl(0.4, 0.4, 0.1, '#e0a95a', 0, 0.04, 0), ...[-0.2, 0, 0.2].map(x => box(0.06, 0.04, 0.66 - Math.abs(x), '#cf8f42', x, 0.11, 0, 0.02)), ...[-0.2, 0, 0.2].map(z => box(0.66 - Math.abs(z), 0.04, 0.06, '#cf8f42', 0, 0.12, z, 0.02)), ball(0.05, '#8d2447', 0.1, 0.1, 0.1), ball(0.05, '#8d2447', -0.1, 0.1, -0.1)),
 };
+Object.assign(FOOD, MORE_FOOD);
 for (const k of Object.keys(toppingBit)) FOOD[k] = () => sc(toppingBit[k](), 3);
 
 // ---- furniture ------------------------------------------------------------------
@@ -127,7 +129,7 @@ export function thumb(kind, id, make) {
       S = new T.Scene(); C = new T.PerspectiveCamera(26, 1, 0.1, 60);
       S.environment = roomEnv(R); S.environmentIntensity = 0.85; const k = new T.DirectionalLight('#ffdcb0', 3.0); k.position.set(-4, 4, 6); S.add(k);
     }
-    const m = kind === 'food' ? FOOD[id]() : kind === 'furn' ? FURN_MODEL[id]() : kind === 'home' ? HOME_MODEL[id]() : kind === 'wear' ? wearThumb(id) : kind === 'egg' ? eggModel(id) : make();
+    const m = kind === 'food' ? FOOD[id]() : kind === 'furn' ? FURN_MODEL[id]() : kind === 'home' ? HOME_MODEL[id]() : kind === 'wear' ? wearThumb(...id.split('#').map((x, i) => (i ? '#' + x : x))) : kind === 'egg' ? eggModel(id) : make();
     const g = new T.Group(); g.add(m);
     if (kind === 'furn' || kind === 'home') g.rotation.y = -0.5; else if (kind === 'egg') g.rotation.y = 0.6; else if (kind === 'food') g.rotation.y = -0.25;
     S.add(g); g.updateMatrixWorld(true);

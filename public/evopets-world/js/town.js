@@ -1,4 +1,5 @@
 // The island town you walk around in, late in the day.
+import { paintOutside } from './deco.js';
 import T from './three.js';
 import { app } from './app.js';
 import { S } from './state.js';
@@ -79,7 +80,7 @@ export function makeTown() {
   const place = (id, g) => { const s = spots[id]; g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; g.userData.place = id; scene.add(g); hit.push(g); return g; };
   for (const id of Object.keys(BUILD)) place(id, BUILD[id]());
   let homeG = null, homeLv = -1;
-  const setHome = () => { if (homeLv === S.home) return; homeLv = S.home; if (homeG) { scene.remove(homeG); hit.splice(hit.indexOf(homeG), 1); dispose(homeG); } homeG = grp(HOME_MODEL[HOMES[S.home].id](), at(rot(sign('HOME', 1.3, { h: 0.4 }), 0, 0.2, 0), 3.4, 1.3, 3.3), cyl(0.06, 0.06, 1.2, M.wood('#4a3424'), 3.4, 0.6, 3.25, 8)); place('home', homeG); };
+  const setHome = () => { const key = S.home + S.deco.out; if (homeLv === key) return; homeLv = key; if (homeG) { scene.remove(homeG); hit.splice(hit.indexOf(homeG), 1); dispose(homeG); } homeG = grp(paintOutside(HOME_MODEL[HOMES[S.home].id](), S.deco.out, HOMES[S.home].id), at(rot(sign('HOME', 1.3, { h: 0.4 }), 0, 0.2, 0), 3.4, 1.3, 3.3), cyl(0.06, 0.06, 1.2, M.wood('#4a3424'), 3.4, 0.6, 3.25, 8)); place('home', homeG); };
   setHome();
 
   // fountain
@@ -166,5 +167,7 @@ export function makeTown() {
       w.p.root.visible = w.tag.visible = !(app.act && !app.act.game && pos.distanceTo(p) < 6.5); w.p.update(dt); w.tag.position.set(pos.x, 1.45 * w.p.size + 0.22, pos.z);
     }
   }
-  return { key: 'town', scene, walk: true, spots, hit, walkers, setVisitors, collide, update, sun, spawn: new T.Vector3(0, 0, 6.6) };
+  // how far the camera can see from the pet before a building is in the way (1 = all the way)
+  function sight(a, b) { let t = 1; for (const [x, z, r] of colliders) { if (r !== 4.3 && r !== 1.75) continue; const R = r + 0.5, dx = b.x - a.x, dz = b.z - a.z, fx = a.x - x, fz = a.z - z, A = dx * dx + dz * dz, B2 = 2 * (fx * dx + fz * dz), C2 = fx * fx + fz * fz - R * R; if (C2 < 0) continue; const D = B2 * B2 - 4 * A * C2; if (D <= 0) continue; const h = (-B2 - Math.sqrt(D)) / (2 * A); if (h > 0 && h < t) t = Math.max(0.3, h); } return t; }
+  return { key: 'town', scene, walk: true, sight, spots, hit, walkers, setVisitors, collide, update, sun, spawn: new T.Vector3(0, 0, 6.6) };
 }

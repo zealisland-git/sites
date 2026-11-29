@@ -9,6 +9,8 @@
 //     makes sure that one offer is taken once. A traded pet travels without its name.
 // Tables: tt_players, tt_gifts, tt_trades (named when the game was called Tumbletail).
 
+import { accounts } from './evopets-accounts.js';
+
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'cache-control': 'no-store',
@@ -98,11 +100,12 @@ const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null
 // Rebuild the look from known fields only, so nothing else can be stored.
 function cleanLook(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const out = { species: word(v.species) || 'dog', stage: int(v.stage, 1, 7) || 1, breed: word(v.breed) || '', rad: v.rad === true, look: {}, wear: {} };
+  const out = { species: word(v.species) || 'dog', stage: int(v.stage, 1, 7) || 1, breed: word(v.breed) || '', rad: v.rad === true, look: {}, wear: {}, dye: {} };
   const l = v.look && typeof v.look === 'object' ? v.look : {}, w = v.wear && typeof v.wear === 'object' ? v.wear : {};
   for (const k of ['fur', 'belly', 'accent', 'eyes']) if (typeof l[k] === 'string' && COLOR.test(l[k])) out.look[k] = l[k];
   for (const k of ['pattern', 'style']) if (word(l[k])) out.look[k] = l[k];
-  for (const k of ['head', 'face', 'neck', 'body', 'back']) if (word(w[k])) out.wear[k] = w[k];
+  const dy = v.dye && typeof v.dye === 'object' ? v.dye : {};
+  for (const k of ['head', 'face', 'neck', 'body', 'back', 'feet', 'tail']) if (word(w[k])) { out.wear[k] = w[k]; if (typeof dy[k] === 'string' && COLOR.test(dy[k])) out.dye[k] = dy[k]; }
   if (Array.isArray(v.au) && v.au.length === 3 && v.au.every(x => int(x, 0, 4) != null)) out.au = [...v.au];
   return JSON.stringify(out);
 }
@@ -136,6 +139,7 @@ async function readBody(request) {
 }
 
 export async function evopets(request, env, path) {
+  if (path.startsWith('account/')) return accounts(request, env, path.slice(8));
   const db = env.DB;
   if (!db) return fail(503, 'The Town Square is not set up yet.');
   if (request.method !== 'POST') return fail(405, 'Unknown request.');

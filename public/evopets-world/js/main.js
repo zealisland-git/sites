@@ -2,7 +2,7 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, petDesc, tickNeeds, checkGoals, save } from './state.js';
-import { PLACES, NEEDS, LEVELS, ROOMS, EGGS } from './data.js';
+import { PLACES, NEEDS, LEVELS, BUILDS, EGGS } from './data.js';
 import { Pet, cleanPet } from './pet.js';
 import { Fx } from './fx.js';
 import { makeTown } from './town.js';
@@ -15,9 +15,13 @@ import { startJob } from './jobs.js';
 import { playClass } from './play.js';
 import { U, Sky, Post, roomEnv, phone } from './gfx.js';
 import { makeSchool } from './school.js';
+import { makeCafe } from './cafe.js';
+import { makeStore } from './store.js';
+import { makeBoutique } from './boutique.js';
 import { updateTeam, teamHit } from './team.js';
 import { syncTrades } from './trade.js';
 import { breedName } from './breeds.js';
+import { boot as bootAccount } from './account.js';
 import { pw, usePower, updatePowers } from './powers.js';
 import { esc } from './thumbs.js';
 import './evo.js';
@@ -39,25 +43,26 @@ const ndc = new T.Vector2();
 app.ray = e => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); app.raycaster.setFromCamera(ndc, camera); };
 const P3 = new T.Vector3();
 app.toScreen = v => { P3.copy(v).project(camera); return { x: (P3.x + 1) / 2 * innerWidth, y: (1 - P3.y) / 2 * innerHeight, z: P3.z }; };
+app.V3 = T.Vector3;
 app.wait = s => new Promise(r => setTimeout(r, s * 1000));
 app.later = (s, f) => { const a = app.act; setTimeout(() => { if (app.act === a) f(); }, s * 1000); };
 app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#white').classList.remove('on'), 60); };
 app.refreshPet = () => { app.pet.set(cleanPet(petDesc())); };
 // big pets shrink a little indoors so they fit through the furniture
-app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' ? 1.35 : k === 'school' ? 1.25 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
+app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' ? 1.35 : app.place.building ? 1.25 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
 app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}A mystery revealed` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
-const shops = {}; let homePlace = null;
+const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique }; let homePlace = null;
 function setPlace(pl) {
-  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true);
+  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
 }
 const freshHome = () => { if (!homePlace || homePlace.level !== S.home) { if (homePlace) { homePlace.scene.traverse(o => o.isLight && o.dispose && o.dispose()); dispose(homePlace.scene); } homePlace = makeHome(); } homePlace.refit(); return homePlace; };
 let moving = null;
 app.goTo = (id, room) => {
   if (id === 'hatchery') { id = 'school'; room = 'hatchery'; }
   const stall = id === 'trade'; if (stall) id = 'town';
-  if (app.place.key === id && id === 'school') { if (room && app.place.room !== room) { app.pet.root.position.copy(app.place.at(room)); snap = true; app.target = null; app.path = null; } return Promise.resolve(); }
+  if (app.place.key === id && app.place.building) { if (room && app.place.room !== room) { app.pet.root.position.copy(app.place.at(room)); snap = true; app.target = null; app.path = null; resetView(true); } return Promise.resolve(); }
   if (app.place.key === id && (id !== 'town' || stall)) { if (stall) { const d = app.town.spots.trade; app.pet.root.position.copy(d.door); app.pet.face(d.yaw + Math.PI); snap = true; app.target = null; } return Promise.resolve(); }
   if (moving) return moving;
   moving = (async () => {
@@ -67,8 +72,8 @@ app.goTo = (id, room) => {
       setPlace(app.town); const d = stall ? app.town.spots.trade : PLACES[from] && app.town.spots[PLACES[from].inside || from];
       if (d) { p.root.position.set(d.door.x + Math.sin(d.yaw) * 1.4, 0, d.door.z + Math.cos(d.yaw) * 1.4); p.face(d.yaw); } else { p.root.position.copy(app.town.spawn); p.face(0); }
     } else {
-      const pl = id === 'home' ? freshHome() : (shops[id] = shops[id] || (id === 'school' ? makeSchool() : makeShop(id))); if (pl.setEgg) pl.setEgg(); setPlace(pl);
-      p.root.position.copy(room && pl.at ? pl.at(room) : pl.stand); p.face(id === 'furn' ? 0.35 : id === 'school' ? Math.PI : 0); app.pet.root.position.y = 0; if (pl.keeper) pl.keeper.joy = 1.6; sfx('door');
+      const pl = id === 'home' ? freshHome() : (shops[id] = shops[id] || (WALKIN[id] ? WALKIN[id]() : makeShop(id))); if (pl.setEgg) pl.setEgg(); setPlace(pl);
+      p.root.position.copy(room && pl.at ? pl.at(room) : pl.stand); p.face(pl.building ? Math.PI : 0); app.target = null; app.path = null; app.pet.root.position.y = 0; if (pl.keeper) pl.keeper.joy = 1.6; sfx('door');
     }
     app.place.update(0.016); updateTeam(0.016); hud(); $('#fade').classList.remove('on'); app.frozen = false; moving = null;
   })();
@@ -91,30 +96,60 @@ canvas.addEventListener('pointerdown', e => {
   startMusic(); canvas.focus?.(); try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
   if (app.act) { app.act.down && app.act.down(e); return; }
   if (app.place.key === 'choose') { app.ray(e); const h = app.raycaster.intersectObjects(app.place.pets.map(p => p.root), true)[0]; if (h) { let o = h.object; while (o && !o.userData.species) o = o.parent; if (o) { ui.pick = o.userData.species; sfx('tap'); drawChoose(); } } return; }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (app.frozen) return;
-  hold = { x: e.clientX, y: e.clientY, t: performance.now(), far: 0 };
-  app.autoEnter = null; app.autoPoint = null;
-  if (app.place.walk) { const g = groundAt(e); if (g) aim(g); }
+  if (fingers.size === 2) { hold = null; pinch = null; return; }
+  hold = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), far: 0, look: e.button === 2 };
 });
 canvas.addEventListener('pointermove', e => {
   if (app.act) { app.act.move && app.act.move(e); return; }
-  if (!hold) return; hold.far = Math.max(hold.far, Math.hypot(e.clientX - hold.x, e.clientY - hold.y));
-  if (app.place.walk && !app.frozen && hold.far > 6) { const g = groundAt(e); if (g) aim(g); }
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (pinch) { turn(mx - pinch.mx, my - pinch.my); zoomBy(pinch.d / Math.max(20, d)); } pinch = { d, mx, my }; return; }
+  if (!hold || hold.id !== e.pointerId) return; hold.far = Math.max(hold.far, Math.hypot(e.clientX - hold.x, e.clientY - hold.y));
+  if (!hold.look && hold.far > (e.pointerType === 'touch' ? 12 : 7)) { hold.look = true; hold.lx = e.clientX; hold.ly = e.clientY; canvas.classList.add('looking'); }
+  if (hold.look) { turn(e.clientX - hold.lx, e.clientY - hold.ly); hold.lx = e.clientX; hold.ly = e.clientY; }
 });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+// a trackpad swipe sideways turns the view; a wheel or a swipe up and down zooms
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (app.act || app.place.key === 'choose') return; if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) turn(-e.deltaX * 0.7, 0); else zoomBy(Math.exp(clamp(e.deltaY, -60, 60) * 0.0035)); }, { passive: false });
+
+// ---- looking around ------------------------------------------------------------------
+const fingers = new Map(); let pinch = null;
+const view = app.view = { yaw: 0, pitch: 0, zoom: 1, cy: 0, cp: 0, cz: 1 };
+function resetView(now) { view.yaw = view.pitch = 0; view.zoom = 1; view.cy = Math.atan2(Math.sin(view.cy), Math.cos(view.cy)); if (now) { view.cy = view.cp = 0; view.cz = 1; } }
+app.resetView = resetView;
+const viewLimit = () => (app.place.key === 'home' ? 1.2 : app.place.walk ? 0 : 0.75);
+function turn(dx, dy) { const k = 5.4 / Math.max(700, innerWidth); view.yaw -= dx * Math.max(0.0042, k); view.pitch = clamp(view.pitch + dy * 0.0036, -0.5, 0.85); const l = viewLimit(); if (l) view.yaw = clamp(view.yaw, -l, l); if (!S.tips.look) { S.tips.look = 1; $('#looktip').hidden = true; save(); } }
+function zoomBy(k) { view.zoom = clamp(view.zoom * k, 0.5, app.place === app.town ? 2 : 1.45); }
+const O3 = new T.Vector3(), L3 = new T.Vector3();
+// turns the usual camera spot around the pet (or around the middle of a small room)
+function orbit(dt) {
+  view.cy = damp(view.cy, view.yaw, 14, dt); view.cp = damp(view.cp, view.pitch, 14, dt); view.cz = damp(view.cz, view.zoom, 10, dt);
+  if (Math.abs(view.cy) < 1e-4 && Math.abs(view.cp) < 1e-4 && Math.abs(view.cz - 1) < 1e-3) return; const c = Math.cos(view.cy), s = Math.sin(view.cy), q = app.place.walk && app.pet ? P3.copy(app.pet.root.position) : P3.copy(goalLook); if (app.place.key === 'home') q.set(goalLook.x, 0, 0.6); if (!app.place.walk) q.y = 0;
+  O3.copy(goalPos).sub(q); L3.copy(goalLook).sub(q); const rx = O3.x * c + O3.z * s, rz = -O3.x * s + O3.z * c, lx = L3.x * c + L3.z * s, lz = -L3.x * s + L3.z * c; L3.set(lx, L3.y, lz);
+  // keep the look point near the pet when looking from above or close up
+  const hy = Math.hypot(rx, rz), r = Math.hypot(hy, O3.y) * view.cz, el = clamp(Math.atan2(O3.y, hy) + view.cp, 0.07, 1.32), h2 = Math.cos(el) * r / hy, near = clamp(1.15 - Math.max(0, view.cp) * 0.9 - Math.max(0, 1 - view.cz) * 0.9, 0.15, 1); L3.x *= near; L3.z *= near; L3.y *= clamp(0.4 + 0.6 * view.cz, 0.55, 1);
+  goalPos.set(q.x + rx * h2, q.y + Math.sin(el) * r, q.z + rz * h2); goalLook.set(q.x + L3.x, q.y + L3.y + Math.max(0, -view.cp) * 1.2, q.z + L3.z);
+  if (app.place === app.town) { const t = app.town.sight(q, goalPos); if (t < 1) { goalPos.sub(q).multiplyScalar(t).add(q); goalPos.y = Math.max(goalPos.y, 1.2); } }
+}
 // walk to a spot; indoors the way there goes through the doors
-function aim(v) { if (app.place.route) { app.path = app.place.route(app.pet.root.position, v); app.target = app.path.shift(); } else app.target = v.clone(); }
+app.walkTo = v => { app.autoPoint = null; aim(v); };
+app.usePoint = id => { const pt = app.place.points && app.place.points.find(p => p.id === id); if (!pt) return; closePanel(true); app.autoPoint = pt; aim(new T.Vector3(pt.x, 0, pt.z)); };
+function aim(v) { app.retry = 0; if (app.place.route) { app.path = app.place.route(app.pet.root.position, v); app.target = app.path.shift(); } else app.target = v.clone(); }
 const release = e => {
+  fingers.delete(e.pointerId); pinch = null; canvas.classList.remove('looking');
   if (app.act) { app.act.up && app.act.up(e); hold = null; return; }
   const h = hold; hold = null; if (!h || app.frozen) return;
-  if (performance.now() - h.t > 350 || h.far > 14) { if (h.far > 14) app.target = null; return; }
+  if (h.look) return; app.autoEnter = null; app.autoPoint = null;
+  if (app.place.walk) { const g = groundAt(e); if (g) aim(g); }
   tap(e);
 };
-canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', () => { hold = null; if (app.act) app.act.up && app.act.up(); });
+canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', e => { hold = null; fingers.delete(e.pointerId); pinch = null; canvas.classList.remove('looking'); if (app.act) app.act.up && app.act.up(); });
 function tap(e) {
   app.ray(e);
   if (app.pet && app.raycaster.intersectObject(app.pet.root, true).length) { app.target = null; app.pet.joy = 1.6; sfx('heart'); app.fx.burst('heart', app.pet.headPos(), 3, { vy: 0.5 }); return; }
   if (app.act) return; const tm = teamHit(); if (tm) { app.target = null; tm.p.joy = 1.6; sfx('heart'); app.fx.burst('heart', tm.p.headPos(), 3, { vy: 0.5 }); return; }
-  if (app.place.tapPoint) { const pt = app.place.tapPoint(); if (pt) { app.autoPoint = pt; aim(new T.Vector3(pt.x, 0, pt.z)); } return; }
+  if (app.place.tapPoint) { const pt = app.place.tapPoint(); if (pt) { app.autoPoint = pt.door ? null : pt; aim(new T.Vector3(pt.x, 0, pt.z)); } return; }
   if (app.place.doors) { const d = app.raycaster.intersectObjects(app.place.doors, true)[0]; if (d) { let o = d.object; while (o && !o.userData.goto) o = o.parent; if (o) { enter(o.userData.goto); return; } } }
   if (app.place === app.town) {
     const w = app.raycaster.intersectObjects(app.town.walkers.map(x => x.p.root), true)[0];
@@ -123,30 +158,32 @@ function tap(e) {
     if (b) { let o = b.object; while (o && !o.userData.place) o = o.parent; if (o) { app.autoEnter = o.userData.place; app.target = app.town.spots[app.autoEnter].door.clone(); } }
   }
 }
+const TURN = { KeyZ: 'tl', KeyC: 'tr' };
 const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
+  if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.dir) { if (!e.repeat) app.act.dir(KEY[e.code]); } else if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
   if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; }
+  if (!app.act && TURN[e.code]) app.keys[TURN[e.code]] = true; if (!app.act && e.code === 'KeyR') resetView();
   if (app.act) { if (app.padKey && /^Digit[1-4]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
   if ((e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON')) && !$('#prompt').hidden && !app.frozen) { e.preventDefault(); $('#prompt').click(); }
 });
-addEventListener('keyup', e => { if (KEY[e.code]) app.keys[KEY[e.code]] = false; });
+addEventListener('keyup', e => { if (TURN[e.code]) app.keys[TURN[e.code]] = false; if (KEY[e.code]) app.keys[KEY[e.code]] = false; });
 addEventListener('blur', () => { app.keys = {}; });
 
 // ---- walking -----------------------------------------------------------------------
 const before = new T.Vector3(); let stuck = 0;
 function walk(dt) {
-  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' ? 2.6 : app.place.key === 'school' ? 4.7 : 5.2) * (app.place === app.town ? pw.speed : 1);
+  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' ? 2.6 : app.place.building ? 4.7 : 5.2) * (app.place === app.town ? pw.speed : 1);
   if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
-  if (k.up || k.down || k.left || k.right) { app.path = null; app.autoPoint = null; dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); app.target = null; app.autoEnter = null; }
+  if (k.up || k.down || k.left || k.right) { app.path = null; app.autoPoint = null; dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); { const c = Math.cos(view.cy), n = Math.sin(view.cy), x0 = dx; dx = x0 * c + dz * n; dz = -x0 * n + dz * c; } app.target = null; app.autoEnter = null; }
   else if (app.target) { dx = app.target.x - pos.x; dz = app.target.z - pos.z; const d = Math.hypot(dx, dz); const via = app.path && app.path.length; if (d < (via ? 0.4 : 0.18)) { app.target = via ? app.path.shift() : null; dx = dz = 0; } else sp = Math.min(sp, Math.max(1.5, d * 4)); }
   const l = Math.hypot(dx, dz);
   if (l > 0.01) {
     if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; }
-    before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) { const r = Math.hypot(pos.x, pos.z); if (r > 43) { pos.x *= 43 / r; pos.z *= 43 / r; } } else app.place.collide(pos);
-    const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.5) { app.target = null; app.path = null; stuck = 0; } } else stuck = 0;
+    before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) { const r = Math.hypot(pos.x, pos.z); if (r > 43) { pos.x *= 43 / r; pos.z *= 43 / r; } } else { app.place.assist && app.place.assist(pos, dx / l, dz / l, dt); app.place.collide(pos); }
+    const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
     p.speed = damp(p.speed, sp, 6, dt);
   } else p.speed = damp(p.speed, 0, 7, dt);
@@ -158,17 +195,18 @@ function prompts() {
       const q = app.pet.root.position; let best = null, bd = 2.6;
       for (const [id, s] of Object.entries(app.town.spots)) { const d = s.door.distanceTo(q); if (d < bd) { bd = d; best = id; } }
       if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
-    } else if (app.place.points) { const pt = app.place.nearPoint(app.pet.root.position); if (pt) { if (app.autoPoint === pt && !app.target) { app.autoPoint = null; pt.go(); return; } text = typeof pt.label === 'function' ? pt.label() : pt.label || (pt.id.startsWith('egg:') ? `Look at the ${EGGS[pt.id.slice(4)].name}` : ''); fn = () => pt.go(); } }
+    } else if (app.place.points) { const pt = app.place.nearPoint(app.pet.root.position), ap = app.autoPoint; if (ap && !app.target) { app.autoPoint = null; if (Math.hypot(ap.x - app.pet.root.position.x, ap.z - app.pet.root.position.z) < ap.r + 1.0) { ap.go(); return; } } if (pt) { text = typeof pt.label === 'function' ? pt.label() : pt.label || (pt.id.startsWith('egg:') ? `Look at the ${EGGS[pt.id.slice(4)].name}` : ''); fn = () => pt.go(); } }
     else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
   }
   if (el.textContent !== text) el.textContent = text; el.hidden = !fn; el.onclick = fn;
 }
-function enter(id) { closePanel(true); if (id === 'trade') { app.target = null; openTab('trade'); return; } app.goTo(id).then(() => { if (id !== 'home' && id !== 'school') openTab('shop'); }); }
-// the school calls these when you use something in a room
-app.openShop = () => { app.target = null; openTab('shop'); };
+function enter(id) { closePanel(true); if (id === 'trade') { app.target = null; openTab('trade'); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
+// the walk-in buildings call these when you use something in a room
+app.openShop = (sub, id) => { app.target = null; app.path = null; if (sub != null) ui.at = [sub, id]; openTab('shop'); render(true); };
+app.openTab = t => openTab(t);
 app.pickEgg = id => { ui.egg = id; app.place.select(id); sfx('tap'); openTab('shop', true); render(true); };
 app.startJob = id => startJob(id); app.startClass = k => { closePanel(true); playClass(k); };
-app.roomChanged = k => { if (ui.tab === 'shop') closePanel(true); hud(); if (!app.act && k !== 'hall') say(ROOMS[k].name); };
+app.roomChanged = k => { if (ui.tab === 'shop') closePanel(true); hud(); const R = BUILDS[app.place.key]; if (!app.act && R && R[k] && k !== 'hall') say(R[k].name); };
 
 function thought() {
   const el = $('#thought'); if (app.act && app.pet) app.pet.sad = damp(app.pet.sad, 0, 3, 0.05); if (app.act || app.frozen || !app.pet || !app.place || app.place.key === 'game') { el.hidden = true; return; }
@@ -197,17 +235,19 @@ function tick(real, dt) {
     if (app.act) app.act.update(dt);
     app.pet.update(dt); updatePowers(dt); updateTeam(dt); prompts(); thought(); uiFrame(dt);
   }
+  if ($('#looktip') && !S.tips.look && S.pets.length && app.time > 4) { const h = !!app.act || app.frozen || app.place.key === 'choose'; if ($('#looktip').hidden !== h) $('#looktip').hidden = h; }
   app.dim = damp(app.dim || 0, app.act && app.act.dark ? 1 : 0, app.act && app.act.dark ? 2.2 : 1.4, dt);
   app.place.update(dt); app.fx.update(dt);
   // camera
   const asp = innerWidth / innerHeight;
   if (app.act) app.act.cam(goalPos, goalLook);
   else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + app.pet.size * 0.28 + (app.team ? app.team.length * 0.035 : 0), up = pw.y * 0.9, fast = pw.on && pw.on.kind === 'dash' ? 1.18 : 1; goalPos.set(q.x, 2.75 * z * sz + up, q.z + 6.7 * z * sz * fast); goalLook.set(q.x, 1.25 + (app.pet.size - 1) * 0.25 + up * 0.8, q.z - 2.6); }
-  else if (app.place.cam) app.place.cam(goalPos, goalLook, asp);
+  let fixed = false; if (!app.act && app.place !== app.town && app.place.cam) fixed = app.place.cam(goalPos, goalLook, asp) === true;
+  if (!app.act && !fixed && app.place.key !== 'choose') { if (app.keys.tl) { view.yaw += dt * 2; const l = viewLimit(); if (l) view.yaw = Math.min(l, view.yaw); } if (app.keys.tr) { view.yaw -= dt * 2; const l = viewLimit(); if (l) view.yaw = Math.max(-l, view.yaw); } orbit(dt); }
   if (!app.act && app.inset.zoom > 1) goalPos.sub(goalLook).multiplyScalar(app.inset.zoom).add(goalLook);
-  if (snap) { camera.position.copy(goalPos); curLook.copy(goalLook); snap = false; } else { const k = app.act && !app.act.game ? 2.4 : 5; for (const a of ['x', 'y', 'z']) { camera.position[a] = damp(camera.position[a], goalPos[a], k, dt); curLook[a] = damp(curLook[a], goalLook[a], k, dt); } }
+  if (snap) { camera.position.copy(goalPos); curLook.copy(goalLook); snap = false; } else { const k = app.act && !app.act.game ? 2.4 : hold && hold.look || pinch ? 16 : 6; for (const a of ['x', 'y', 'z']) { camera.position[a] = damp(camera.position[a], goalPos[a], k, dt); curLook[a] = damp(curLook[a], goalLook[a], k, dt); } }
   if (app.shake > 0) { app.shake = Math.max(0, app.shake - dt * 1.2); const a = app.shake * app.shake * 0.12; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; }
-  camera.lookAt(curLook);
+  camera.lookAt(curLook); { const rc = $('#recenter'), off = app.act || app.frozen || Math.abs(Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw))) < 0.35 && Math.abs(view.pitch) < 0.3 && Math.abs(view.zoom - 1) < 0.2; if (rc.hidden !== !!off) rc.hidden = !!off; }
   const ix = (app.inset.r - app.inset.l) / 2, iy = (app.inset.b - app.inset.t) / 2; inset.x = damp(inset.x, ix, 9, dt); inset.y = damp(inset.y, iy, 9, dt);
   camera.setViewOffset(innerWidth, innerHeight, inset.x, inset.y, innerWidth, innerHeight);
   post.render(app.place.scene, camera);
@@ -215,7 +255,7 @@ function tick(real, dt) {
   if (real < 0.25) { seen++; slow = slow * 0.97 + real * 0.03; if (seen > 200 && slow > 0.0225 && slow <= 0.036 && ratio > 1.25) { seen = 0; ratio = Math.max(1.25, ratio - 0.25); size(); } else if (seen > 150 && slow > 0.036) { seen = 0; if (ratio > 1) { ratio = Math.max(1, ratio - 0.35); size(); } else if (slow > 0.05 && ratio > 0.75) { ratio = 0.75; size(); } } }
 }
 
-app.town = makeTown();
+app.town = makeTown(); bootAccount();
 if (S.pets.length) { app.startTown(); if (S.online.joined) { sync().catch(() => {}); if (S.held.length) syncTrades().then(n => n.forEach(x => say(x, 'goal'))).catch(() => {}); } if (S.found) { const n = S.found; delete S.found; save(); setTimeout(() => say(`${n === 1 ? 'Your Evo pet' : 'Your Evo pets'} turned into a mystery breed!`, 'goal'), 2500); } } else { setPlace(makeChooser()); choose(); }
 if (new URLSearchParams(location.search).has('debug')) window.tt = { app, S, ui, pet, T, step: s => { for (let i = 0; i < s * 30; i++) tick(1 / 30, 1 / 30); } };
 requestAnimationFrame(t => { last = t; loop(t); body.classList.remove('booting'); });

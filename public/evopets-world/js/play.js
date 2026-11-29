@@ -99,9 +99,9 @@ export async function eat(model, fills, opt = {}) {
   for (let i = 0; i < 3; i++) { p.chew = 0.85; sfx('munch'); app.fx.burst('crumb', V.set(f.x, f.y + 0.18 * s, f.z + 0.82 * s), 5, { size: 0.06, vy: 0.9, g: 6, spread: 0.9 }); await app.wait(0.6); m.scale.multiplyScalar(0.66); }
   scene.remove(m); dispose(m); app.frozen = false; eating = false;
   let coins = 0, done_ = false;
-  for (const [n, v] of Object.entries(fills)) { const a = P.needs[n]; P.needs[n] = Math.min(100, a + v); const r = finishNeed(n, a, P.needs[n], opt.free ? 0 : 1); coins += r.coins; done_ = done_ || r.done; }
+  for (const [n, v] of Object.entries(fills)) { const a = P.needs[n]; P.needs[n] = Math.min(100, a + v); const r = finishNeed(n, a, P.needs[n], opt.free ? 0 : opt.crave ? 2 : 1); coins += r.coins; done_ = done_ || r.done; }
   p.joy = 1.6; if (opt.fav) { app.fx.burst('heart', p.headPos(V), 8, { vy: 0.5 }); voice(P.species); }
-  app.say(`${opt.fav ? `${P.name}'s favourite! ` : 'Yum! '}${coins ? `+${coins} coins` : ''}`.trim(), coins ? 'coin' : ''); stat('feeds'); save();
+  app.say(`${opt.fav ? `${P.name}’s favorite! ` : opt.crave ? `Just what ${P.name} wanted! ` : 'Yum! '}${coins ? `+${coins} coins` : ''}`.trim(), coins ? 'coin' : ''); stat('feeds'); save();
   return true;
 }
 

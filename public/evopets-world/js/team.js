@@ -25,7 +25,7 @@ export function updateTeam(dt) {
     if (p.root.parent !== pl.scene) { pl.scene.add(p.root); p.root.position.set(q.x + SPOT[i][0] * 0.6, 0, q.z + 0.2); p.root.rotation.y = app.pet.root.rotation.y; }
     p.root.visible = !!on; if (!on) return;
     const s = auraStats(P); p.mood(s.n, s.l, s.t); p.sad = damp(p.sad, s.n < 0.22 ? 1 : 0, 2, dt); p.mud = P.needs.bath < 20 ? 0.35 : 0;
-    p.fitTo = Math.min(1, (pl.key === 'home' ? 0.95 : pl.key === 'school' ? 1.1 : 1.55) / (p.size / p.fit));
+    p.fitTo = Math.min(1, (pl.key === 'home' ? 0.95 : pl.building ? 1.1 : 1.55) / (p.size / p.fit));
     const tx = q.x + SPOT[i][0] * w, tz = q.z + SPOT[i][1] * w, pos = p.root.position, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
     if (d > 15) { pos.set(tx, 0, tz); pl.collide(pos); } else if (d > (p.going ? 0.15 : 0.55)) {
       p.going = true; if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; } const sp = Math.min(Math.max(1.2, d * 3.2), 5.4 + Math.max(0, d - 2.5) * 3), st = Math.min(d, sp * dt); pos.x += dx / d * st; pos.z += dz / d * st; pl.collide(pos);

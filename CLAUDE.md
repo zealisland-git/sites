@@ -58,6 +58,9 @@ Do not touch other sites' folders unless asked.
   lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TRADE_COINS`) and the highest pet
   level (7) in step with the limits in the Worker file. Animal, breed, outfit and trick ids must be 2 to 12 lowercase letters.
   Saves are in the browser (`evopets.save.v2`); a `tumbletail.save.v1` save is converted when there is no newer one.
+  Accounts (user name and password, no email) are optional: `worker/evopets-accounts.js`, tables `tt_accounts` and `tt_sessions`.
+  The save is encrypted in the browser and the password never leaves it, so the server cannot read a save or reset a password
+  without the player's recovery code. Keep it that way. The places pets can wear things (`SLOTS`) are also listed in the Worker.
   Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. Progress is kept in the browser (`localStorage`). Its game rules (`world.js`, `physics.js`, `data.js`,
