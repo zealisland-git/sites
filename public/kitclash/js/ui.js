@@ -158,6 +158,7 @@ export class UI {
       <h3>Your kit</h3>${this.kitRow(m.kit)}
       ${m.maps.length > 1 ? `<h3>Map</h3><div class="seg">${['any', ...m.maps].map(x => `<button class="${x === map ? 'on' : ''}" data-do="map:${x}">${x === 'any' ? 'Random' : MAP_INFO[x].name}</button>`).join('')}</div>` : `<h3>Map</h3><p>${MAP_INFO[m.maps[0]].name}: ${MAP_INFO[m.maps[0]].blurb.toLowerCase()}.</p>`}
       <h3>Bots</h3><div class="seg">${Object.entries(DIFFICULTY).map(([x, o]) => `<button class="${x === d ? 'on' : ''}" data-do="diff:${x}">${o.name}<small>${o.mult === 1 ? 'normal points' : '×' + o.mult + ' points'}</small></button>`).join('')}</div>
+      <p class="note">${DIFFICULTY[d].note}</p>
       <ul class="tips">${m.tips.map(t => `<li>${t}</li>`).join('')}</ul>
       <div class="actions"><button class="btn big primary" data-do="play:${k}" data-focus>Play</button>${s.d.ranked ? `<button class="btn big" data-do="ranked:${k}">${badge(rankOf(s.rank(k).rp))}<span>Ranked<small>${rankOf(s.rank(k).rp).label}</small></span></button>` : ''}</div>
     </div></div>`;
@@ -231,7 +232,7 @@ export class UI {
   s_help() {
     return `<div class="panel wide">${this.head('How to play')}<div class="scroll"><div class="two"><section><h3>Controls</h3>${this.controlsTable()}</section>
       <section><h3>Fighting well</h3><ul class="tips"><li>Good plays earn style points, which count if you win.</li><li>Each weapon needs a moment to recharge. The bar under the crosshair fills as it does, and a full bar hits hardest.</li><li>Swing while falling from a jump for a critical: half again as much damage.</li><li>A sprinting hit knocks your rival further. Let go of W for a moment, then sprint again, to repeat it.</li><li>Sidestep while you swing. Standing still makes you easy to hit.</li><li>The maps cannot be broken. Only blocks that players place can.</li></ul>
-      <h3>Moving up</h3><ul class="tips"><li>Wins earn points. Points unlock minigames, then ranked.</li><li>Ranked costs ${RANKED_COST} points and opens once you own ${RANKED_NEEDS} minigames.</li><li>${DIV_RP} ranked points move you up one step. Pro starts at ${n(PRO_RP)}.</li></ul></section></div>
+      <h3>Moving up</h3><ul class="tips"><li>Wins earn points. Points unlock minigames, then ranked.</li><li>Finding it hard? Pick Easy before a match. The bots also ease off after each loss.</li><li>Ranked costs ${RANKED_COST} points and opens once you own ${RANKED_NEEDS} minigames.</li><li>${DIV_RP} ranked points move you up one step. Pro starts at ${n(PRO_RP)}.</li></ul></section></div>
       <h3>The bots</h3><div class="bots">${BOT_KEYS.map(k => `<div class="bot" style="--c:${BOT_TYPES[k].color};--b:${BOT_TYPES[k].accent}"><span class="face"></span><div><b>${BOT_TYPES[k].name}</b><p>${BOT_TYPES[k].style}</p></div></div>`).join('')}</div></div></div>`;
   }
   s_pause() {
@@ -257,6 +258,7 @@ export class UI {
       ${rank}
       ${r.style ? `<p class="note">Style: ${r.style}</p>` : ''}
       ${r.award ? `<ul class="earn">${r.award.lines.map(([l, v]) => `<li><span>${l}</span><b>${v >= 0 ? '+' : '−'}${Math.abs(v)}</b></li>`).join('')}<li class="sum"><span>${won || r.award.total ? 'Points earned' : 'No points this time'}</span><b>${r.award.total ? '+' + r.award.total : ''}</b></li></ul>` : ''}
+      ${r.softer ? '<p class="note">The bots will go easier on you next time.</p>' : ''}
       <dl class="stats">${st.swings ? `<div><dt>Hits landed</dt><dd>${st.hits} of ${st.swings} (${acc}%)</dd></div><div><dt>Best combo</dt><dd>${st.bestCombo}</dd></div>` : ''}${st.shots ? `<div><dt>Shots</dt><dd>${st.shots}</dd></div>` : ''}${st.crits ? `<div><dt>Criticals</dt><dd>${st.crits}</dd></div>` : ''}<div><dt>Knockouts</dt><dd>${st.kos}</dd></div></dl>
       ${can ? `<p class="callout">You can unlock <b>${MODES[nx].name}</b>. <button class="btn small gold" data-do="go:modes">Unlock it</button></p>` : buyR ? `<p class="callout">You can unlock <b>ranked</b>. <button class="btn small gold" data-do="go:ranked">Unlock it</button></p>` : ''}
       <div class="actions"><button class="btn big primary" data-do="again" data-focus>${r.friend ? 'Back to lobby' : 'Play again'}</button><button class="btn big" data-do="go:${r.rank ? 'ranked' : 'modes'}">${r.rank ? 'Ranked' : 'Minigames'}</button><button class="btn big" data-do="go:home">Home</button></div></div>`;

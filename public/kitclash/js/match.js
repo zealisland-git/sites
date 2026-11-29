@@ -2,7 +2,7 @@
 
 import { B, buildMap, isPlaced, isTile } from './world.js';
 import { tickMovement, pushApart, lookDir, rayFighter, EYE, HEIGHT } from './physics.js';
-import { ITEMS, KITS, MODES, BOT_TYPES, TWISTS, CRATE_KINDS, pickBot } from './data.js';
+import { ITEMS, KITS, MODES, BOT_TYPES, TWISTS, CRATE_KINDS, pickBot, easeAt } from './data.js';
 import { BotBrain } from './bots.js';
 import { BossBrain } from './bosses.js';
 
@@ -76,7 +76,7 @@ export class Fighter {
 }
 
 export class Match {
-  // opts: { mode, map, fighters: [spec], ranked, training: {behavior, skill}, net, host, attract }
+  // opts: { mode, map, fighters: [spec], ranked, training: {behavior, skill}, ease (see easeAt), net, host, attract }
   constructor(opts) {
     this.opts = opts;
     this.modeKey = opts.mode;
@@ -84,6 +84,7 @@ export class Match {
       ? { name: 'Training', kit: 'basic', maps: ['flat'], first: 999, secs: 0, training: true, color: '#8fc95a', icon: 'blade', tips: [] }
       : MODES[opts.mode];
     this.training = this.mode.training ? { behavior: 'fight', skill: 0.3, ...opts.training } : null;
+    this.ease = this.training ? easeAt(this.training.skill) : opts.net ? null : opts.ease || null;
     this.map = buildMap(opts.map);
     this.world = this.map.world;
     this.net = opts.net || null;
@@ -233,7 +234,8 @@ export class Match {
       const info = ITEMS[it.id];
       if (info.regen && it.n < info.max && playing) { if (++it.regenT >= info.regen) { it.regenT = 0; it.n++; } }
     }
-    if (f.hp < f.maxHp && f.sinceHurt > 100 && playing && !this.mode.noRegen && !f.boss) { if (++f.regenT >= 50) { f.regenT = 0; f.hp = Math.min(f.maxHp, f.hp + 1); } }
+    const mend = this.helps(f) ? this.ease.heal : 0;
+    if (f.hp < f.maxHp && f.sinceHurt > 100 - 45 * mend && playing && !this.mode.noRegen && !f.boss) { if (++f.regenT >= 50 - 28 * mend) { f.regenT = 0; f.hp = Math.min(f.maxHp, f.hp + 1); } }
 
     const inp = f.input;
     if (inp.sel >= 0 && inp.sel !== f.sel && inp.sel < f.inv.length) {
@@ -264,6 +266,7 @@ export class Match {
       else if (f.kind !== 'remote') { const s = this.map.spawns[this.spawnIndex(this.idx(f)) % this.map.spawns.length]; f.place(s); }
     }
   }
+  helps(f) { return !!f && this.ease !== null && f === this.me; } // is this the player, with some help switched on?
   noFall(f) { return this.modeKey === 'bombs' || this.map.key === 'bounce' || f.boss || f.springT > 0 || (this.twist && this.twist.noFall); }
   animate(f) {
     const d = Math.hypot(f.pos.x - f.prev.x, f.pos.z - f.prev.z);
@@ -319,7 +322,7 @@ export class Match {
     const reach = f.reach, wall = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, reach, true);
     let best = null, bt = wall ? wall.dist : reach;
     for (const e of this.enemies(f)) {
-      const t = rayFighter(o, d, e, bt);
+      const t = rayFighter(o, d, e, bt, this.helps(f) ? 0.1 + this.ease.aim : 0.1);
       if (t != null && t <= bt) { bt = t; best = e; }
     }
     if (!best) { if (!wall || wall.dist > 2.8) f.stats.combo = 0; this.emit('whiff', { f }); return; }
@@ -371,6 +374,8 @@ export class Match {
     if (this.mode.noDamage) dmg = 0;
     if (o.src && o.src !== target) { dmg *= o.src.dmgMul; if (o.src.mightT > 0) dmg *= 2; }
     if (this.twist && this.twist.dmg && o.kind !== 'potato') dmg *= this.twist.dmg;
+    const soft = this.helps(target) && o.src !== target && o.kind !== 'fall';
+    if (soft) dmg *= this.ease.dmg;
     if (target.boss && target.guarded) { dmg *= 0.2; this.emit('guarded', { f: target }); }
     if (target.boss && target.stunT > 0) dmg *= 1.7;
     if (o.kind !== 'fall' && o.kind !== 'venom') dmg *= 1 - (target.armor || 0);
@@ -384,7 +389,7 @@ export class Match {
     if (o.src && o.src !== target) { target.lastHitBy = o.src; target.lastHitT = 0; this.countHit(o.src, target, dmg, o); }
     const soak = Math.min(target.absorb, dmg); target.absorb -= soak; target.hp -= dmg - soak;
     if (this.twist && this.twist.leech && o.src && o.src !== target && !o.src.dead && dmg > 0) o.src.hp = Math.min(o.src.maxHp, o.src.hp + dmg * this.twist.leech);
-    if (kb && o.kb) this.knock(target, o.kx, o.kz, o.kb * ((this.twist && this.twist.kb) || 1), o.up ?? 0.36);
+    if (kb && o.kb) this.knock(target, o.kx, o.kz, o.kb * ((this.twist && this.twist.kb) || 1) * (soft ? this.ease.kb : o.src && this.helps(o.src) ? this.ease.push : 1), o.up ?? 0.36);
     this.emit('hit', { target, src: o.src, dmg, crit: o.crit, sprint: o.sprint, kind: o.kind, kx: o.kx, kz: o.kz });
     if (target.hp <= 0.001) this.kill(target, o.src || (target.lastHitT < 200 ? target.lastHitBy : null), o.kind);
     return true;
@@ -413,9 +418,9 @@ export class Match {
       this.wave++;
       if (this.wave >= this.mode.waves) { this.endRound(this.me, 'cleared'); return; }
       if (this.me) {
-        this.me.hp = Math.min(20, this.me.hp + 7);
+        this.me.hp = Math.min(20, this.me.hp + 8 + (this.ease ? Math.round(6 * this.ease.heal) : 0));
         const bow = this.me.inv.find(i => i.id === 'bow'); if (bow) bow.n = Math.min(24, bow.n + 5);
-        const s = this.me.inv.find(i => i.id === 'sunfruit'); if (s && this.wave % 2 === 0) s.n++;
+        const s = this.me.inv.find(i => i.id === 'sunfruit'); if (s && (this.wave % 2 === 0 || (this.ease && this.ease.heal > 0.5))) s.n++;
       }
       this.waveWait = 50; this.emit('wave', { n: this.wave, of: this.mode.waves });
       return;
@@ -463,7 +468,7 @@ export class Match {
         for (const f of this.fighters) {
           if (f.dead || (f === p.owner && p.age < 6)) continue;
           if (f === p.owner && p.kind === 'arrow') continue;
-          const t = rayFighter(p.pos, d, f, lim, 0.18);
+          const t = rayFighter(p.pos, d, f, lim, this.helps(p.owner) ? 0.18 + this.ease.aim * 0.8 : 0.18);
           if (t != null && t <= lim) { lim = t; target = f; }
         }
         if (target) {
@@ -540,7 +545,7 @@ export class Match {
       if (f.dead || f.remote || (owner && owner.boss && f.team === owner.team)) continue;
       const cx = f.pos.x - pos.x, cy = f.pos.y + 0.9 - pos.y, cz = f.pos.z - pos.z, d = Math.hypot(cx, cy, cz), R = 3.4;
       if (d > R) continue;
-      const imp = 1 - d / R; let h = Math.hypot(cx, cz); if (h < 0.15) h = 1;
+      const imp = (1 - d / R) * (f !== owner && this.helps(f) ? this.ease.kb : 1); let h = Math.hypot(cx, cz); if (h < 0.15) h = 1;
       if (f !== owner) { f.lastHitBy = owner; f.lastHitT = 0; this.emit('hit', { target: f, src: owner, dmg: 0, kind: 'gust' }); }
       f.vel.x += cx / h * (0.25 + imp * 0.6); f.vel.z += cz / h * (0.25 + imp * 0.6); f.vel.y = Math.max(f.vel.y, 0.28 + imp * 0.4); f.onGround = false; f.fallDist = 0;
     }
@@ -752,7 +757,7 @@ export class Match {
       const y = Math.floor(f.pos.y - 0.05);
       for (const [ox, oz] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) {
         const x = Math.floor(f.pos.x + ox), z = Math.floor(f.pos.z + oz);
-        if (this.touchTile(x, y, z) && this.net) this.send({ t: 'crumb', x, y, z });
+        if (this.touchTile(x, y, z, this.helps(f) ? Math.round(10 + 8 * this.ease.heal) : 10) && this.net) this.send({ t: 'crumb', x, y, z });
       }
     }
     for (const [k, v] of this.crumb) {
@@ -762,11 +767,11 @@ export class Match {
       }
     }
   }
-  touchTile(x, y, z) {
+  touchTile(x, y, z, t = 10) {
     const id = this.world.get(x, y, z);
     if (id !== B.TILE && id !== B.TILE_ALT) return false;
     this.world.set(x, y, z, B.TILE_WARN);
-    this.crumb.set(x + ',' + y + ',' + z, { x, y, z, t: 10 });
+    this.crumb.set(x + ',' + y + ',' + z, { x, y, z, t });
     return true;
   }
   tickBridge() {
@@ -791,6 +796,7 @@ export class Match {
     this.state = 'countdown'; this.stateT = 50;
   }
   tickTraining() {
+    this.ease = easeAt(this.training.skill);
     for (const f of this.fighters) {
       const bow = f.inv.find(i => i.id === 'bow'), fruit = f.inv.find(i => i.id === 'sunfruit');
       if (bow && bow.n === 0) { f.refill = (f.refill || 0) + 1; if (f.refill > 60) { bow.n = 8; f.refill = 0; } }

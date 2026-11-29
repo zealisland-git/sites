@@ -9,9 +9,9 @@ const num = (v, d = 0, max = 1e9) => (typeof v === 'number' && isFinite(v) ? Mat
 function fresh() {
   return {
     points: 0, lifetime: 0, unlocked: ['classic'], ranked: false, streak: 0, bestStreak: 0,
-    modes: {}, ranks: {}, pending: null, seenHelp: false, difficulty: 'easy', color: 0, look: 2,
+    modes: {}, ranks: {}, pending: null, seenHelp: false, difficulty: 'easy', slump: 0, color: 0, look: 3,
     settings: { sens: 1, fov: 78, volume: 0.6, music: 0.5, quality: 'medium', px: 3, bob: false, autoSprint: false, invert: false },
-    training: { behavior: 'fight', skill: 0.3 },
+    training: { behavior: 'fight', skill: 0.1 },
     owned: { crest: ['plume'], skin: ['steel'], spark: ['plain'] }, wear: { crest: 'plume', skin: 'steel', spark: 'plain' },
     trophies: [], challenges: [], rivals: [], totals: { kos: 0, crates: 0, bosses: [] },
   };
@@ -36,8 +36,9 @@ export class Save {
         if (b) d.ranks[k] = { rp: num(b.rp), peak: num(b.peak), w: num(b.w), l: num(b.l), streak: num(b.streak) };
       }
       if (s.settings) for (const k of Object.keys(d.settings)) if (typeof s.settings[k] === typeof d.settings[k]) d.settings[k] = s.settings[k];
-      if (s.look !== 2) d.settings.bob = false; // the pixel version starts with camera bob off
-      if (s.training) { if (['still', 'walk', 'fight'].includes(s.training.behavior)) d.training.behavior = s.training.behavior; d.training.skill = num(s.training.skill, 0.3, 1); }
+      d.slump = num(s.slump, 0, 4);
+      if (!(s.look >= 2)) d.settings.bob = false; // the pixel version starts with camera bob off
+      if (s.training) { if (['still', 'walk', 'fight'].includes(s.training.behavior)) d.training.behavior = s.training.behavior; d.training.skill = s.look === 3 || s.training.skill !== 0.3 ? num(s.training.skill, 0.1, 1) : 0.1; } // 0.3 was the old starting value
       for (const g of Object.keys(LOCKER)) {
         const own = s.owned && Array.isArray(s.owned[g]) ? s.owned[g].filter(k => LOCKER[g].items[k]) : [];
         d.owned[g] = [...new Set([...d.owned[g], ...own])];
@@ -79,6 +80,7 @@ export class Save {
     if (r) r.n++; else this.d.rivals.unshift({ name: b.name, type: b.type, skill: b.skill, n: 1 });
     this.d.rivals.length = Math.min(4, this.d.rivals.length); this.write();
   }
+  ran(won) { this.d.slump = won ? Math.max(0, this.d.slump - 2) : Math.min(4, this.d.slump + 1); this.write(); } // how long a losing run has gone on
   dropRival(name) { this.d.rivals = this.d.rivals.filter(r => r.name !== name); this.write(); }
   // After a match: challenges, trophies and running totals. Returns what was finished, for the result screen.
   progress(sum) {

@@ -19,13 +19,14 @@ export class BotBrain {
     this.hist = []; this.path = null; this.pathT = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = 20;
     this.noise = { x: 0, y: 0, tx: 0, ty: 0, t: 0 }; this.hold = 0; this.wtap = 0; this.back = 0; this.bowT = 0; this.eatT = 0;
     this.blockT = 0; this.feintT = 0; this.throwCd = 20; this.dir = Math.random() * 6.28; this.dirT = 0; this.target = null; this.stuckT = 0; this.flaskT = 0; this.bridgeCd = 0;
-    this.swapCd = 0; this.bowCd = 10 + Math.random() * 40; this.lastPos = null;
+    this.rest = 0; this.swapCd = 0; this.bowCd = 10 + Math.random() * 40; this.lastPos = null;
   }
   get s() { // current skill, 0..1
     let s = this.f.skill;
-    if (this.p.rage) s = clamp(s - 0.12 + (1 - this.f.hp / 20) * 0.32, 0, 1);
+    if (this.p.rage) s = clamp(s - 0.12 + (1 - this.f.hp / 20) * (0.14 + 0.18 * s), 0, 1);
     return s;
   }
+  get slow() { return this.f.kind === 'bot' && this.m.ease ? this.m.ease.slow : 0; } // how much this bot holds back, for the player's sake
 
   // ---------------------------------------------------------- entry point
   think() {
@@ -36,7 +37,7 @@ export class BotBrain {
     const tg = this.target;
     if (!tg) { f.yaw += 0.02; f.pitch *= 0.9; return; }
     // what the bot "sees": where the target was a few ticks ago, carried forward
-    const s = this.s, delay = Math.round(lerp(9, 2, s));
+    const s = this.s, delay = Math.round(lerp(9, 2, s) + 2 * Math.min(1, this.slow));
     this.hist.push({ x: tg.pos.x, y: tg.pos.y, z: tg.pos.z, vx: tg.pos.x - tg.prev.x, vy: tg.pos.y - tg.prev.y, vz: tg.pos.z - tg.prev.z, id: tg.id });
     if (this.hist.length > 12) this.hist.shift();
     const h = this.hist[Math.max(0, this.hist.length - 1 - delay)], k = delay * lerp(0.35, 0.95, s);
@@ -45,6 +46,9 @@ export class BotBrain {
 
     if (m.state !== 'play') { this.aim(seen.x, seen.y + 1.3 * tg.scale, seen.z, 0.15); return; }
     if (m.potato && m.potato.f !== f) { this.flee(seen); return; }
+    // now and then it stops to think, which is the moment to strike
+    if (this.rest > 0) { this.rest--; this.aim(seen.x, seen.y + 1.2 * tg.scale, seen.z, 0.4); return; }
+    if (this.slow && f.onGround && m.modeKey !== 'crumble' && Math.random() < 0.014 * this.slow) this.rest = 8 + Math.random() * 12;
     if (m.training) { this.training(seen, tg); return; }
     if (m.modeKey === 'crumble') { this.crumble(seen, tg); return; }
     if (m.modeKey === 'skybridge') { this.bridge(seen, tg); return; }
@@ -59,6 +63,7 @@ export class BotBrain {
       for (const e of en) {
         let d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z) + Math.random() * 3;
         if (f.lastHitBy === e && f.lastHitT < 60) d -= 5;
+        if (e === this.m.me && this.m.ease && en.length > 1) d += this.m.ease.shy;
         if (d < bs) { bs = d; best = e; }
       }
       this.target = best;
@@ -66,7 +71,7 @@ export class BotBrain {
   }
   tickNoise(s) {
     const n = this.noise;
-    if (--n.t <= 0) { n.t = 4 + Math.random() * 10; const e = lerp(0.3, 0.02, s) * (this.target && this.target.sprinting ? 1.2 : 1); n.tx = (Math.random() - 0.5) * 2 * e; n.ty = (Math.random() - 0.5) * 1.4 * e; }
+    if (--n.t <= 0) { n.t = 4 + Math.random() * 10; const e = (lerp(0.3, 0.02, s) + 0.06 * this.slow) * (this.target && this.target.sprinting ? 1.2 : 1); n.tx = (Math.random() - 0.5) * 2 * e; n.ty = (Math.random() - 0.5) * 1.4 * e; }
     n.x += (n.tx - n.x) * 0.3; n.y += (n.ty - n.y) * 0.3;
   }
 
@@ -350,7 +355,7 @@ export class BotBrain {
       const goingUp = !f.onGround && f.vel.y > 0 && p.jump > 0.2 && s > 0.45;
       if (charge >= need && !(goingUp && !falling && Math.random() < 0.7)) {
         inp.attack = 1;
-        this.hold = Math.floor(Math.random() * lerp(12, 2, s));
+        this.hold = Math.floor(Math.random() * lerp(12, 2, s) + this.slow * (5 + Math.random() * 11));
         if (s > 0.4 && Math.random() < s) this.wtap = 2 + Math.floor(Math.random() * 2);
         if (p.kite && Math.random() < 0.7) this.back = 12 + Math.random() * 8;
         if (Math.random() < 0.25) this.strafe = -this.strafe;
@@ -367,10 +372,10 @@ export class BotBrain {
     const ty = seen.y + 1.1 * tg.scale, pi = solvePitch(...spd, d2, ty - (f.eyeY - 0.12));
     const err = this.aim(ax, ty, az, 0.8, pi ?? 0.3);
     if (see && pi != null) { inp.use = true; this.bowT++; } else if (f.useKind === 'bow') { inp.use = this.bowT++ < 80; }
-    const ready = f.useT >= lerp(24, 20, s);
-    if (f.useKind === 'bow' && ready && see && (err < lerp(0.2, 0.05, s) || f.useT > 45)) {
+    const ready = f.useT >= lerp(24, 20, s) + 14 * this.slow;
+    if (f.useKind === 'bow' && ready && see && (err < lerp(0.2, 0.05, s) || f.useT > 45 + 14 * this.slow)) {
       inp.use = false; this.bowT = 0;
-      if (!only) this.bowCd = p.kite ? 20 + Math.random() * 30 : 80 + Math.random() * 100;
+      if (!only) this.bowCd = (p.kite ? 20 + Math.random() * 30 : 80 + Math.random() * 100) * (1 + this.slow);
     }
     // movement: keep distance, sidestep, take cover
     let wx = 0, wz = 0;
@@ -393,7 +398,7 @@ export class BotBrain {
     const pi = solvePitch(...PROJ_SPEED.bomb, Math.max(1, d2 - 0.4), seen.y + 0.3 - f.eyeY);
     if (pi == null) return;
     const err = this.aim(ax, seen.y, az, 1, pi);
-    if (err < lerp(0.3, 0.1, this.s) && f.useCd === 0 && d2 > 2.5) { f.input.use = true; this.throwCd = Math.round(lerp(44, 12, this.s) + Math.random() * 16); }
+    if (err < lerp(0.3, 0.1, this.s) && f.useCd === 0 && d2 > 2.5) { f.input.use = true; this.throwCd = Math.round((lerp(44, 12, this.s) + Math.random() * 16) * (1 + this.slow)); }
   }
   bombFight(seen, tg, dist, dy, ux, uz, see) {
     const f = this.f, s = this.s, inp = f.input;
@@ -419,7 +424,7 @@ export class BotBrain {
     const ix = tg.pos.x + (c[0] - tg.pos.x) / (tr || 1) * 0.9, iz = tg.pos.z + (c[2] - tg.pos.z) / (tr || 1) * 0.9, d2 = Math.hypot(ix - f.pos.x, iz - f.pos.z);
     const pi = solvePitch(...PROJ_SPEED.gust, d2, seen.y + 0.1 - f.eyeY);
     const err = this.aim(ix, seen.y, iz, 1, pi ?? -0.2);
-    if (err < lerp(0.25, 0.1, this.s) && f.useCd === 0) { f.input.use = true; this.gustT = 0; this.throwCd = 50 + lerp(60, 0, this.s); }
+    if (err < lerp(0.25, 0.1, this.s) && f.useCd === 0) { f.input.use = true; this.gustT = 0; this.throwCd = 50 + lerp(60, 0, this.s) + 60 * this.slow; }
     const [gx, gz] = this.steer(c[0] - f.pos.x, c[2] - f.pos.z);
     if (r > 2) this.go(gx * 0.8, gz * 0.8);
     return true;
@@ -464,7 +469,7 @@ export class BotBrain {
       const fl = dist / 1.4, ax = seen.x + seen.vx * fl * s, az = seen.z + seen.vz * fl * s;
       const pi = solvePitch(...PROJ_SPEED.pebble, Math.hypot(ax - f.pos.x, az - f.pos.z), seen.y + 0.9 - f.eyeY);
       const err = this.aim(ax, seen.y + 1, az, 1, pi ?? 0);
-      if (err < lerp(0.3, 0.08, s) && pi != null && f.useCd === 0) { inp.use = true; this.throwCd = Math.round(lerp(50, 10, s)); }
+      if (err < lerp(0.3, 0.08, s) && pi != null && f.useCd === 0) { inp.use = true; this.throwCd = Math.round(lerp(50, 10, s) * (1 + this.slow)); }
     } else {
       f.yaw += clamp(wrap(this.dir + Math.PI - f.yaw), -0.5, 0.5); f.pitch *= 0.8;
     }
@@ -526,7 +531,7 @@ export class BotBrain {
     const onLane = Math.abs(f.pos.z - z) < 0.35;
     if (!ahead && bx !== fx) {
       inp.sneak = true;
-      if (this.bridgeCd <= 0 && w.get(bx - sign, y, this.myLane)) { if (m.placeAt(f, bx, y, this.myLane)) this.bridgeCd = Math.round(lerp(16, 5, s) + Math.random() * 3); }
+      if (this.bridgeCd <= 0 && w.get(bx - sign, y, this.myLane)) { if (m.placeAt(f, bx, y, this.myLane)) this.bridgeCd = Math.round(lerp(16, 5, s) + Math.random() * 3 + 8 * this.slow); }
       this.go(sign * 0.5, clamp(z - f.pos.z, -0.5, 0.5), false);
       if (!w.get(bx, y, this.myLane)) { inp.f = 0; inp.s = 0; }
     } else {

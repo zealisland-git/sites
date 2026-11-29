@@ -129,9 +129,9 @@ export const BOSSES = {
   hive: { name: 'The Hive', color: '#b5871e', accent: '#ffe95c', crest: 'antenna', scale: 2.1, speed: 0.75, hp: 0.75, dmg: 0.22 },
 };
 export const BOSS_KEYS = Object.keys(BOSSES);
-export function pickBoss(skill, only = null, rng = Math.random) {
+export function pickBoss(skill, only = null, rng = Math.random, ease = null) {
   const k = only || BOSS_KEYS[Math.floor(rng() * BOSS_KEYS.length)], b = BOSSES[k];
-  return { kind: 'bot', boss: k, type: 'ace', name: b.name, color: b.color, accent: b.accent, crest: b.crest, scale: b.scale, skill, baseHp: Math.round((62 + 78 * skill) * b.hp), dmgMul: b.dmg ? b.dmg + 0.3 * skill : 1 };
+  return { kind: 'bot', boss: k, type: 'ace', name: b.name, color: b.color, accent: b.accent, crest: b.crest, scale: b.scale, skill, baseHp: Math.round((62 + 78 * skill) * b.hp * (ease ? ease.boss : 1)), dmgMul: b.dmg ? b.dmg + 0.3 * skill : 1 };
 }
 
 // Types of bot. skill is mixed in separately, so any type can be weak or strong.
@@ -155,11 +155,37 @@ export function pickBot(skill, rng = Math.random, only = null) {
   return { kind: 'bot', type, name, skill: Math.max(BOT_TYPES[type].min ?? 0, Math.min(BOT_TYPES[type].max ?? 1, skill)) };
 }
 
+// The help a player gets against bots. x = 0 is the most help, 1 is none, and a little below 0 is for a losing run.
+export function easeAt(x) {
+  x = Math.max(-0.5, Math.min(1, x));
+  const h = 1 - x;
+  return {
+    dmg: 1 - 0.58 * h,    // bots do this share of their damage to you
+    kb: 1 - 0.35 * h,     // and shove you this much
+    push: 1 + 0.2 * h,    // your shoves
+    aim: 0.28 * h,        // extra width of a bot for your swings and shots
+    slow: h,              // how much longer bots wait between attacks
+    heal: Math.min(1, h), // faster healing, and Crumble tiles that hold longer
+    shy: 6 * h,           // Rumble bots would rather fight each other
+    boss: 1 - 0.2 * h,   // boss health
+  };
+}
 export const DIFFICULTY = {
-  easy: { name: 'Easy', skill: [0.05, 0.25], mult: 0.7 },
-  normal: { name: 'Normal', skill: [0.25, 0.55], mult: 1 },
-  hard: { name: 'Hard', skill: [0.6, 0.9], mult: 1.6 },
+  easy: { name: 'Easy', skill: [0, 0.12], ease: 0.06, mult: 0.7, note: 'Slow bots that hit softly. Your swings are easy to land.' },
+  normal: { name: 'Normal', skill: [0.08, 0.28], ease: 0.35, mult: 1, note: 'Bots put up a fight, with a little help for you.' },
+  hard: { name: 'Hard', skill: [0.35, 0.65], ease: 0.75, mult: 1.6, note: 'Quick bots that hit nearly as hard as you do.' },
 };
+// Who you meet in a match. sk() gives the skill of each bot.
+export function lineup(k, sk, me, ease = null) {
+  const m = MODES[k];
+  if (m.waves) {
+    const base = sk(), waveSpecs = Array.from({ length: m.waves }, (_, i) => pickBot(Math.max(0, Math.min(1, base * (0.5 + i * 0.11) - 0.06 + i * 0.015))));
+    return { fighters: [me, waveSpecs[0]], waveSpecs, skill: base };
+  }
+  if (m.boss) { const b = pickBoss(sk(), null, Math.random, ease); return { fighters: [me, b], waveSpecs: null, skill: b.skill }; }
+  const n = m.bots || 1, bots = Array.from({ length: n }, () => pickBot(n > 1 ? sk() * 0.8 : sk()));
+  return { fighters: [me, ...bots], waveSpecs: null, skill: bots.reduce((s, b) => s + b.skill, 0) / n };
+}
 export const BASE_WIN = 30;
 
 // ---------------------------------------------------------------- ranks
@@ -181,12 +207,13 @@ export function rankOf(rp) {
   return { tier, div, label: `${TIERS[tier].name} ${['III', 'II', 'I'][div]}`, color: TIERS[tier].color, dark: TIERS[tier].dark, into: rp - index * DIV_RP, need: DIV_RP, index };
 }
 // Skill of the bots you meet at this rank.
+const rankedMid = t => 0.04 + 0.9 * Math.pow(t, 1.35);
 export function rankedSkill(rp, rng = Math.random) {
-  const t = Math.min(1, rp / PRO_RP);
-  return Math.max(0.03, Math.min(1, 0.06 + t * 0.88 + (rng() - 0.5) * 0.16));
+  return Math.max(0, Math.min(1, rankedMid(Math.min(1, rp / PRO_RP)) + (rng() - 0.5) * 0.14));
 }
+export const rankedEase = rp => easeAt(0.1 + 1.05 * rp / PRO_RP); // next to none left from Master up
 export function rankedDelta(rp, won, botSkill, streak) {
-  const t = Math.min(1, rp / PRO_RP), diff = botSkill - (0.06 + t * 0.88);
-  if (won) return Math.round(30 - t * 8 + diff * 60 + (streak >= 3 ? 5 : 0));
-  return -Math.round(Math.max(6, 10 + t * 13 - diff * 50));
+  const t = Math.min(1, rp / PRO_RP), diff = botSkill - rankedMid(t);
+  if (won) return Math.round(32 - t * 10 + diff * 60 + (streak >= 3 ? 5 : 0));
+  return -Math.round(Math.max(4, 6 + t * 17 - diff * 50));
 }

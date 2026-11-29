@@ -10,7 +10,7 @@ import { FriendLink } from './net.js';
 import { LOCKER } from './rewards.js';
 import { Music } from './music.js';
 import { Chatter, Hype } from './chatter.js';
-import { MODES, DIFFICULTY, BOT_TYPES, TWISTS, pickBot, pickBoss, rankedSkill } from './data.js';
+import { MODES, DIFFICULTY, BOT_TYPES, TWISTS, pickBot, lineup, easeAt, rankedSkill, rankedEase } from './data.js';
 
 const TICK = 1 / 20;
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
@@ -74,35 +74,22 @@ class App {
   playCasual(k, want) {
     if (!this.save.owns(k)) return;
     if (!want) want = k === 'classic' ? 'flat' : 'any';
-    const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, sk = () => a + Math.random() * (b - a);
-    const { fighters, waveSpecs, skill } = this.lineup(k, sk);
+    const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, off = 0.12 * this.save.d.slump; // a losing run makes the bots ease off
+    const sk = () => (a + Math.random() * (b - a)) * (1 - off), ease = easeAt(DIFFICULTY[diff].ease - off);
+    const { fighters, waveSpecs, skill } = lineup(k, sk, this.me(), ease);
     let rival = null;
     if (!MODES[k].waves && !MODES[k].bots && !MODES[k].boss && this.save.d.rivals.length && Math.random() < 0.4) { // an old rival shows up
-      rival = pickOf(this.save.d.rivals); fighters[1] = { kind: 'bot', type: BOT_TYPES[rival.type] ? rival.type : 'strafer', name: rival.name, skill: Math.max(rival.skill, skill * 0.9) };
+      rival = pickOf(this.save.d.rivals); fighters[1] = { kind: 'bot', type: BOT_TYPES[rival.type] ? rival.type : 'strafer', name: rival.name, skill: Math.max(a, Math.min(b, rival.skill)) * (1 - off) };
       this.ui.toast(`Your rival is back: ${rival.name}`);
     }
-    this.begin({ kind: 'casual', mode: k, want, diff, skill: fighters[1].skill, rival: rival && rival.name }, { mode: k, map: this.rollMap(k, want), fighters, waveSpecs });
+    this.begin({ kind: 'casual', mode: k, want, diff, skill: fighters[1].skill, rival: rival && rival.name }, { mode: k, map: this.rollMap(k, want), fighters, waveSpecs, ease });
   }
   playRanked(k) {
     if (!this.save.d.ranked || !this.save.owns(k)) return;
     const rp = this.save.rank(k).rp;
-    const { fighters, waveSpecs, skill } = this.lineup(k, () => rankedSkill(rp));
+    const ease = rankedEase(rp), { fighters, waveSpecs, skill } = lineup(k, () => rankedSkill(rp), this.me(), ease);
     this.save.startRanked(k, skill);
-    this.begin({ kind: 'ranked', mode: k, skill }, { mode: k, map: this.rollMap(k), fighters, waveSpecs, ranked: true });
-  }
-  lineup(k, sk) {
-    const m = MODES[k], bots = [];
-    let waveSpecs = null;
-    if (m.waves) {
-      const base = sk();
-      waveSpecs = Array.from({ length: m.waves }, (_, i) => pickBot(Math.max(0.02, Math.min(1, base * (0.55 + i * 0.16) - 0.06 + i * 0.02))));
-      bots.push(waveSpecs[0]);
-      return { fighters: [this.me(), ...bots], waveSpecs, skill: base };
-    }
-    if (m.boss) { const b = pickBoss(sk()); return { fighters: [this.me(), b], waveSpecs, skill: b.skill }; }
-    const n = m.bots || 1;
-    for (let i = 0; i < n; i++) bots.push(pickBot(n > 1 ? sk() * 0.8 : sk()));
-    return { fighters: [this.me(), ...bots], waveSpecs, skill: bots.reduce((s, b) => s + b.skill, 0) / n };
+    this.begin({ kind: 'ranked', mode: k, skill }, { mode: k, map: this.rollMap(k), fighters, waveSpecs, ease, ranked: true });
   }
   playTraining() {
     const bot = pickBot(0.3, Math.random, 'strafer'); bot.name = 'Training bot'; bot.color = '#8fc95a'; bot.accent = '#f1ffd9'; bot.crest = 'leaf';
@@ -125,6 +112,8 @@ class App {
     const flawless = won && m.mode.first > 1 && m.scores[1 - m.idx(m.me)] === 0;
     if (run.kind === 'ranked') rank = this.save.rankedResult(run.mode, won, run.skill, draw);
     award = this.save.award({ mode: run.mode, won, draw, ranked: run.kind === 'ranked', friend: run.kind === 'friend', difficulty: run.diff || 'normal', flawless, botSkill: run.skill || 0, style: won ? this.hype.style : 0, revenge: won && !!run.rival });
+    const softer = run.kind === 'casual' && !won && !draw && this.save.d.slump < 4;
+    if (run.kind === 'casual' && !draw) this.save.ran(won);
     const duel = run.kind !== 'friend' && m.fighters.filter(f => !f.minion).length === 2 && !m.boss && m.modeKey !== 'gauntlet', st = m.me.stats;
     if (duel && won && run.rival) this.save.dropRival(run.rival);
     if (duel && !won && !draw) this.save.addRival(other);
@@ -133,7 +122,7 @@ class App {
     if (got.length) this.sound.ui('unlock');
     if (rank && rank.to.index > rank.from.index) this.sound.ui('rankup');
     const who = m.boss ? `Against ${m.boss.name}` : m.modeKey === 'rumble' ? 'Against four bots' : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
-    this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, style: this.hype.summary(), title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
+    this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, style: this.hype.summary(), softer, title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
     const keep = this.match; setTimeout(() => { if (this.match === keep && !this.playing) this.attract(); }, 250);
   }
   leave() {

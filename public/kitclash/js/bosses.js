@@ -10,7 +10,7 @@ export class BossBrain {
   constructor(f, match) { this.f = f; this.m = match; this.kind = f.boss; this.info = BOSSES[f.boss]; this.reset(); }
   reset() { this.st = 'walk'; this.t = 0; this.cd = 40; this.swipeCd = 20; this.hops = 0; this.strafe = 1; this.enraged = false; this.summonCd = 60; this.last = null; }
   get d() { return this.f.skill; }
-  get pace() { return (1.3 - this.d * 0.5) * (this.enraged ? 0.68 : 1); } // waiting times are multiplied by this
+  get pace() { return (1.3 - this.d * 0.5 + (this.m.ease ? 0.35 * this.m.ease.slow : 0)) * (this.enraged ? 0.68 : 1); } // waiting times are multiplied by this
   dmg(v) { return v; }
 
   think() {
