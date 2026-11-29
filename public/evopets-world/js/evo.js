@@ -5,9 +5,16 @@ import { U, NOISE, surf, phone } from './gfx.js';
 import { project, furGeo } from './anatomy.js';
 
 export const MARK = { veins: 1, stars: 2, flame: 3, runes: 4, bolts: 5, swirls: 6, waves: 7, cracks: 8, moons: 9 };
-export const AURA_K = [0, 0.4, 0.55, 0.7, 0.85, 1.0, 1.3], AURA_R = [0, 0.055, 0.075, 0.095, 0.12, 0.145, 0.19], LIGHT_K = [0, 0.9, 1.6, 2.4, 3.4, 4.6, 9], MARK_K = [0, 0, 0.75, 1, 1.2, 1.4, 1.5];
+export const AURA_K = [0, 0.4, 0.55, 0.7, 0.85, 1.0, 1.0], AURA_R = [0, 0.055, 0.075, 0.095, 0.12, 0.145, 0.19], LIGHT_K = [0, 0.9, 1.6, 2.4, 3.4, 4.6, 9], MARK_K = [0, 0, 0.75, 1, 1.2, 1.4, 0.55];
 const C = c => new T.Color(c), sat = (c, k) => c.offsetHSL(0, k, -k * 0.4), WHITE = C('#ffffff');
 export const auraColor = (evo, stage) => C(evo.aura).lerp(WHITE, stage >= 7 ? 0.62 : 0);
+// The aura takes its colour from the fur the pet has right now, so a new colour at the salon means a new aura.
+const HUES = [[14, 'Ruby'], [38, 'Amber'], [64, 'Golden'], [165, 'Emerald'], [200, 'Aqua'], [250, 'Sapphire'], [292, 'Violet'], [345, 'Rose'], [361, 'Ruby']];
+export function furAura(fur) {
+  const q = { h: 0, s: 0, l: 0 }; C(fur).getHSL(q, T.SRGBColorSpace); const deg = q.h * 360, chroma = q.s * (1 - Math.abs(2 * q.l - 1));
+  if (chroma < 0.17) return q.l > 0.72 ? { color: '#f2f5ff', name: 'Pearl' } : q.l < 0.3 ? { color: '#8f7fe0', name: 'Midnight' } : { color: '#bfd2ea', name: 'Silver' };
+  const c = new T.Color().setHSL(q.h, Math.max(0.78, Math.min(1, q.s + 0.3)), 0.6, T.SRGBColorSpace); return { color: '#' + c.getHexString(), name: HUES.find(x => deg <= x[0])[1] };
+}
 U.px = U.px || { value: 900 };
 
 // ---- aura: thin shells of rising light around the whole body -----------------------------
@@ -79,6 +86,7 @@ export function naturalHorns(kind, H, stage, put, add, mt) {
     if (kind === 'goat') add(horn(q([0, -0.02, 0], [0.02, 0.12, -0.03], [0.05, 0.24, -0.13], [0.07, 0.27, -0.28]), 0.034 * k, 0.006, m, { ridge: 70 }));
     if (kind === 'cow') add(horn(q([0.02, -0.03, 0], [0.12, 0.0, 0.02], [0.17, 0.09, 0.05], [0.15, 0.17, 0.07]), 0.034 * k, 0.005, m));
     if (kind === 'antler') antler(add, q, k, m, stage >= 5 ? 3 : 2);
+    if (kind === 'ossicone') { add(horn(q([0, -0.02, 0], [0.01, 0.08, -0.02], [0.015, 0.15, -0.05]), 0.03 * k, 0.026 * k, m, { n: 8 })); add(at(ball(0.036 * k, '#2b201a', 0, 0, 0), p[0] + s * 0.015 * k, p[1] + 0.155 * k, p[2] - 0.05 * k)); }
   }
 }
 function antler(add, q, k, m, tines, r = 0.02) { add(horn(q([0, -0.02, 0], [0.06, 0.16, -0.06], [0.16, 0.34, -0.05], [0.15, 0.54, 0.06]), r * k, 0.006, m)); const T1 = [[[0.04, 0.12, -0.05], [0.06, 0.2, 0.06], [0.05, 0.27, 0.12]], [[0.12, 0.28, -0.06], [0.2, 0.36, 0.03], [0.22, 0.46, 0.08]], [[0.16, 0.36, -0.05], [0.2, 0.44, -0.12], [0.2, 0.54, -0.16]], [[0.16, 0.45, 0.0], [0.24, 0.52, 0.02], [0.3, 0.62, 0.04]], [[0.09, 0.22, -0.06], [0.14, 0.26, -0.14], [0.16, 0.34, -0.2]]]; for (const t of T1.slice(0, tines)) add(horn(q(...t), r * 0.75 * k, 0.005, m, { n: 8, sides: 6 })); }
@@ -110,8 +118,8 @@ export function buildEvo(p, b, A, d, evo, wings) {
   dim = d.stage >= 7 ? 0.5 : d.stage === 6 ? 0.75 : 1;
   const st = d.stage, K = kitOf(evo, st), k = [0, 0, 0, 0.72, 0.86, 1, 1.15][st - 1] || 0, col = auraColor(evo, st), c = '#' + col.getHexString(), c0 = evo.aura, B = p.bones, hd = A.hd, H = A.H, head = B.head, rest = n => A.B.find(q => q.n === n).p, loc = (n, q) => { const r = rest(n); return [q[0] - r[0], q[1] - r[1], q[2] - r[2]]; }, put = (n, q, o) => { o.position.set(...loc(n, q)); B[n].add(o); return o; };
   const moving = [], out = { moving, orbit: null, ruff: 0, gal: 0, tip: 0 }, cm = crystal(c0, st >= 7 ? 1.05 : 0.85), full = !p.thumb;
-  if (K.mane) { out.ruff = +K.mane; out.tip = st >= 7 ? 0.9 : 0.45; }
-  if (K.galaxy) out.gal = st >= 7 ? 1 : st === 6 ? 0.75 : 0.5;
+  if (K.mane) { out.ruff = st >= 7 ? +K.mane * 0.16 : +K.mane; out.tip = st >= 7 ? 0.6 : 0.45; } // at Evo the breed's own coat should show
+  if (K.galaxy) out.gal = st >= 7 ? 0.3 : st === 6 ? 0.75 : 0.5;
   if (K.brow) { const q = project(A.P, [0, hd[1] + H * 0.46, hd[2] + H * 0.95], 0.006); if (K.brow === 'moon') put('head', q, rot(crescent(0.04 * H / 0.17, 0.012, glow(c0, 1.5), 0, 0, 0), -0.55, 0, -Math.PI / 2 + 0.3)); else { put('head', q, rot(gem(cm, H * 0.13, H * 0.22, H * 0.1, 0, 0, 0), -0.5, 0, 0)); } if (full) put('head', [q[0], q[1], q[2] + 0.03], glowDot(c0, H * 0.75)); }
   if (K.horns) {
     const at2 = v => { const q = project(A.P, [v[0], hd[1] + v[1], hd[2] + v[2]], -0.01); return loc('head', q); }, add = m => head.add(m), e = k * H / 0.16, kind = K.horns;
@@ -171,9 +179,9 @@ export function buildAura(p, b, A, d, evo, bind) {
   const st = d.stage, rad = d.rad ? 0.35 : 0, k = Math.max(AURA_K[st - 1], rad); if (!k) return null;
   const c1 = auraColor(evo, st), c2 = c1.clone().lerp(WHITE, st >= 7 ? 0.8 : 0.25), u = { uTime: U.time, uBase: { value: A.fur * 0.55 + 0.004 }, uR: { value: AURA_R[st - 1] || 0.05 }, uUp: { value: (AURA_R[st - 1] || 0.05) * 1.7 }, uC1: { value: sat(c1.clone(), st >= 7 ? 0 : 0.15).multiplyScalar(st >= 7 ? 1.5 : 1.35) }, uC2: { value: c2.multiplyScalar(st >= 7 ? 2 : 1.5) }, uAK: { value: 0 } }, n = p.lod ? (st >= 7 ? 4 : 3) : phone ? 4 : Math.min(8, 3 + st);
   const g = new T.Group(); p.bob.add(g); const m = new T.SkinnedMesh(furGeo(b, n), auraMaterial(u)); bind(m); m.castShadow = m.receiveShadow = false; m.renderOrder = 3;
-  const hgt = A.hd[1] + A.H, sp = new T.Sprite(softMat(c1, st >= 7 ? 0.42 : 0.08 + k * 0.14)); sp.position.y = hgt * 0.48; sp.scale.setScalar(hgt * (st >= 7 ? 2.7 : 2.0)); sp.raycast = () => {}; g.add(sp);
+  const hgt = A.hd[1] + A.H, sp = new T.Sprite(softMat(c1, st >= 7 ? 0.34 : 0.08 + k * 0.14)); sp.position.y = hgt * 0.48; sp.scale.setScalar(hgt * (st >= 7 ? 2.7 : 2.0)); sp.raycast = () => {}; g.add(sp);
   let ring_ = null;
-  if (!p.thumb && st >= 3) { const mt = motes((p.lod ? 0.5 : 1) * [0, 0, 12, 18, 26, 36, 64][st - 1] | 0, c1, '#ffffff', Math.max(0.42, A.BL * 0.6), hgt * 1.15, st >= 7 ? 0.05 : 0.036); g.add(mt); }
+  let mt = null, stars = null; if (!p.thumb && st >= 2) { mt = motes((p.lod ? 0.6 : 1) * [0, 24, 34, 44, 56, 70, 100][st - 1] | 0, c1, '#ffffff', Math.max(0.42, A.BL * 0.6), hgt * 1.15, st >= 7 ? 0.05 : 0.036); g.add(mt); stars = new T.Group(); stars.position.y = hgt * 0.62; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, r = Math.max(0.5, A.BL * 0.72), o = grp(star(0.05, 0.014, glow('#ffe9a8', 2), 0, 0, 0), glowDot('#ffe9a8', 0.2)); o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); o.visible = false; stars.add(o); } g.add(stars); }
   if (!p.thumb && st >= 5) { ring_ = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: st >= 6 ? runeTex() : softTex, color: c1.clone().multiplyScalar(st >= 7 ? 1.4 : 1), transparent: true, opacity: st >= 7 ? 0.75 : 0.45, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 })); ring_.rotation.x = -Math.PI / 2; ring_.position.y = 0.025; ring_.scale.setScalar(Math.max(1.2, A.BL * 1.9) * (st >= 7 ? 1.15 : 1)); ring_.renderOrder = 1; ring_.raycast = () => {}; p.root.add(ring_); }
-  return { u, k: k * 2.6 / n, sprite: sp, so: sp.material.opacity, ring: ring_, color: c1, stage: st };
+  return { u, k: k * 2.6 / n, sprite: sp, so: sp.material.opacity, ring: ring_, color: c1, stage: st, motes: mt, stars, c1: u.uC1.value.clone(), rose: C('#ff7ab0').multiplyScalar(1.5), up: u.uUp.value, r: u.uR.value };
 }

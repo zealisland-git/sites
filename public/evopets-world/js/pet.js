@@ -1,16 +1,17 @@
 // The pet: a skinned body with strand fur, real eyes, and natural movement.
 import T from './three.js';
 import { SPECIES, PATTERNS, STYLES, WEAR } from './data.js';
+import { BREEDS, breedsOf } from './breeds.js';
 import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, rot, sc, ring, mat, glow, damp, dispose, canvasTex, rng } from './build.js';
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
-import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor } from './evo.js';
+import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor, furAura } from './evo.js';
 
 const SIZE = [0.72, 0.84, 0.95, 1.04, 1.13, 1.18];
-export const bulk = (sp, stage) => (stage >= 7 ? Math.max(1.38, Math.min(2.4, 1.92 / tall(sp))) : SIZE[stage - 1]);
+export const bulk = (sp, stage, breed) => (stage >= 7 ? Math.max(1.3, Math.min(2.3, 1.92 / tall(sp, breed))) : SIZE[stage - 1]);
 export const freshLook = species => { const s = SPECIES[species]; return { fur: s.fur, belly: s.belly, accent: s.accent, eyes: s.eyes, pattern: 'none', style: 'none' }; };
-// the new coat a pet gets when it becomes Evo
-export const evoLook = species => { const l = SPECIES[species].evo.look; return { ...freshLook(species), ...l }; };
+// the new coat a pet gets when it becomes Evo, from the breed it turned into
+export const evoLook = (species, breed) => { const b = BREEDS[species][breed] || Object.values(BREEDS[species])[0], [fur, belly, accent, eyes] = b[2]; return { fur, belly, accent, eyes, pattern: b[3] || 'none', style: 'none' }; };
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 
 // Make any pet description safe to draw (also used for other players' pets).
@@ -21,6 +22,8 @@ export function cleanPet(d) {
   return {
     species, wear,
     stage: Math.max(1, Math.min(7, Math.round(+d.stage || 1))), rad: !!d.rad,
+    breed: +d.stage >= 7 ? (Object.hasOwn(BREEDS[species], d.breed) ? d.breed : breedsOf(species)[0]) : '',
+    ...(Array.isArray(d.au) ? { au: [0, 1, 2].map(i => Math.max(0, Math.min(4, Math.round(+d.au[i] || 0)))) } : {}),
     look: {
       fur: hex(l.fur, base.fur), belly: hex(l.belly, base.belly), accent: hex(l.accent, base.accent), eyes: hex(l.eyes, base.eyes),
       pattern: Object.hasOwn(PATTERNS, l.pattern) ? l.pattern : 'none', style: Object.hasOwn(STYLES, l.style) ? l.style : 'none',
@@ -73,7 +76,7 @@ function featherWing(s, c1, c2, k, glowC) {
 }
 
 // ---- fur shader ----------------------------------------------------------------------
-const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3 };
+const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3, zebra: 7, cheetah: 4, giraffe: 5, snowleopard: 6 };
 function furMaterial(u, kind) {
   const scales = kind === 'scales', hide = kind === 'hide', bare = scales || hide, m = new T.MeshStandardMaterial({ roughness: bare ? 0.5 : 0.82, envMapIntensity: 0.9 }); m.alphaToCoverage = false;
   m.onBeforeCompile = s => {
@@ -118,6 +121,10 @@ function furMaterial(u, kind) {
       if (uCoat == 1) { float bd = sin(vR.z * 21. + (vn(vR * vec3(5., 7., 5.)) - .5) * 7.); float hd = sin(hq.y * 17. + abs(hq.x) * 5. + (pn - .7) * 2.5); float st = length(hq) < 1.3 ? hd * step(.2, abs(hq.y) + abs(hq.x) * .55) * step(hq.z, .95) : vR.y < uLeg * .7 ? sin(vR.y * 46. + (pn - .7) * 4.) : bd; ac = max(ac, smoothstep(.45, .75, st) * (1. - vM.x * .55)); }
       if (uCoat == 2) ac = max(ac, smoothstep(.62, .66, vn(vR * 2.9 + 11.) + vn(vR * 9.) * .1) * (1. - vM.x) * step(1., length(hq) + .2));
       if (uCoat == 3) { vec3 q = vR * 13.; fc = mix(fc, uBelly, step(.55, h31(floor(q))) * smoothstep(.3, .16, length(fract(q) - .5)) * step(uLeg * .95, vR.y) * step(1.3, length(hq)) * (1. - vM.x)); }
+      if (uCoat == 4) { vec3 q = vR * vec3(17., 19., 19.); ac = max(ac, step(.42, h31(floor(q))) * smoothstep(.34, .24, length(fract(q) - .5 + (h33(floor(q)) - .5) * .25)) * (1. - vM.x * .9)); }
+      if (uCoat == 5) { vec3 q = vR * 6.2, fq = floor(q); float d1 = 9., d2 = 9.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) { vec3 g = vec3(float(i), float(j), float(k)); float dd = length(g + .5 + (h33(fq + g) - .5) * .7 - fract(q)); if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd; } ac = max(ac, smoothstep(.07, .13, d2 - d1 + (pn - .75) * .03) * (1. - vM.x) * (length(hq) < 1.2 ? .55 : 1.) * smoothstep(uLeg * .22, uLeg * .4, vR.y)); }
+      if (uCoat == 6) { vec3 q = vR * vec3(11., 12., 12.); vec3 jc = fract(q) - .5 + (h33(floor(q)) - .5) * .3; float rl = length(jc), an = atan(jc.y, jc.z); float ringd = smoothstep(.07, .03, abs(rl - .27)) * step(.15, fract(an * .7 + h31(floor(q)))); float dot0 = step(.75, h31(floor(q) + 7.)) * smoothstep(.2, .13, rl); ac = max(ac, (length(hq) < 1.25 ? smoothstep(.3, .22, length(fract(vR * 24.) - .5)) * step(.5, h31(floor(vR * 24.))) : max(ringd, dot0)) * (1. - vM.x * .85)); fc = mix(fc, fc * .82, smoothstep(.24, .2, rl) * (1. - vM.x) * step(1.25, length(hq))); }
+      if (uCoat == 7) { float w = (vn(vR * vec3(4., 6., 4.)) - .5) * 2.6; float bd = sin(vR.z * 40. + vR.y * 5. * sign(vR.z) + w * 1.6), hd = sin(hq.y * 15. - hq.z * 5. + abs(hq.x) * 4. + w), lg = sin(vR.y * 58. + w); float st = length(hq) < 1.45 ? hd * step(hq.z, 1.5) : vR.y < uLeg * .82 ? lg : bd; ac = max(ac, smoothstep(-.05, .22, st) * (1. - vM.x * .9)); }
       if (uPat == 1) ac = max(ac, smoothstep(.62, .5, length((hq - uEyeR) * vec3(1., .9, .7)) + (pn - .75) * .12));
       if (uPat == 2) { float sn = vn(vR * 6.2 + 4.); ac = max(ac, smoothstep(.62, .68, sn)); }
       if (uPat == 3) { float st = sin(vR.z * 30. + (vn(vR * 6.) - .5) * 5. + abs(vR.x) * 6.); float hd = sin(hq.x * 13. + (pn - .7) * 2.); ac = max(ac, smoothstep(.25, .6, length(hq) < 1.25 ? hd * step(.25, hq.y) : st) * (1. - vM.x) * .9); }
@@ -190,22 +197,23 @@ export class Pet {
     this.root = new T.Group(); this.lod = lod; this.thumb = !!o.thumb; this.plain = !!o.plain; this.fit = this.fitTo = 1; this.surge = 0; this.burn = 0;
     if (o.light) { this.light = new T.PointLight('#ffffff', 0, 7, 1.7); this.root.add(this.light); }
     this.t = Math.random() * 10; this.speed = 0; this.sit = 0; this.lie = 0; this.pose = 'stand'; this.ph = Math.random() * 6;
-    this.joy = 0; this.sad = 0; this.blink = 1 + Math.random() * 3; this.hop = 0; this.chew = 0; this.look = 0; this.lookTo = 0; this.nod = 0; this.nodTo = 0; this.spin = 0; this.shake = 0; this.lean = 0; this.mud = 0; this.wet = 0; this.drowsy = 0; this.earT = 0; this.roar = 0;
+    this.joy = 0; this.sad = 0; this.blink = 1 + Math.random() * 3; this.hop = 0; this.chew = 0; this.look = 0; this.lookTo = 0; this.nod = 0; this.nodTo = 0; this.spin = 0; this.shake = 0; this.lean = 0; this.mud = 0; this.wet = 0; this.drowsy = 0; this.earT = 0; this.roar = 0; this.paw = 0; this.bow = 0; this.pawK = 0; this.bowK = 0;
     this.set(d);
   }
   set(d) { this.d = d; this.build(); }
-  get bulk() { return bulk(this.d.species, this.d.stage); }
-  get size() { return this.bulk * tall(this.d.species) * this.fit; } // how tall it looks, for cameras and furniture
+  get bulk() { return bulk(this.d.species, this.d.stage, this.d.breed); }
+  get size() { return this.bulk * tall(this.d.species, this.d.stage >= 7 ? this.d.breed : '') * this.fit; } // how tall it looks, for cameras and furniture
 
   build() {
     if (this.bob) { dispose(this.bob); this.skel.dispose(); this.root.remove(this.bob); if (this.aura?.ring) { this.root.remove(this.aura.ring); this.aura.ring.geometry.dispose(); this.aura.ring.material.dispose(); } }
-    const d = this.d, sp = d.species, Lk = d.look, W = d.wear || {}, b = this.b = body(sp, d.stage, this.lod), A = b.A, S = this.S = A.S, st = d.stage, evo = SPECIES[sp].evo, bob = this.bob = new T.Group(); this.root.add(bob);
+    const d = this.d, sp = d.species; if (d.au) this.mood(d.au[0] / 4, d.au[1] / 4, d.au[2] / 4);
+    const Lk = d.look, W = d.wear || {}, b = this.b = body(sp, d.stage, this.lod, d.breed), A = b.A, S = this.S = A.S, st = d.stage, evo = this.evo = { ...SPECIES[sp].evo, aura: furAura(Lk.fur).color }, bob = this.bob = new T.Group(); this.root.add(bob);
     this.A = A; this.bones = {}; this.flaps = []; const list = A.B.map(q => { const n = new T.Bone(); this.bones[q.n] = n; return n; });
     A.B.forEach((q, i) => { const par = q.par && A.B.find(x => x.n === q.par); list[i].position.set(q.p[0] - (par ? par.p[0] : 0), q.p[1] - (par ? par.p[1] : 0), q.p[2] - (par ? par.p[2] : 0)); list[i].userData.rest = list[i].position.clone(); (par ? this.bones[q.par] : bob).add(list[i]); });
     bob.updateMatrixWorld(true); this.skel = new T.Skeleton(list, A.B.map(q => new T.Matrix4().makeTranslation(-q.p[0], -q.p[1], -q.p[2])));
     const bare = S.skin !== 'fur', scales = S.skin === 'scales', clothOn = !!CLOTHES[W.body] && !A.bird, cl = new T.Vector4(A.hz + (W.body === 'tutu' ? A.BL * 0.3 : A.BL * 0.12), A.cz + A.cr * 0.62, A.leg * 0.72, clothOn ? 1 : 0), auC = auraColor(evo, st), furL = A.fur * (st === 6 ? 1.15 : 1);
     const eR = b.eyes[1].p; this.u = { uFur: { value: C(Lk.fur) }, uBelly: { value: C(Lk.belly) }, uAcc: { value: C(Lk.accent) }, uPink: { value: C(scales ? Lk.belly : S.skin === 'hide' ? '#b08a84' : '#d8b0a4') }, uLen: { value: furL }, uTime: U.time, uMove: { value: 0 }, uCloth: { value: cl }, uStyle: { value: W.head && !['phones', 'flowers', 'crown'].includes(W.head) ? 0 : STY[Lk.style] || 0 }, uHead: { value: new T.Vector3(...A.hd) }, uH: { value: A.H }, uDens: { value: (this.lod ? 120 : 185) * (A.hd[1] > 1.3 ? 0.85 : 1) }, uMud: { value: 0 }, uWetFur: { value: 0 }, uLeg: { value: A.leg }, uPat: { value: PAT[Lk.pattern] || 0 }, uEyeR: { value: new T.Vector3((eR[0] - A.hd[0]) / A.H, (eR[1] - A.hd[1]) / A.H, (eR[2] - A.hd[2]) / A.H) }, uSunCol: U.sunCol,
-      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0 } };
+      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
     const layers = bare ? 1 : this.lod ? 10 : phone ? 14 : 26, fm = furMaterial(this.u, S.skin), fur = new T.SkinnedMesh(furGeo(b, layers), fm), bind = m => { m.bind(this.skel, new T.Matrix4()); m.frustumCulled = false; m.raycast = () => {}; bob.add(m); return m; };
     fur.receiveShadow = true; bind(fur); this.fur = fur;
     const sh = new T.SkinnedMesh(b.g, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; bind(sh);
@@ -229,15 +237,17 @@ export class Pet {
     b.eyes.forEach(({ p, d }, i) => {
       const g = new T.Group(), q = loc(p), o = [d[0] * 0.62, d[1] * 0.35, d[2] + 0.45]; g.position.set(q[0] - d[0] * er * 0.76, q[1] - d[1] * er * 0.76, q[2] - d[2] * er * 0.76); H.add(g); g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...o).normalize()); g.scale.setScalar(er);
       const eb = new T.Mesh(ball0, eyeM); g.add(eb); this.eyeG.push(eb);
-      const up = new T.Mesh(half, lidM), lo = new T.Mesh(half, lidM); lo.rotation.x = Math.PI; const U1 = new T.Group(), L1 = new T.Group(); U1.add(up); L1.add(lo); g.add(U1, L1); this.lids.push([U1, L1]); const tilt = (i ? -1 : 1) * (['fox', 'cat', 'wolf', 'tiger', 'lion'].includes(sp) ? 0.22 : 0.08) * (st >= 7 ? 1.6 : 1); U1.rotation.z = L1.rotation.z = tilt; U1.rotation.order = L1.rotation.order = 'ZXY';
+      const up = new T.Mesh(half, lidM), lo = new T.Mesh(half, lidM); lo.rotation.x = Math.PI; const U1 = new T.Group(), L1 = new T.Group(); U1.add(up); L1.add(lo); g.add(U1, L1); this.lids.push([U1, L1]); const tilt = (i ? -1 : 1) * (['fox', 'cat', 'wolf', 'tiger', 'lion', 'cheetah', 'snowleopard'].includes(sp) ? 0.22 : 0.08) * (st >= 7 ? 1.6 : 1); U1.rotation.z = L1.rotation.z = tilt; U1.rotation.order = L1.rotation.order = 'ZXY';
       const rg = new T.Mesh(new T.TorusGeometry(0.8, 0.13, 8, 30), rim); rg.scale.set(1.08, 0.84, 1); rg.position.z = 0.6; rg.rotation.z = tilt; g.add(rg); this.rims.push(rg);
       if (st >= 7 && !this.thumb) { const s = new T.Sprite(new T.SpriteMaterial({ map: softTex, color: auC, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, fog: false })); s.position.z = 1.2; s.scale.setScalar(4.2); s.raycast = () => {}; g.add(s); }
     });
     if (A.bird) { // beak
-      const [r0, t1] = A.beak.map(loc), bm = surf('grain', mute(Lk.accent, 1, 0.85), { roughness: 0.35, bump: 0.004, scale: 3 }), dk = surf('grain', '#2a2420', { roughness: 0.4, bump: 0.004 }); for (const [y, m, k] of [[0.018, dk, 1], [-0.016, bm, 0.85]]) H.add(horn([[r0[0], r0[1] + y, r0[2]], [0, (r0[1] + t1[1]) / 2 + y * 0.8 + 0.008, (r0[2] + t1[2]) / 2], [t1[0], t1[1] + y * 0.2, t1[2]]], A.s1 * 0.8 * k, 0.006, m, { n: 12, sides: 12 })); return;
+      const [r0, t1] = A.beak.map(loc), bm = surf('grain', mute(Lk.accent, 1, 0.85), { roughness: 0.35, bump: 0.004, scale: 3 }), dk = surf('grain', '#2a2420', { roughness: 0.4, bump: 0.004 }); if (S.crestUp) { const q = loc(project(A.P, [0, hd[1] + A.H * 0.9, hd[2]], -0.01)), cm = surf('fabric', mute(Lk.accent, 1, 1), { scale: 5, roughness: 0.8 }); for (let i = -2; i <= 2; i++) H.add(horn([[q[0] + i * 0.014, q[1] - 0.01, q[2]], [q[0] + i * 0.035, q[1] + A.H * 0.5, q[2] - A.H * 0.35], [q[0] + i * 0.06, q[1] + A.H * (0.75 - Math.abs(i) * 0.12), q[2] - A.H * 0.95]], 0.014, 0.004, cm, { n: 8, sides: 6 })); }
+      if (S.bill) { for (const [y, k] of [[0.012, 1], [-0.012, 0.9]]) { const m = new T.Mesh(new T.SphereGeometry(1, 20, 14), y > 0 ? bm : surf('grain', '#' + new T.Color(Lk.accent).multiplyScalar(0.8).getHexString(), { roughness: 0.4, bump: 0.004 })); m.scale.set(A.s1 * 1.15 * k, 0.017, (t1[2] - r0[2]) * 0.62 * k); m.position.set(0, (r0[1] + t1[1]) / 2 + y, (r0[2] + t1[2]) / 2 + 0.02); m.rotation.x = -0.06 - y * 6; m.castShadow = true; H.add(m); } return; }
+      for (const [y, m, k] of [[0.018, dk, 1], [-0.016, bm, 0.85]]) H.add(horn([[r0[0], r0[1] + y, r0[2]], [0, (r0[1] + t1[1]) / 2 + y * 0.8 + 0.008, (r0[2] + t1[2]) / 2], [t1[0], t1[1] + y * 0.2, t1[2]]], A.s1 * 0.8 * k, 0.006, sp === 'penguin' || sp === 'owl' ? m : bm, { n: 12, sides: 12 })); return;
     }
     // nose, nostrils, mouth
-    const nc = loc(b.nose), k = A.s2, small = kind === 'small', none = kind === 'none' || kind === 'snout' || kind === 'hoof', noseM = new T.MeshPhysicalMaterial({ color: small ? (S.hoof ? '#4a3a36' : '#a86a66') : kind === 'pig' ? C(Lk.accent).lerp(C('#d88a80'), 0.4) : kind === 'cow' ? '#c98f86' : kind === 'snout' || kind === 'none' ? C(Lk.fur).multiplyScalar(0.5) : '#1c1716', roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 });
+    const nc = loc(b.nose), k = A.s2, small = kind === 'small', none = kind === 'none' || kind === 'snout' || kind === 'hoof' || kind === 'wide', noseM = new T.MeshPhysicalMaterial({ color: small ? (S.hoof ? '#4a3a36' : '#a86a66') : kind === 'pig' ? C(Lk.accent).lerp(C('#d88a80'), 0.4) : kind === 'cow' ? '#c98f86' : kind === 'snout' || kind === 'none' ? C(Lk.fur).multiplyScalar(0.5) : '#1c1716', roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 });
     const ns = new T.Mesh(new T.SphereGeometry(1, 22, 16), noseM), nw = k * ({ small: 0.36, pig: 0.8, cow: 0.72, koala: 0.5, snub: 0.62, hoof: 0.5 }[kind] || (sp === 'fox' ? 0.52 : 0.5));
     if (!none) { ns.scale.set(nw, nw * ({ koala: 1.25, pig: 0.8, cow: 0.6, snub: 0.55 }[kind] || 0.72), nw * ({ pig: 0.3, cow: 0.5 }[kind] || 0.62)); ns.position.set(nc[0], nc[1] - nw * (kind === 'koala' ? -0.15 : 0.12), nc[2] - nw * (kind === 'pig' ? 0.02 : kind === 'cow' ? 0.22 : 0.1)); ns.rotation.x = kind === 'pig' ? 0 : -0.25; H.add(ns); if (kind === 'big' || small) { const pt = new T.Mesh(new T.SphereGeometry(1, 12, 10), noseM); pt.scale.set(nw * 0.4, nw * 0.55, nw * 0.4); pt.position.set(nc[0], nc[1] - nw * 0.6, nc[2] - nw * 0.16); H.add(pt); } }
     if (kind === 'pig') ns.position.set(0, A.tip[1] - hd[1], A.tip[2] - hd[2] + k * 1.16);
@@ -247,16 +257,23 @@ export class Pet {
       for (const pts of mp) H.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 20, k * 0.026, 6), lip));
       if (!none && kind !== 'pig') { const a = project(A.P, [0, b.nose[1] - nw, b.nose[2] + 0.02], 0.002); H.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(...loc(a)), mp[0][0]]), 4, k * 0.024, 6), lip)); }
     }
-    if (S.skin === 'fur' && !S.hoof && !['panda', 'koala', 'polarbear'].includes(sp)) { const dark = ['fox', 'dog', 'wolf'].includes(sp), wm = new T.MeshStandardMaterial({ color: dark ? '#2b2422' : '#efe9e0', roughness: 0.6 }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const o = [s * k * 0.95, A.tip[1] - k * (0.25 - i * 0.12), A.tip[2] - k * (0.3 + i % 2 * 0.35)], p0 = loc(project(A.P, o, 0)), Lw = (dark || sp === 'capybara' ? 0.07 : 0.16) * (0.8 + A.g * 0.3), pts = [0, 0.5, 1].map(t => new T.Vector3(p0[0] + s * Lw * t, p0[1] + (i - 2) * 0.018 * t - t * t * 0.035, p0[2] - 0.05 * t * t + 0.02 * t)); H.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.0018, 4), wm)); } }
+    if (S.skin === 'fur' && !S.hoof && !A.bird && !['panda', 'koala', 'polarbear', 'bear', 'monkey', 'sloth'].includes(sp)) { const dark = ['fox', 'dog', 'wolf', 'badger'].includes(sp), wm = new T.MeshStandardMaterial({ color: dark ? '#2b2422' : '#efe9e0', roughness: 0.6 }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const o = [s * k * 0.95, A.tip[1] - k * (0.25 - i * 0.12), A.tip[2] - k * (0.3 + i % 2 * 0.35)], p0 = loc(project(A.P, o, 0)), Lw = (dark || sp === 'capybara' ? 0.07 : 0.16) * (0.8 + A.g * 0.3), pts = [0, 0.5, 1].map(t => new T.Vector3(p0[0] + s * Lw * t, p0[1] + (i - 2) * 0.018 * t - t * t * 0.035, p0[2] - 0.05 * t * t + 0.02 * t)); H.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 6, 0.0018, 4), wm)); } }
   }
   // things an animal is born with: horns, quills, shell, beard, curly tail, dragon wings
   buildNature(b, A, Lk, sp, st, evo) {
     const S = A.S, H = this.head, hd = A.hd, loc = p => [p[0] - hd[0], p[1] - hd[1], p[2] - hd[2]];
     const kit = {}; for (let s = 4; s <= (this.plain ? 0 : st); s++) for (const e of evo.kit[s - 4]) { const [k, v] = e.split(':'); kit[k] = v ?? true; }
     if (sp === 'dragon') this.buildDragon(H, A, b, Lk, loc);
-    if (S.horns && !kit.horns) naturalHorns(S.horns, A.H, st, v => loc(project(A.P, [v[0], hd[1] + v[1], hd[2] + v[2]], -0.01)), m => H.add(m));
+    if (S.horns === 'uni') { const q = loc(project(A.P, [0, hd[1] + A.H * 0.62, hd[2] + A.H * 0.7], -0.01)), L0 = A.H * [0.9, 1.15, 1.4, 1.65, 1.9, 2.1, 2.6][st - 1]; if (!kit.horns) H.add(horn([[q[0], q[1], q[2]], [q[0], q[1] + L0 * 0.4, q[2] + L0 * 0.2], [q[0], q[1] + L0 * 0.86, q[2] + L0 * 0.46]], 0.03, 0.003, crystal(evo.aura, st >= 7 ? 1.1 : 0.55), { twist: 20, sides: 14, n: 40 })); }
+    else if (S.horns === 'rhino') { const m = surf('bark', '#c4b8a4', { scale: 5, bump: 0.015, roughness: 0.5 }), k = [0.35, 0.5, 0.7, 0.9, 1.05, 1.15, 1.45][st - 1]; [[A.tip[2] - 0.02, 0.3, 0.055], [A.tip[2] - A.sl * 0.62, 0.15, 0.045]].forEach(([z, L0, r0]) => { const q = loc(project(A.P, [0, A.tip[1] + 0.5, z], -0.012)); H.add(horn([[0, q[1], q[2]], [0, q[1] + L0 * 0.5 * k, q[2] + 0.07 * k], [0, q[1] + L0 * k, q[2] + 0.04 * k]], r0 * Math.sqrt(k), 0.005, m, { n: 16, sides: 12 })); }); }
+    else if (S.horns && !kit.horns) naturalHorns(S.horns, A.H, st, v => loc(project(A.P, [v[0], hd[1] + v[1], hd[2] + v[2]], -0.01)), m => H.add(m));
     if (S.beard && st > 1) { const q = loc(project(A.P, [0, A.tip[1] - 0.2, A.tip[2] - 0.02], -0.006)), m = surf('bark', mute(Lk.belly, 0.9, 0.92), { scale: 8, bump: 0.02 }); for (let i = -2; i <= 2; i++) H.add(horn([[q[0] + i * 0.012, q[1] + 0.01, q[2]], [q[0] + i * 0.014, q[1] - 0.06, q[2] - 0.01], [q[0] + i * 0.006, q[1] - 0.13 - (2 - Math.abs(i)) * 0.012, q[2] - 0.03]], 0.014, 0.002, m, { n: 8, sides: 6 })); }
     if (S.curly) { const p0 = project(A.P, [0, A.hy + A.hr * 0.35, A.hz - 1], 0), r = A.B.find(q => q.n === 'hips').p, pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, a = t * 8.4; pts.push([p0[0] - r[0] + Math.sin(a) * 0.045 * (0.4 + t), p0[1] - r[1] + (1 - Math.cos(a)) * 0.04 * (0.5 + t * 0.6), p0[2] - r[2] - t * 0.1]); } this.bones.hips.add(horn(pts, 0.02, 0.009, surf('grain', mute(Lk.fur, 0.95, 0.95), { roughness: 0.7, bump: 0.01 }), { n: 40, sides: 8 })); }
+    if (S.teeth) { const q = loc([0, A.tip[1] - A.s2 * 0.85, A.tip[2] + A.s2 * 0.5]); for (const s of [-1, 1]) H.add(ball(A.s2 * 0.2, '#f0c070', q[0] + s * A.s2 * 0.2, q[1], q[2], 0.85, 1.7, 0.4)); }
+    if (S.gills) { const m = surf('grain', mute(Lk.accent, 1, 1), { roughness: 0.5, bump: 0.01, scale: 3 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const p0 = loc(project(A.P, [s * A.H * 1.2, hd[1] + A.H * (0.45 - i * 0.3), hd[2] - A.H * 0.55], -0.01)), L0 = A.H * (1.15 - i * 0.12), up = 0.75 - i * 0.5, e = t => [p0[0] + s * L0 * t * 0.8, p0[1] + L0 * t * up, p0[2] - L0 * t * 0.35]; H.add(horn([e(0), e(0.5), e(1)], A.H * 0.1, A.H * 0.03, m, { n: 10, sides: 8 })); for (let j = 1; j <= 5; j++) { const a = e(j / 5.5); for (const k of [-1, 1]) H.add(horn([a, [a[0] + s * 0.015, a[1] + k * A.H * 0.12, a[2] - A.H * 0.1], [a[0] + s * 0.02, a[1] + k * A.H * 0.16, a[2] - A.H * 0.26]], A.H * 0.035, 0.003, m, { n: 5, sides: 5 })); } } }
+    if (S.ridge) { const m = surf('grain', '#' + new T.Color(Lk.fur).multiplyScalar(0.62).getHexString(), { scale: 4, bump: 0.02 }); for (let i = 0; i < 12; i++) { const t = i / 11, z = A.cz + A.cr * 0.5 - t * (A.cz - A.hz + A.cr + A.hr), bo = t < 0.4 ? 'body' : t < 0.7 ? 'spine' : 'hips', r = A.B.find(q => q.n === bo).p; for (const s of [-1, 1]) { const p = project(A.P, [s * A.cr * 0.28, A.cy + 0.5, z]), c = cone(0.028, 0.06, m, p[0] - r[0], p[1] - r[1] + 0.014, p[2] - r[2], 5); this.bones[bo].add(c); } } for (const e of A.B.filter(q => /^t\d$/.test(q.n))) for (let j = 0; j < 2; j++) this.bones[e.n].add(cone(0.022, 0.06, m, 0, 0.1 - (+e.n[1]) * 0.016, -0.1 - j * 0.13, 5)); }
+    if (S.claws) for (const n of ['fpL', 'fpR', 'hkL', 'hkR']) { const r = A.B.find(q => q.n === n).p; for (let i = -1; i <= 1; i++) this.bones[n].add(horn([[i * A.pr * 0.5, A.pr * 0.6 - r[1], (n[0] === 'f' ? A.cz : A.hz) + A.pr * 1.6 - r[2]], [i * A.pr * 0.55, A.pr * 0.45 - r[1], (n[0] === 'f' ? A.cz : A.hz) + A.pr * 2.3 - r[2]], [i * A.pr * 0.55, 0.01 - r[1], (n[0] === 'f' ? A.cz : A.hz) + A.pr * 2.6 - r[2]]], 0.014, 0.004, surf('grain', '#4a4038', { roughness: 0.4, bump: 0.004 }), { n: 6, sides: 6 })); }
+    if (S.wingsN && !kit.wings) for (const s of [-1, 1]) { const g = featherWing(s, '#f2f4ff', '#ffffff', 0.9 * A.cr / 0.2, null); g.position.set(s * A.cr * 0.45, b.back[1] - A.B[0].p[1] - A.cr * 0.15, b.back[2] - A.B[0].p[2]); this.bones.body.add(g); this.flaps.push({ g, s, a: 0.2 }); }
     if (S.spines) this.buildQuills(b, A, Lk, kit, evo, st);
     if (S.shell) this.buildShell(b, A, Lk, kit, evo, st);
   }
@@ -295,6 +312,8 @@ export class Pet {
     if (W.body === 'tutu') { const g = new T.PlaneGeometry(1, 1, 90, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = (p.getX(i) + 0.5) * 6.2832, v = 0.5 - p.getY(i), R = A.hr * 1.05 + v * 0.2, rr = R + Math.sin(a * 22) * 0.02 * v; if (A.bird) p.setXYZ(i, Math.cos(a) * rr, -v * 0.1, Math.sin(a) * rr); else p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, -v * 0.1 + Math.sin(a * 22) * 0.03 * v); } g.computeVertexNormals(); for (const k of [1, 0.85]) { const m = new T.Mesh(g, surf('fabric', '#c79aa5', { side: T.DoubleSide, transparent: true, opacity: 0.8, scale: 4 })); m.castShadow = true; m.scale.setScalar(k); m.position.z = A.bird ? 0 : A.BL * 0.16 + (1 - k) * 0.1; this.bones.hips.add(m); } }
   }
 
+  // how well the pet is cared for (0 to 1 each): needs, cuddles, tricks. It shapes the aura.
+  mood(n, l, t) { const m = this.m || (this.m = { n, l, t }); m.n = n; m.l = l; m.t = t; }
   face(y) { this.root.rotation.y = y; }
   jump(v = 1) { this.hop = Math.max(this.hop, v * 0.8); }
   headPos(v = new T.Vector3()) { return this.head.getWorldPosition(v); }
@@ -302,7 +321,7 @@ export class Pet {
   update(dt) {
     const t = this.t += dt, S = this.S, A = this.A, B = this.bones, mv = Math.min(1, this.speed / 5), run = Math.min(1, Math.max(0, (this.speed - 2.5) / 4)), bun = S.gait === 'bound', pace = S.gait === 'pace', hoof = !!S.hoof;
     this.sit = damp(this.sit, this.pose === 'sit' && !hoof ? 1 : 0, 4.5, dt); this.lie = damp(this.lie, this.pose === 'lie' || (this.pose === 'sit' && hoof) ? 1 : 0, 2.6, dt);
-    for (const k of ['joy', 'chew', 'shake', 'roar']) this[k] = Math.max(0, this[k] - dt); this.hop = Math.max(0, this.hop - dt * 2.2); this.fit = damp(this.fit, this.fitTo, 3, dt);
+    for (const k of ['joy', 'chew', 'shake', 'roar', 'paw', 'bow']) this[k] = Math.max(0, this[k] - dt); this.pawK = damp(this.pawK, this.paw > 0 ? 1 : 0, 9, dt); this.bowK = damp(this.bowK, this.bow > 0 ? 1 : 0, 6, dt); this.hop = Math.max(0, this.hop - dt * 2.2); if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0) this.pose = 'stand'; } this.fit = damp(this.fit, this.fitTo, 3, dt);
     const sit = this.sit * (1 - this.lie), lie = this.lie, legL = A.leg * this.rs, freq = Math.min(S.gait === 'scurry' ? 24 : 19, bun ? 8.2 : (5.2 + this.speed * 1.25) / Math.sqrt(Math.max(0.3, legL * 1.7)) * (S.gait === 'plod' ? 0.8 : 1)); this.ph += dt * freq * (mv > 0.02 ? 1 : 0);
     const ph = this.ph, st = mv * (1 - lie) * (1 - sit), amp = (0.3 + run * 0.42) * st * (S.gait === 'plod' ? 0.7 : 1), jumpY = Math.sin(Math.min(1, this.hop) * Math.PI) * 0.22, hopY = bun ? Math.max(0, Math.sin(ph)) * 0.16 * st : Math.abs(Math.sin(ph)) * 0.018 * st;
     const breathe = Math.sin(t * (1.5 + lie * -0.4)), bl = breathe * (0.008 + lie * 0.008), tailK = S.tail && S.tail.L > 0.15;
@@ -317,14 +336,14 @@ export class Pet {
       for (const [s, q] of [[-1, 'L'], [1, 'R']]) { const fl = (this.joy > 0 ? 0.55 + Math.sin(t * 11) * 0.35 : 0.06 + Math.sin(t * 1.4) * 0.03) + run * 0.5 + jumpY * 2 + flat * 0.5; R('fu' + q, run * 0.3 * Math.sin(ph * 0.5), 0, s * fl); R('fl' + q, 0, 0, s * fl * 0.25); R('fp' + q, 0); const f = Math.sin(ph * 0.5 + (s < 0 ? 0 : Math.PI)); R('hu' + q, -f * 0.5 * st - sit * 0.3 + flat * 0.4); R('hl' + q, 0); R('hk' + q, Math.max(0, f) * 0.3 * st + sit * 0.2 + flat * 0.5); } R('t1', -0.1, Math.sin(t * 3) * 0.1 * (this.joy > 0 ? 3 : 1));
     } else {
     // trunk
-    const drop = lie * (A.leg * 0.66) + sit * A.leg * 0.02, und = S.gait === 'bound2' ? Math.sin(ph) * st : 0; R('body', -sitA * sit + (bun ? -Math.sin(ph + 0.6) * 0.2 * st : Math.sin(ph * 2) * 0.02 * st) + und * 0.16 - jumpY * 0.5 - roar * 0.12, 0, shk * 0.1 + (pace ? Math.sin(ph) * 0.05 * st : 0)); B.body.position.set(0, rest('body').y - drop + bl * 0.6 + und * 0.02, rest('body').z); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1);
+    const drop = lie * (A.leg * 0.66) + sit * A.leg * 0.02, und = S.gait === 'bound2' ? Math.sin(ph) * st : 0; R('body', this.bowK * 0.42 - this.pawK * 0.12 - sitA * sit + (bun ? -Math.sin(ph + 0.6) * 0.2 * st : Math.sin(ph * 2) * 0.02 * st) + und * 0.16 - jumpY * 0.5 - roar * 0.12, 0, shk * 0.1 + (pace ? Math.sin(ph) * 0.05 * st : 0)); B.body.position.set(0, rest('body').y - drop + bl * 0.6 + und * 0.02 - this.bowK * A.leg * 0.4, rest('body').z); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1);
     R('spine', -0.1 * sit + (bun ? 0.1 * lie : 0) + (bun ? Math.sin(ph + 0.6) * 0.12 * st : 0) - und * 0.3, Math.sin(ph) * 0.05 * st, shk * 0.16); R('hips', 0.06 * lie - 0.1 * sit + und * 0.2 + roar * 0.06, Math.sin(ph) * 0.04 * st, shk * 0.2);
     // head
     const gz = hoof && S.neck > 0.3 ? 1.5 : 1; R('neck', sitA * sit * 0.62 + (this.pose === 'lie' ? lie * 0.52 : lie * 0.05) + chew * 0.8 * gz + cow + run * 0.12 + (bun ? 0 : Math.sin(ph * 2 + 1) * (hoof ? 0.05 : 0.025) * st) - roar * 0.25, this.look * 0.5, shk * 0.3 + this.lean * 0.1); R('head', sitA * sit * 0.4 + lie * 0.05 + chew * 0.2 + this.nod - run * 0.06 - this.lean * 0.1 - roar * 0.35 + Math.sin(t * 1.5) * 0.012, this.look * 0.5, this.look * 0.1 + this.lean * 0.16 * Math.sin(t * 0.9));
     // legs: front pair then hind pair, diagonal trot (or a bound, or a camel's same-side pace)
     for (const [s, q] of [[-1, 'L'], [1, 'R']]) {
       const pf = bun ? ph + Math.PI * 0.75 + s * 0.12 : und ? ph + Math.PI * 0.6 + s * 0.35 : ph + (s < 0 ? 0 : Math.PI), pb = bun ? ph : und ? ph + s * 0.3 : ph + ((s < 0) !== pace ? Math.PI : 0), sf = Math.sin(pf), lf = Math.max(0, Math.cos(pf)), sb = Math.sin(pb), lb = Math.max(0, Math.cos(pb)), air = jumpY * 2.2;
-      R('fu' + q, -sf * amp + sitA * sit * 1.0 + lie * 0.75 - air * 0.5, 0, s * 0.03 * lie); R('fl' + q, -lf * amp * 1.5 - lie * 2.1 + 0.05 * sit - air * 0.9, 0, 0); R('fp' + q, lf * amp * 1.7 + lie * 1.3 - 0.05 * sit + air, 0, 0);
+      const pw = s > 0 ? this.pawK : 0, bo = this.bowK; R('fu' + q, -sf * amp + sitA * sit * 1.0 + lie * 0.75 - air * 0.5 - pw * 1.35 - bo * 0.95, 0, s * 0.03 * lie); R('fl' + q, -lf * amp * 1.5 - lie * 2.1 + 0.05 * sit - air * 0.9 - pw * 0.5 + bo * 0.35, 0, 0); R('fp' + q, lf * amp * 1.7 + lie * 1.3 - 0.05 * sit + air, 0, 0);
       const k = S.haunch ? 0.8 : S.shell || S.trunk ? 0.5 : 1; R('hu' + q, -sb * amp * 1.1 * (bun ? 1.2 : 1) - sit * 0.72 * k - lie * 1.0 * k + air * 0.6, s * -0.12 * (sit + lie), s * 0.2 * (sit + lie)); R('hl' + q, lb * amp * 1.3 + sit * 1.12 * k + lie * 1.38 * k + air * 0.3, 0, 0); R('hk' + q, -lb * amp * 1.5 + sb * amp * 0.35 + sit * 0.24 * k - lie * 0.42 * k, 0, 0);
     }
     // tail, trunk and ears
@@ -341,8 +360,16 @@ export class Pet {
     if (this.orbit) { this.orbit.rotation.y = t * 0.35; this.orbit.children.forEach((c, i) => { c.position.y = Math.sin(t * 0.8 + i * 1.7) * 0.3; c.rotation.y = t * c.userData.spin - this.orbit.rotation.y; }); }
     for (const m of this.moving) m.o.rotation[m.ax] = t * m.s;
     this.surge = Math.max(0, this.surge - dt * 0.9); const sg = this.surge + (this.joy > 0 ? 0.12 : 0);
-    if (this.aura) { const a = this.aura, pl = (1 + Math.sin(t * 2.1) * 0.08 + Math.sin(t * 5.3) * 0.04) * (1 - 0.5 * asleep * lie); a.u.uAK.value = a.k * pl * (1 + sg * 1.1); a.u.uUp.value = (0.1 + a.stage * 0.032) * (1 + sg); a.sprite.material.opacity = a.so * pl * (1 + sg * 0.7); if (a.ring) a.ring.rotation.z = t * 0.22; }
-    if (this.light) this.light.intensity = this.lightK * (1 + sg * 1.3) * (1 + Math.sin(t * 3.1) * 0.06);
+    if (this.aura) {
+      // needs make it strong and steady, cuddles make it wide and rosy with a heartbeat, tricks fill it with sparks and stars
+      const a = this.aura, m = this.m || (this.m = { n: 0.7, l: 0.6, t: 0.2 }), v = this.mv || (this.mv = { ...m }); for (const k of ['n', 'l', 't']) v[k] = damp(v[k], m[k], 1.5, dt);
+      const weak = Math.max(0, 0.35 - v.n) * 2, beat = Math.pow(Math.max(0, Math.sin(t * 3.4)), 6) * v.l * 0.22, pl = (1 + Math.sin(t * 2.1) * 0.08 + Math.sin(t * 5.3) * 0.04 + beat - weak * (0.35 + 0.35 * Math.sin(t * 13))) * (1 - 0.5 * asleep * lie) * (0.5 + 0.68 * v.n);
+      a.u.uAK.value = a.k * pl * (1 + sg * 1.1); a.u.uUp.value = (0.1 + a.stage * 0.032) * (1 + sg) * (0.75 + v.n * 0.4); a.u.uR.value = a.r * (0.8 + v.l * 0.5); a.u.uC1.value.copy(a.c1).lerp(a.rose, v.l * v.l * 0.22);
+      a.sprite.material.opacity = a.so * pl * (1 + sg * 0.7); if (a.ring) { a.ring.rotation.z = t * 0.22; a.ring.material.opacity = (a.stage >= 7 ? 0.75 : 0.45) * (0.45 + v.n * 0.6); }
+      if (a.motes) { a.motes.geometry.setDrawRange(0, Math.round(a.motes.geometry.attributes.aO.count * (0.12 + 0.88 * v.t) * (a.stage < 3 ? 0.5 : 1))); a.motes.material.uniforms.k.value = 0.5 + 0.5 * v.t; }
+      if (a.stars) { a.stars.rotation.y = t * 0.9; a.stars.children.forEach((c, i) => { c.visible = v.t * 5 > i + 0.4; c.position.y = Math.sin(t * 1.4 + i * 1.3) * 0.12; c.rotation.y = -t * 0.9 + t * 2; }); }
+    }
+    if (this.light) this.light.intensity = this.lightK * (this.mv ? 0.5 + 0.6 * this.mv.n : 1) * (1 + sg * 1.3) * (1 + Math.sin(t * 3.1) * 0.06);
     this.u.uBurn.value = this.burn; this.root.scale.setScalar(this.rs * this.fit);
     this.wet = damp(this.wet, this.wetTo || 0, 2, dt); this.u.uWetFur.value = this.wet; this.u.uMud.value = this.mud; this.u.uMove.value = run;
   }

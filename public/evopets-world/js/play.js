@@ -1,17 +1,17 @@
-// Things you do together: cuddle, bath, sleep, shelter, eating, evolving, and the three school games.
+// Things you do together: cuddle, bath, sleep, eating, evolving, and the three school games.
 // An "act" takes over the camera and pointer until it ends.
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, finishNeed, stat, save, evolve, classPay } from './state.js';
-import { SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS, HOMES } from './data.js';
+import { SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS } from './data.js';
 import { cleanPet, evoLook } from './pet.js';
+import { breedName } from './breeds.js';
 import { runeTex, softTex, auraColor } from './evo.js';
 import { shock } from './powers.js';
 import { ball, cyl, box, cone, star, tor, cap, heart, grp, at, rot, sc, ring, mat, glow, rng, clamp, damp, canvasTex, dispose } from './build.js';
 import { FOOD, pizza } from './models.js';
 import { U, surf, skyAt, phone } from './gfx.js';
 import { M, leafMat, leafDepth, canopy, bush, grass } from './arch.js';
-import { cozy } from './state.js';
 import { sfx, voice, pad } from './audio.js';
 
 const V = new T.Vector3(), V2 = new T.Vector3();
@@ -89,21 +89,6 @@ export async function sleep() {
   });
 }
 
-// ---- shelter ---------------------------------------------------------------------
-export async function shelter() {
-  await app.goTo('home');
-  const p = app.pet, home = app.place, N = pet().needs, from = N.shelter, rate = (3.6 + cozy() / 14) * HOMES[S.home].warm; let ended = false;
-  app.setAct({
-    key: 'shelter', title: 'Safe and snug', hint: 'Tap to feed the stove and warm up faster.', value: () => N.shelter,
-    cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.25 : 1; pos.set(1.0, 1.35, 1.6 * k); look.set(0, 0.5, -2.2); },
-    start() { p.root.position.set(0.15, 0.0, -1.75); p.face(0.75); p.pose = 'lie'; },
-    down() { this.key_(); },
-    key_() { N.shelter = Math.min(100, N.shelter + 3.5); home.fireSize = 1.5; sfx('fire'); app.fx.burst('spark', V.set(0, 0.8, -2.8), 6, { vy: 1.1, size: 0.07, spread: 0.5 }); },
-    update(dt) { home.fireSize = damp(home.fireSize, 1 + N.shelter / 400, 3, dt); N.shelter = Math.min(100, N.shelter + rate * dt); if (N.shelter >= 100 && !ended) { ended = true; app.later(0.5, () => app.endAct()); } },
-    end() { home.fireSize = 1; p.pose = 'stand'; p.root.position.copy(home.stand); const r = finishNeed('shelter', from, N.shelter); if (N.shelter - from > 3) { stat('shelters'); done('shelter', r, N.shelter >= 99 ? 'Warm, dry and safe!' : 'A bit cosier.'); } save(); },
-  });
-}
-
 // ---- eating ----------------------------------------------------------------------
 let eating = false;
 export async function eat(model, fills, opt = {}) {
@@ -123,11 +108,11 @@ export async function eat(model, fills, opt = {}) {
 // ---- evolve ----------------------------------------------------------------------
 export function evolveShow() {
   const from = pet().stage; if (!evolve()) return false;
-  const p = app.pet, sp = SPECIES[pet().species], st = pet().stage, evo = st >= 7, c = evo ? '#ffffff' : sp.evo.aura, T0 = evo ? 4.2 : 2.6, scene = app.place.scene, q = p.root.position.clone(); let t = 0, swapped = false, sig = null;
+  const p = app.pet, ac = p.evo.aura, sp = SPECIES[pet().species], st = pet().stage, evo = st >= 7, c = evo ? '#ffffff' : ac, T0 = evo ? 4.2 : 2.6, scene = app.place.scene, q = p.root.position.clone(); let t = 0, swapped = false, sig = null;
   // a vertical cocoon of light, a spinning rune ring and streams of sparks
-  const add = (o, k) => new T.MeshBasicMaterial({ color: new T.Color(c).lerp(new T.Color(sp.evo.aura), evo ? 0.35 : 0).multiplyScalar(1.6), map: o || null, transparent: true, opacity: k, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  const add = (o, k) => new T.MeshBasicMaterial({ color: new T.Color(c).lerp(new T.Color(ac), evo ? 0.35 : 0).multiplyScalar(1.6), map: o || null, transparent: true, opacity: k, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
   const S0 = Math.max(0.6, p.size * 1.1), rune = new T.Mesh(new T.PlaneGeometry(1, 1), add(runeTex(), 0)); rune.rotation.x = -Math.PI / 2; rune.position.set(q.x, q.y + 0.04, q.z); const rune2 = new T.Mesh(new T.PlaneGeometry(1, 1), add(runeTex(), 0)); rune2.rotation.x = -Math.PI / 2; rune2.position.copy(rune.position);
-  const cg = new T.CylinderGeometry(1, 1.15, 1, 48, 1, true); cg.translate(0, 0.5, 0); const col = new T.Mesh(cg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uTime: U.time, c: { value: new T.Color(sp.evo.aura) }, k: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float uTime, k; uniform vec3 c; void main(){ float s = sin(u.x * 60. + u.y * 9. - uTime * 7.) * .5 + .5; float s2 = sin(u.x * 24. - u.y * 5. - uTime * 4.) * .5 + .5; gl_FragColor = vec4(mix(c, vec3(1.), s2 * .4) * 1.6, pow(1. - u.y, 1.2) * (.16 + .5 * pow(s, 6.) + .3 * pow(s2, 8.)) * k); }' })); col.position.copy(q); const flare = new T.Sprite(new T.SpriteMaterial({ map: softTex, color: sp.evo.aura, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false })); flare.position.set(q.x, q.y + 0.6 * S0, q.z);
+  const cg = new T.CylinderGeometry(1, 1.15, 1, 48, 1, true); cg.translate(0, 0.5, 0); const col = new T.Mesh(cg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uTime: U.time, c: { value: new T.Color(ac) }, k: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float uTime, k; uniform vec3 c; void main(){ float s = sin(u.x * 60. + u.y * 9. - uTime * 7.) * .5 + .5; float s2 = sin(u.x * 24. - u.y * 5. - uTime * 4.) * .5 + .5; gl_FragColor = vec4(mix(c, vec3(1.), s2 * .4) * 1.6, pow(1. - u.y, 1.2) * (.16 + .5 * pow(s, 6.) + .3 * pow(s2, 8.)) * k); }' })); col.position.copy(q); const flare = new T.Sprite(new T.SpriteMaterial({ map: softTex, color: ac, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false })); flare.position.set(q.x, q.y + 0.6 * S0, q.z);
   scene.add(rune, rune2, col, flare);
   app.setAct({
     key: 'evolve', title: '', hint: '', value: null, locked: true, dark: true,
@@ -137,21 +122,21 @@ export function evolveShow() {
       t += dt; const k = Math.min(1, t / T0);
       if (!swapped) {
         p.burn = Math.pow(k, 2.2); p.surge = 1 + k; p.spin = 0; p.root.position.y = q.y + Math.sin(Math.min(1, k * 1.2) * Math.PI / 2) * 0.35 * S0; p.root.rotation.y = k * k * (evo ? 7 : 4);
-        const n = evo ? 3 : 2; for (let i = 0; i < n; i++) { const a = t * 5 + i * 6.28 / n, r = (1.5 - k * 1.1) * S0; app.fx.add('glow', V.set(q.x + Math.cos(a) * r, q.y + 0.1 + ((t * 0.9 + i * 0.4) % 1.5) * S0, q.z + Math.sin(a) * r), { vy: 0.3, size: 0.34 * S0, life: 0.6, color: i ? sp.evo.aura : '#ffffff' }); }
-        if (Math.random() < dt * 50) { const a = Math.random() * 6.28, r = 2.4 * S0; V.set(q.x + Math.cos(a) * r, q.y + Math.random() * 2, q.z + Math.sin(a) * r); app.fx.add('spark', V, { vx: (q.x - V.x) * 1.4, vz: (q.z - V.z) * 1.4, vy: 0.2, size: 0.3, life: 0.65, color: sp.evo.aura }); }
+        const n = evo ? 3 : 2; for (let i = 0; i < n; i++) { const a = t * 5 + i * 6.28 / n, r = (1.5 - k * 1.1) * S0; app.fx.add('glow', V.set(q.x + Math.cos(a) * r, q.y + 0.1 + ((t * 0.9 + i * 0.4) % 1.5) * S0, q.z + Math.sin(a) * r), { vy: 0.3, size: 0.34 * S0, life: 0.6, color: i ? ac : '#ffffff' }); }
+        if (Math.random() < dt * 50) { const a = Math.random() * 6.28, r = 2.4 * S0; V.set(q.x + Math.cos(a) * r, q.y + Math.random() * 2, q.z + Math.sin(a) * r); app.fx.add('spark', V, { vx: (q.x - V.x) * 1.4, vz: (q.z - V.z) * 1.4, vy: 0.2, size: 0.3, life: 0.65, color: ac }); }
         if (k > 0.82) app.shake = (k - 0.82) * 1.2;
       }
       if (t > T0 && !swapped) {
         swapped = true; app.refreshPet(); app.fitPet(true); p.burn = 1; p.surge = evo ? 0.9 : 1.3; p.joy = 4; p.roar = evo ? 2.2 : 0; p.root.rotation.y = 0.2; p.root.position.y = q.y; app.flashWhite(); document.body.classList.add('burst'); setTimeout(() => document.body.classList.remove('burst'), 900); app.shake = evo ? 1 : 0.4; sfx(evo ? 'evo' : 'up'); sfx('boom'); voice(pet().species); if (evo) setTimeout(() => voice(pet().species), 700);
-        for (let i = 0; i < (evo ? 3 : 2); i++) setTimeout(() => app.place.scene === scene && shock(q, i % 2 ? '#ffffff' : sp.evo.aura, (evo ? 9 : 5) + i * 2, 1.1), i * 170);
-        for (let i = 0; i < 60; i++) app.fx.add('glow', V.set(q.x + (Math.random() - 0.5), q.y + 0.4 + Math.random() * S0, q.z + (Math.random() - 0.5)), { vx: (Math.random() - 0.5) * 7, vz: (Math.random() - 0.5) * 7, vy: Math.random() * 4, g: 2, size: 0.45, life: 1.6, color: i % 3 ? sp.evo.aura : '#ffffff' });
+        for (let i = 0; i < (evo ? 3 : 2); i++) setTimeout(() => app.place.scene === scene && shock(q, i % 2 ? '#ffffff' : ac, (evo ? 9 : 5) + i * 2, 1.1), i * 170);
+        for (let i = 0; i < 60; i++) app.fx.add('glow', V.set(q.x + (Math.random() - 0.5), q.y + 0.4 + Math.random() * S0, q.z + (Math.random() - 0.5)), { vx: (Math.random() - 0.5) * 7, vz: (Math.random() - 0.5) * 7, vy: Math.random() * 4, g: 2, size: 0.45, life: 1.6, color: i % 3 ? ac : '#ffffff' });
         app.evoTitle(st, sp, pet());
       }
       if (swapped) p.burn = Math.max(0, p.burn - dt * 0.9);
       const f = swapped ? Math.max(0, 1 - (t - T0) / 1.6) : k; rune.material.opacity = f * 0.9; rune2.material.opacity = f * 0.6; rune.scale.setScalar((swapped ? 3.2 + (t - T0) * 3 : 0.6 + k * 2.6) * S0); rune2.scale.setScalar((1 + k * 1.2) * S0); rune.rotation.z = t * 1.2; rune2.rotation.z = -t * 2.2; col.material.uniforms.k.value = f; col.scale.set((1.35 - k * 0.55) * S0, (1.2 + k * 2.4) * S0, (1.35 - k * 0.55) * S0); flare.material.opacity = f * 0.8; flare.scale.setScalar((1.5 + k * 5) * S0);
       if (t > T0 + (evo ? 5.4 : 3.4)) app.endAct();
     },
-    end() { for (const o of [rune, rune2, col, flare]) { scene.remove(o); o.geometry?.dispose(); o.material.dispose(); } p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine', 'burst'); app.evoTitle(null); if (!swapped) { app.refreshPet(); app.fitPet(); } if (evo) app.say(`New power: ${sp.evo.power.name}! Tap Power, or press Q.`, 'goal'); },
+    end() { for (const o of [rune, rune2, col, flare]) { scene.remove(o); o.geometry?.dispose(); o.material.dispose(); } p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine', 'burst'); app.evoTitle(null); if (!swapped) { app.refreshPet(); app.fitPet(); } if (evo) { const bn = breedName(pet().species, pet().breed); app.say(`${pet().name} turned into ${/^[AEIOU]/.test(bn) ? 'an' : 'a'} ${bn}!`, 'goal'); app.say(`New power: ${sp.evo.power.name}! Tap Power, or press Q.`, 'goal'); } },
   });
   return true;
 }

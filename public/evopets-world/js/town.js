@@ -44,7 +44,7 @@ export function makeTown() {
   // where everything stands
   const spots = {}, colliders = [];
   for (const [id, p] of Object.entries(PLACES)) {
-    if (p.inside) continue; const a = p.ang * RAD, x = Math.sin(a) * RING, z = -Math.cos(a) * RING, yaw = -a * 0.62, dd = id === 'home' ? 4.9 : id === 'pizza' || id === 'cafe' ? 6.4 : 5.2, off = id === 'pizza' ? -1.2 : id === 'cafe' ? 0.5 : 0;
+    if (p.inside || p.at) continue; const a = p.ang * RAD, x = Math.sin(a) * RING, z = -Math.cos(a) * RING, yaw = -a * 0.62, dd = id === 'home' ? 4.9 : id === 'pizza' || id === 'cafe' ? 6.4 : 5.2, off = id === 'pizza' ? -1.2 : id === 'cafe' ? 0.5 : 0;
     spots[id] = { x, z, yaw, door: new T.Vector3(x + Math.sin(yaw) * dd + Math.cos(yaw) * off, 0, z + Math.cos(yaw) * dd - Math.sin(yaw) * off) }; colliders.push([x, z, 4.3]);
   }
   const curves = [...Object.values(spots).map(s => [[0, 0], [s.door.x * 0.55, s.door.z * 0.45], [s.door.x, s.door.z]]), [[0, 0], [3, 18], [0, 40]]], samples = curves.flatMap(([a, b, c]) => Array.from({ length: 26 }, (_, i) => { const t = i / 25, u = 1 - t; return [a[0] * u * u + b[0] * 2 * u * t + c[0] * t * t, a[1] * u * u + b[1] * 2 * u * t + c[1] * t * t]; }));
@@ -75,7 +75,7 @@ export function makeTown() {
   const sea = new T.Mesh(new T.CircleGeometry(230, 64), seaM); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.1; scene.add(sea);
 
   // buildings
-  const hit = [];
+  const hit = []; let trader = null;
   const place = (id, g) => { const s = spots[id]; g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; g.userData.place = id; scene.add(g); hit.push(g); return g; };
   for (const id of Object.keys(BUILD)) place(id, BUILD[id]());
   let homeG = null, homeLv = -1;
@@ -90,6 +90,13 @@ export function makeTown() {
   // pond
   scene.add(sc(cyl(5.2, 5.2, 0.06, wm, -15, 0.03, 19, 48), 1.25, 1, 0.8), ...[[-17, 18], [-13, 20], [-15.5, 21], [-16.2, 17.4]].map(([x, z], i) => grp(cyl(0.45, 0.45, 0.03, '#4f6338', x, 0.08, z), i % 2 === 0 && sc(ball(0.16, '#d8b4bc', x, 0.16, z), 1, 0.7, 1))), ...ring(34, (a, i) => { const b = ball(0.28 + (i % 4) * 0.13, M.stone(['#8f8676', '#a39a88', '#7d7566'][i % 3]), -15 + Math.cos(a) * (6.7 + (i % 3) * 0.3), 0.06, 19 + Math.sin(a) * (4.4 + (i % 3) * 0.2), 1, 0.62, 1); b.rotation.y = i; return b; }));
   colliders.push([-15, 19, 5.2], [-18.5, 19, 3.2], [-11.5, 19, 3.2]);
+
+  // the Trading Post: an open stall under a striped awning
+  { const [tx, tz] = PLACES.trade.at, g = new T.Group(); g.add(box(3.2, 0.95, 0.8, M.plank('#7a5230', 1), 0, 0.48, 0.5, 0.02), box(3.4, 0.08, 1.0, M.wood('#8a6038'), 0, 0.98, 0.5, 0.02), ...[[-1.5, 0.8], [1.5, 0.8], [-1.5, -1.1], [1.5, -1.1]].map(([x, z]) => cyl(0.08, 0.1, 2.7, M.wood('#4a3424'), x, 1.35, z, 10)));
+    const n = 9; for (let k = 0; k < n; k++) g.add(rot(box(3.8 / n, 0.04, 2.6, M.cloth(k % 2 ? '#e6dcc4' : '#b5702a'), (k - (n - 1) / 2) * 3.8 / n, 2.78, -0.1, 0.005), 0.16)); g.add(at(sign('TRADING POST', 2.6, { h: 0.5 }), 0, 2.72, 1.2), lantern(-1.5, 2.1, 1.0, 1), lantern(1.5, 2.1, 1.0, 1));
+    g.add(at(sc(FURN_MODEL.teddy(), 0.5), -1.1, 1.02, 0.5), cyl(0.2, 0.2, 0.03, M.brass(), -0.35, 1.04, 0.6, 24), cyl(0.2, 0.2, 0.03, M.brass(), -0.3, 1.07, 0.58, 24), box(0.5, 0.36, 0.36, M.plank('#8a6a48', 1), 1.0, 1.2, 0.45, 0.02), box(0.7, 0.5, 0.6, M.plank('#6b4a30', 1), 2.1, 0.25, 0.2, 0.02), at(sc(FURN_MODEL.toyball(), 0.5), 2.1, 0.5, 0.2));
+    const k2 = new Pet(cleanPet({ species: 'meerkat', stage: 5, wear: { head: 'straw', neck: 'bandana' }, look: freshLook('meerkat') }), 1, { plain: true }); k2.root.position.set(0.25, 0.78, -0.2); k2.pose = 'sit'; k2.fit = k2.fitTo = 1.25; g.add(box(0.9, 0.78, 0.9, M.wood('#4a3424'), 0.25, 0.39, -0.2, 0.02), k2.root); trader = k2;
+    g.position.set(tx, 0, tz); g.rotation.y = 0.42; g.userData.place = 'trade'; scene.add(g); hit.push(g); spots.trade = { x: tx, z: tz, yaw: 0.42, door: new T.Vector3(tx + Math.sin(0.42) * 2.3, 0, tz + Math.cos(0.42) * 2.3) }; colliders.push([tx, tz, 1.75]); }
 
   // trees
   const free = (x, z, m) => colliders.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + m) && pathD(x, z) > m * 0.5, trees = [];
@@ -151,7 +158,7 @@ export function makeTown() {
     boat.position.set(Math.cos(time * 0.02 + 4) * 72, -0.9 + Math.sin(time * 0.8) * 0.1, Math.sin(time * 0.02 + 4) * 72); boat.rotation.set(Math.sin(time * 0.7) * 0.04, -time * 0.02 - 4 - Math.PI / 2, Math.sin(time * 0.9) * 0.03);
     for (const b of birds) { const u = b.userData, a = u.a + time * 0.09; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(time * 0.5 + u.a) * 1.2, Math.sin(a) * u.r - 12); b.rotation.y = -a; const f = Math.sin(time * 5 + u.a * 9) * 0.45; b.children[0].rotation.z = -f; b.children[1].rotation.z = f; }
     ds.forEach((s, i) => { dp[i * 3] = p.x + ((s[0] + time * 0.16 + 13) % 26) - 13 + Math.sin(time * 0.4 + s[3]) * 0.3; dp[i * 3 + 1] = s[1] + Math.sin(time * 0.5 + s[3]) * 0.4 + 0.3; dp[i * 3 + 2] = p.z + s[2] + Math.cos(time * 0.3 + s[3]) * 0.3; }); dg.attributes.position.needsUpdate = true; dust.material.opacity = 0.5 * (1 - wet) * Math.min(1, o.p / 3);
-    rain.update(dt, p, wet);
+    rain.update(dt, p, wet); if (trader) trader.update(dt);
     for (const w of walkers) {
       const pos = w.p.root.position, dx = w.goal.x - pos.x, dz = w.goal.z - pos.z, d = Math.hypot(dx, dz);
       if (w.hold > 0) { w.hold -= dt; w.p.speed = 0; } else if (d < 0.3) { w.wait -= dt; w.p.speed = damp(w.p.speed, 0, 6, dt); w.p.pose = w.sits && w.wait > 1 ? 'sit' : 'stand'; if (w.wait < 0) { const an = Math.random() * 6.283, r = 5 + Math.random() * 13; w.goal.set(Math.cos(an) * r, 0, Math.sin(an) * r); collide(w.goal, 1); w.wait = 3 + Math.random() * 7; w.sits = Math.random() < 0.5; } }

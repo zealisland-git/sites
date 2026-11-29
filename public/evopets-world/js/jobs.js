@@ -1,7 +1,7 @@
 // Jobs: short shifts behind the counter. Customers walk in, you do the work, and good work pays more.
 import T from './three.js';
 import { app } from './app.js';
-import { S, pet, petDesc, petBonus, jobPay, rankUp } from './state.js';
+import { S, pet, petDesc, jobPay, rankUp } from './state.js';
 import { JOBS, RANKS, TOPPINGS, FOODS, DRINKS, EXTRAS, WEAR, SPECIES, EGGS } from './data.js';
 import { ball, cyl, box, tor, cone, grp, at, rot, sc, ring, mat, glow, rng, clamp, damp, dispose } from './build.js';
 import { surf, phone } from './gfx.js';
@@ -17,7 +17,7 @@ const tired = () => { const n = pet().needs; return n.sleep < 10 ? 'is too sleep
 export const canWork = id => !!JOBS[id];
 export function startJob(id) {
   if (app.act || app.frozen) return; const t = tired(); if (t) { app.say(`${pet().name} ${t}`); sfx('no'); return; }
-  if (id === 'school') { app.goTo('hatchery').then(() => eggKeeper()); return; }
+  if (id === 'school') { app.goTo('school', 'hatchery').then(() => eggKeeper()); return; }
   id === 'salon' ? groomer() : counterJob(id);
 }
 
@@ -128,20 +128,20 @@ function groomer() {
 
 // ---- egg keeper: four nests, keep each one warm ------------------------------------------------------
 function eggKeeper() {
-  const pl = app.place, p = app.pet, pos = p.root.position.clone(), lv = S.jobs.school.lv, st = { left: 48, time: 48, good: 0, total: 0, served: 0, over: false, h: hud('Egg keeper') }, h = st.h, types = pickN(Object.keys(EGGS), 4), X = innerWidth < innerHeight ? 0.92 : 1.25, eggs = types.map((k, i) => { const m = eggModel(k).clone(); m.material = m.material.clone(); m.scale.setScalar(0.4); const g = grp(m, cyl(0.46, 0.5, 0.16, M.cloth('#c9b48a'), 0, 0.08, 0, 24)); m.position.y = 0.52; g.position.set((i - 1.5) * X, 0, 1.9); const l = new T.PointLight('#ff9a4a', 0, 2.6); l.position.set(0, 1.0, 0.4); g.add(l); return { m, g, l, v: 45 + Math.random() * 20, d: 5 + Math.random() * 3 + lv * 0.45, heat: 0 }; });
+  const pl = app.place, H = pl.hatch, O = H.org, p = app.pet, pos = p.root.position.clone(), lv = S.jobs.school.lv, st = { left: 48, time: 48, good: 0, total: 0, served: 0, over: false, h: hud('Egg keeper') }, h = st.h, types = pickN(Object.keys(EGGS), 4), X = innerWidth < innerHeight ? 0.92 : 1.25, eggs = types.map((k, i) => { const m = eggModel(k).clone(); m.material = m.material.clone(); m.scale.setScalar(0.4); const g = grp(m, cyl(0.46, 0.5, 0.16, M.cloth('#c9b48a'), 0, 0.08, 0, 24)); m.position.y = 0.52; g.position.set(O.x + (i - 1.5) * X, 0, O.z + 1.4); const l = new T.PointLight('#ff9a4a', 0, 2.6); l.position.set(0, 1.0, 0.4); g.add(l); return { m, g, l, v: 45 + Math.random() * 20, d: 5 + Math.random() * 3 + lv * 0.45, heat: 0 }; });
   h.ticket.hidden = false; h.ticket.innerHTML = '<b>Keep the eggs warm</b><p>Tap a nest to heat it. Keep every marker in the green, not the red.</p>';
   h.work.innerHTML = `<div class="nests">${eggs.map((_, i) => `<button data-n="${i}"><span class="temp"><em></em><i></i></span><span>Warm</span></button>`).join('')}</div>`; const btn = [...h.work.querySelectorAll('[data-n]')];
   const heat = i => { eggs[i].heat += 13; sfx('fire'); app.fx.burst('spark', V.copy(eggs[i].g.position).setY(0.8), 5, { vy: 0.9, size: 0.14 }); }; btn.forEach((b, i) => b.addEventListener('pointerdown', e => { e.preventDefault(); heat(i); }));
   app.padKey = heat;
   app.setAct({
     key: 'job', game: true, value: null,
-    cam(pos2, look) { const k = innerWidth < innerHeight * 0.8 ? 1.2 : 1; pos2.set(0, 2.0, 6.2 * k); look.set(0, 0.5, 1.4); },
-    start() { eggs.forEach(e => pl.scene.add(e.g)); app.padKey = heat; p.root.position.set(0, 0, 0.3); p.face(0); p.pose = 'sit'; if (pl.nest) pl.nest.visible = false; },
+    cam(pos2, look) { const k = innerWidth < innerHeight * 0.8 ? 1.2 : 1; pos2.set(O.x, 2.0, O.z - 0.5 + 6.2 * k); look.set(O.x, 0.5, O.z + 0.9); },
+    start() { eggs.forEach(e => pl.scene.add(e.g)); app.padKey = heat; p.root.position.set(O.x, 0, O.z - 0.2); p.face(0); p.pose = 'sit'; H.nest.visible = false; },
     down(ev) { app.ray(ev); eggs.forEach((e, i) => { if (app.raycaster.intersectObject(e.g, true).length) heat(i); }); },
     update(dt) {
       st.left -= dt; let ok = 0; eggs.forEach((e, i) => { const add = Math.min(e.heat, dt * 34); e.heat -= add; e.v = clamp(e.v + add - e.d * dt, 0, 100); if (Math.random() < dt * 0.12) e.d = 5 + Math.random() * 4.5 + lv * 0.45; const good = e.v > 42 && e.v < 76; if (good) ok++; e.l.intensity = e.v / 14; e.l.color.set(e.v > 76 ? '#ff3a1a' : '#ff9a4a'); e.m.material.emissiveIntensity = 0.2 + e.v / 120; e.m.rotation.z = Math.sin(app.time * 16 + i) * (e.v < 25 ? 0.06 : e.v > 85 ? 0.09 : 0.01); const b = btn[i]; b.querySelector('i').style.bottom = e.v + '%'; b.dataset.s = good ? 'ok' : e.v >= 76 ? 'hot' : 'cold'; });
       st.good += ok * dt; st.total += 4 * dt; const pc = Math.round(st.good / Math.max(0.1, st.total) * 100); p.joy = ok === 4 ? 0.3 : 0; p.sad = ok < 2 ? 1 : 0; h.set(`${pc}% cosy`, Math.round(pc * 0.42), st.left / st.time); if (st.left <= 0 && !st.over) { st.over = true; app.later(0.5, () => app.endAct(true)); }
     },
-    end(natural) { app.padKey = null; eggs.forEach(e => { pl.scene.remove(e.g); e.l.dispose(); }); if (pl.nest) pl.nest.visible = true; p.pose = 'stand'; p.sad = 0; p.root.position.copy(pos); p.face(0); h.close(); const part = 1 - Math.max(0, st.left) / st.time, q = st.good / Math.max(1, st.total); if (part < 0.35) return; const coins = Math.round((10 + q * 62) * part), r = jobPay('school', Math.round(q * 22 * part), coins); sfx('goal'); app.results({ job: 'school', title: 'Egg keeper', line: `The eggs were cosy ${Math.round(q * 100)}% of the time`, ...r, again: () => startJob('school') }); },
+    end(natural) { app.padKey = null; eggs.forEach(e => { pl.scene.remove(e.g); e.l.dispose(); }); H.nest.visible = true; p.pose = 'stand'; p.sad = 0; p.root.position.copy(pos); p.face(0); h.close(); const part = 1 - Math.max(0, st.left) / st.time, q = st.good / Math.max(1, st.total); if (part < 0.35) return; const coins = Math.round((10 + q * 62) * part), r = jobPay('school', Math.round(q * 22 * part), coins); sfx('goal'); app.results({ job: 'school', title: 'Egg keeper', line: `The eggs were cosy ${Math.round(q * 100)}% of the time`, ...r, again: () => startJob('school') }); },
   });
 }

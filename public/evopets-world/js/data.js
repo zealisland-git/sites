@@ -31,7 +31,8 @@ export const POWERS = {
   calm:     { cool: 120, verb: 'Stop needs from dropping for a while' },
 };
 const sp = (name, rarity, colors, names, evo, blurb, o = {}) => ({ name, rarity, fur: colors[0], belly: colors[1], accent: colors[2], eyes: colors[3], names, evo: { name: evo[0], el: evo[1], aura: evo[2], mark: evo[3], power: { kind: evo[4], name: evo[5], line: evo[6] }, look: { fur: evo[7][0], belly: evo[7][1], accent: evo[7][2], eyes: evo[7][3] }, kit: evo[8] }, blurb, ...o });
-// kit: what is added at level 4, 5, 6 and 7 (see evo.js)
+const nw = (name, rarity, colors, names, el, mark, power, kit, blurb, o) => sp(name, rarity, colors, names, ['', el, colors[0], mark, ...power, colors, kit], blurb, o);
+// kit: what is added at level 4, 5, 6 and 7 (see evo.js). Which breed a pet becomes at Evo is a mystery (see breeds.js).
 export const SPECIES = {
   dog: sp('Dog', 'common', ['#d99f62', '#fff1dc', '#9a6238', '#2e2433'], ['Pup', 'Scamp', 'Rover', 'Chaser', 'Guardian', 'Elder Hound'],
     ['Solarhound', 'sun', '#ffae3d', 'flame', 'dash', 'Solar Dash', 'Blazes across town in a streak of sunlight', ['#e8a93a', '#fff4d8', '#8c2f0a', '#ffb02e'], [['mane:1.3', 'brow'], ['cuffs', 'orbit:flame'], ['halo:sun', 'mane:1.8'], ['mane:2.6', 'spine:flame', 'tail:flame']]], 'Loyal, brave, always up for a run.', { starter: true }),
@@ -95,28 +96,53 @@ export const SPECIES = {
     ['Stormstripe', 'storm', '#6fc8ff', 'bolts', 'blink', 'Lightning Step', 'Strikes ahead like a bolt of lightning', ['#cfe0ff', '#ffffff', '#1f2f8f', '#4ac0ff'], [['brow'], ['cuffs', 'orbit:shard'], ['spine:crystal', 'halo:ring'], ['tusks', 'spine:crystal', 'wings:energy', 'orbit:shard']]], 'Silent paws, thunderous spirit.'),
   dragon: sp('Dragonling', 'legendary', ['#6fb98f', '#f7edc5', '#3f7f73', '#54307a'], ['Hatchling', 'Sparkling', 'Wyrmling', 'Drake', 'Dragon', 'Elder Wyrm'],
     ['Tempestrix', 'storm', '#7fb8ff', 'veins', 'fly', 'Sky Rider', 'Takes to the sky on thunder wings', ['#3a4a9a', '#c8d8ff', '#1a1f6a', '#8a9aff'], [['brow'], ['spine:crystal', 'cuffs'], ['horns:crest', 'orbit:shard'], ['horns:spike', 'spine:crystal', 'bigwings', 'tail:bolt']]], 'Small wings, small roar, enormous heart.'),
+  mouse: nw('Mouse', 'common', ['#b5a08c', '#f6ece0', '#7d6a58', '#1a1210'], ['Pinkie', 'Squeaker', 'Nibblet', 'Scamper', 'Cheese Scout', 'Elder Mouse'], 'star', 'stars', ['blink', 'Mouse Hole', 'Pops through a hole in space and out again'], [['brow'], ['orbit:star', 'cuffs'], ['halo:ring', 'tail:star'], ['galaxy', 'orbit:star', 'tail:star']], 'Tiny, brave and always up to something.'),
+  duck: nw('Duck', 'common', ['#f2d04a', '#fff6cc', '#f08a1a', '#1a1410'], ['Duckling', 'Puddler', 'Paddler', 'Dabbler', 'Pond Boss', 'Elder Duck'], 'water', 'waves', ['dash', 'Splash Dash', 'Skims along on a wave of its own'], [['orbit:drop'], ['cuffs', 'orbit:drop'], ['halo:ring', 'ribbons:2'], ['horns:crest', 'ribbons:3', 'orbit:drop']], 'Waddles in puddles and quacks at clouds.'),
+  donkey: nw('Donkey', 'common', ['#9a8f86', '#f0e8de', '#4a413b', '#1d130f'], ['Foal', 'Brayer', 'Yearling', 'Plodder', 'Pack Leader', 'Elder Donkey'], 'earth', 'runes', ['nova', 'Thunder Kick', 'One big kick sends coins flying'], [['brow'], ['cuffs'], ['spine:rock', 'halo:ring'], ['horns:crest', 'spine:rock', 'orbit:rock', 'cuffs']], 'Stubborn, kind and very good at waiting.'),
+  beaver: nw('Beaver', 'uncommon', ['#7a5030', '#b58a5c', '#3f2817', '#1a100a'], ['Kit', 'Gnawer', 'Stick Stacker', 'Dam Builder', 'Lodge Keeper', 'Elder Beaver'], 'water', 'waves', ['treasure', 'Log Hunt', 'Sniffs out treasure hidden under old logs'], [['orbit:leaf'], ['orbit:drop', 'cuffs'], ['halo:ring', 'spine:crystal'], ['spine:crystal', 'ribbons:3', 'orbit:drop', 'cuffs']], 'Builds first, asks questions later.'),
+  badger: nw('Badger', 'uncommon', ['#8a8785', '#f4f0ea', '#252122', '#1a1210'], ['Cub', 'Digger', 'Snuffler', 'Tunneler', 'Sett Keeper', 'Elder Badger'], 'earth', 'cracks', ['treasure', 'Deep Dig', 'Digs straight to buried treasure'], [['brow'], ['cuffs', 'orbit:rock'], ['spine:rock'], ['horns:spike', 'spine:rock', 'orbit:rock', 'mane:1.8']], 'Grumpy face, golden heart.'),
+  meerkat: nw('Meerkat', 'uncommon', ['#cfa878', '#f6e8cf', '#5a3f2a', '#1a1008'], ['Pup', 'Peeker', 'Lookout', 'Sentry', 'Mob Leader', 'Elder Meerkat'], 'sun', 'flame', ['dash', 'Sand Sprint', 'Streaks across town like a desert wind'], [['brow'], ['cuffs', 'orbit:flame'], ['halo:sun'], ['halo:sun', 'tail:flame', 'spine:flame']], 'Always on the lookout for fun.'),
+  chinchilla: nw('Chinchilla', 'uncommon', ['#9aa0ab', '#f4f4f6', '#666b76', '#1a1418'], ['Kit', 'Puffball', 'Dust Bather', 'Bouncer', 'Cloudcoat', 'Elder Chinchilla'], 'cloud', 'swirls', ['leap', 'Cloud Hop', 'Bounces sky high off a puff of cloud'], [['orbit:orb'], ['brow:moon', 'cuffs'], ['halo:ring', 'orbit:orb'], ['halo:rune', 'ribbons:3', 'orbit:orb']], 'The softest fur in the whole world.'),
+  frog: nw('Frog', 'uncommon', ['#6fb04a', '#e6f0b0', '#3f6f2a', '#c9901a'], ['Tadpole', 'Froglet', 'Hopper', 'Croaker', 'Lily Leaper', 'Elder Frog'], 'water', 'moons', ['leap', 'Lily Leap', 'Leaps right across the square'], [['orbit:drop'], ['lotus', 'orbit:drop'], ['halo:ring', 'lotus'], ['lotus', 'ribbons:3', 'orbit:drop', 'cuffs']], 'Sings all night and leaps all day.'),
+  monkey: nw('Monkey', 'uncommon', ['#8a5f3c', '#e6c9a2', '#4a3020', '#1a100a'], ['Infant', 'Clinger', 'Swinger', 'Tumbler', 'Vine Rider', 'Elder Monkey'], 'leaf', 'swirls', ['blink', 'Vine Swing', 'Swings ahead in the blink of an eye'], [['brow'], ['cuffs', 'orbit:leaf'], ['halo:ring', 'orbit:leaf'], ['horns:crest', 'ribbons:3', 'tail:leaf', 'orbit:leaf']], 'If it can be climbed, it will be climbed.'),
+  zebra: nw('Zebra', 'rare', ['#f3efe6', '#ffffff', '#1f1b1c', '#1a1210'], ['Foal', 'Stripling', 'Skitter', 'Galloper', 'Herd Runner', 'Elder Zebra'], 'storm', 'bolts', ['dash', 'Stripe Streak', 'Runs so fast the stripes blur'], [['brow'], ['cuffs', 'orbit:shard'], ['spine:crystal', 'halo:ring'], ['horns:uni', 'spine:crystal', 'wings:energy', 'orbit:shard']], 'No two have the same stripes.'),
+  kangaroo: nw('Kangaroo', 'rare', ['#b07a4e', '#f3e0c4', '#6a4228', '#1d130f'], ['Joey', 'Pouch Peeker', 'Bouncer', 'Boxer', 'Big Red', 'Elder Roo'], 'earth', 'cracks', ['leap', 'Mega Bound', 'One bound carries it over the rooftops'], [['brow'], ['cuffs'], ['spine:rock', 'orbit:rock'], ['horns:crest', 'spine:rock', 'orbit:rock', 'cuffs']], 'Spring-loaded and full of heart.'),
+  sloth: nw('Sloth', 'rare', ['#9c8a6c', '#ece0c6', '#3f3226', '#1a120c'], ['Baby Hanger', 'Dozer', 'Slow Mover', 'Branch Hugger', 'Moss Back', 'Elder Sloth'], 'dream', 'moons', ['calm', 'Slow Time', 'Everything slows down, so needs stop dropping'], [['orbit:leaf'], ['brow:moon', 'orbit:star'], ['halo:ring', 'ribbons:2'], ['halo:rune', 'wings:leaf', 'orbit:star']], 'There is no hurry. There never is.'),
+  owl: nw('Owl', 'rare', ['#8f6f4c', '#f0dfc2', '#4a3420', '#e0a01a'], ['Owlet', 'Fluffwing', 'Blinker', 'Night Glider', 'Moon Watcher', 'Elder Owl'], 'moon', 'moons', ['sky', 'Nightfall', 'Calls down a sky full of stars'], [['brow:moon'], ['orbit:star', 'horns:crest'], ['halo:ring', 'galaxy'], ['galaxy', 'halo:rune', 'orbit:star', 'horns:crest']], 'Wise, quiet and wide awake.', { sky: 'night' }),
+  flamingo: nw('Flamingo', 'rare', ['#f4a0a8', '#ffe0e0', '#3a2a2e', '#c99a1a'], ['Chick', 'Greyling', 'Wader', 'Pink Dancer', 'Lagoon Star', 'Elder Flamingo'], 'water', 'veins', ['heal', 'Rosy Rain', 'A rosy shower that refills every need a little'], [['orbit:petal'], ['cuffs', 'orbit:petal'], ['halo:ring', 'ribbons:2'], ['horns:crest', 'ribbons:4', 'halo:ring', 'orbit:petal']], 'Balances on one leg, dances on two.'),
+  bear: nw('Bear', 'rare', ['#7a5232', '#b88a5c', '#4a3018', '#1a100a'], ['Cub', 'Honey Paw', 'Fisher', 'Forager', 'Mountain Bear', 'Elder Bear'], 'earth', 'runes', ['nova', 'Bear Stomp', 'A stomp that shakes the coins right out'], [['brow'], ['cuffs', 'orbit:leaf'], ['spine:rock', 'halo:ring'], ['horns:titan', 'spine:rock', 'orbit:rock', 'cuffs']], 'Huge hugs and a sweet tooth.'),
+  crocodile: nw('Crocodile', 'rare', ['#5f7a44', '#dcd8a4', '#3a4c28', '#c9a01a'], ['Hatchling', 'Snapling', 'Basker', 'River Lurker', 'Great Jaw', 'Elder Croc'], 'water', 'cracks', ['dash', 'River Rush', 'Rushes forward like a river in flood'], [['brow'], ['spine:crystal'], ['cuffs', 'orbit:drop'], ['horns:spike', 'spine:crystal', 'orbit:drop', 'cuffs']], 'Big smile. Very big smile.'),
+  cheetah: nw('Cheetah', 'epic', ['#dfae5c', '#fff4da', '#241a14', '#b8811a'], ['Cub', 'Chaser', 'Stalker', 'Sprinter', 'Windrunner', 'Elder Cheetah'], 'wind', 'bolts', ['dash', 'Lightspeed', 'Faster than anything alive'], [['brow'], ['cuffs', 'ribbons:2'], ['halo:ring', 'ribbons:3'], ['spine:crystal', 'wings:energy', 'ribbons:5']], 'Blink and it is gone.'),
+  giraffe: nw('Giraffe', 'epic', ['#f0d8a4', '#fff4dc', '#a8622c', '#1d130f'], ['Calf', 'Leaf Reacher', 'Long Neck', 'Strider', 'Treetop Tower', 'Elder Giraffe'], 'sun', 'runes', ['heal', 'Golden Hour', 'Warm light refills Food and Love'], [['brow'], ['cuffs', 'orbit:leaf'], ['halo:sun', 'ribbons:2'], ['halo:sun', 'horns:crest', 'ribbons:3', 'orbit:leaf']], 'Sees everything first.'),
+  axolotl: nw('Axolotl', 'epic', ['#f6b8c0', '#fff0f0', '#e0607a', '#1a1014'], ['Egglet', 'Wiggler', 'Gill Fluffer', 'Glider', 'Lake Dancer', 'Elder Axolotl'], 'water', 'stars', ['heal', 'Regrow', 'Glows and refills every need a little'], [['orbit:drop'], ['brow', 'orbit:drop'], ['halo:ring', 'galaxy'], ['galaxy', 'ribbons:4', 'halo:rune', 'orbit:star']], 'Smiles all day and never grows out of it.'),
+  hippo: nw('Hippo', 'epic', ['#8a747c', '#d4aaa8', '#5c4a54', '#1d120f'], ['Calf', 'Bubbler', 'Wallower', 'Splasher', 'River Giant', 'Elder Hippo'], 'water', 'waves', ['nova', 'Cannonball', 'A giant splash that rains coins'], [['tusks'], ['tusks', 'orbit:drop'], ['tusks', 'halo:ring', 'cuffs'], ['tusks', 'horns:crest', 'ribbons:3', 'orbit:drop']], 'Mostly tummy. Entirely lovely.'),
+  snowleopard: nw('Leopard', 'epic', ['#dcc9a0', '#fff8ea', '#33281f', '#8fb08a'], ['Cub', 'Pouncer', 'Cliff Hopper', 'Night Prowler', 'Ghost Cat', 'Elder Leopard'], 'ice', 'veins', ['blink', 'Ghost Step', 'Fades away and steps out of the mist ahead'], [['brow'], ['cuffs', 'orbit:snow'], ['spine:crystal', 'halo:ring'], ['horns:spike', 'spine:crystal', 'ribbons:2', 'orbit:snow']], 'Silent, spotted and hard to find.'),
+  rhino: nw('Rhino', 'legendary', ['#8f8884', '#bdb2aa', '#5f5a57', '#1d120f'], ['Calf', 'Charger', 'Mud Roller', 'Trailblazer', 'Iron Horn', 'Elder Rhino'], 'gold', 'cracks', ['nova', 'Titan Charge', 'Charges so hard the ground pays up'], [['brow'], ['spine:plate', 'cuffs'], ['spine:plate', 'halo:ring'], ['spine:plate', 'horns:crest', 'orbit:coin', 'cuffs']], 'Armour outside, marshmallow inside.'),
+  unicorn: nw('Unicorn', 'legendary', ['#f6f2ff', '#ffffff', '#d8a8ff', '#7a4ab0'], ['Foal', 'Sparkling', 'Glimmer', 'Dreamer', 'Moon Dancer', 'Elder Unicorn'], 'rainbow', 'stars', ['fly', 'Rainbow Ride', 'Gallops up into the sky on a rainbow'], [['orbit:star'], ['cuffs', 'ribbons:2'], ['halo:ring', 'galaxy'], ['wings:feather', 'ribbons:5', 'halo:ring', 'orbit:star']], 'Pure magic with hooves.'),
+  phoenix: nw('Phoenix', 'legendary', ['#e8762a', '#ffe0a0', '#c0301a', '#ffb02a'], ['Emberling', 'Sparkwing', 'Cinder', 'Flamecrest', 'Sunwing', 'Elder Phoenix'], 'fire', 'flame', ['fly', 'Rise Again', 'Takes to the sky in a trail of fire'], [['horns:crest'], ['orbit:flame', 'cuffs'], ['halo:sun', 'horns:crest'], ['halo:sun', 'horns:crest', 'spine:flame', 'orbit:flame']], 'Every ending is a new beginning.'),
 };
 // Eggs in the hatchery: better eggs cost more, and hold rarer animals and more Radiant ones.
 export const EGGS = {
-  doorstep: { name: 'Doorstep Egg', price: 100,  radiant: 1,  look: ['#f2e6d2', '#c99a6a', 'speckle'], odds: { dog: 34, cat: 34, bunny: 32 } },
-  meadow:   { name: 'Meadow Egg',   price: 150,  radiant: 1,  look: ['#dfe8b8', '#7fa04a', 'speckle'], odds: { hamster: 28, lamb: 28, piglet: 26, bunny: 18 } },
-  barn:     { name: 'Barnyard Egg', price: 240,  radiant: 1,  look: ['#e8c08a', '#8c3f2a', 'patch'], odds: { goat: 32, calf: 32, piglet: 18, lamb: 12, pony: 6 } },
-  burrow:   { name: 'Burrow Egg',   price: 340,  radiant: 2,  look: ['#b89468', '#5a3f2a', 'swirl'], odds: { ferret: 32, hedgehog: 28, skunk: 24, hamster: 16 } },
-  woodland: { name: 'Woodland Egg', price: 500,  radiant: 2,  look: ['#6f7d3f', '#3a2a1a', 'bark'], odds: { squirrel: 32, raccoon: 30, fox: 18, hedgehog: 12, deer: 8 } },
-  river:    { name: 'River Egg',    price: 700,  radiant: 2,  look: ['#7fb8c4', '#2a5f7a', 'wave'], odds: { turtle: 34, otter: 30, capybara: 30, penguin: 6 } },
-  highland: { name: 'Highland Egg', price: 950,  radiant: 3,  look: ['#c4b0d0', '#6a5a8a', 'crack'], odds: { llama: 38, pony: 34, goat: 14, deer: 14 } },
-  canopy:   { name: 'Canopy Egg',   price: 1300, radiant: 3,  look: ['#9fd08a', '#2f6a3a', 'leaf'], odds: { koala: 36, redpanda: 36, squirrel: 8, panda: 20 } },
-  frost:    { name: 'Frost Egg',    price: 1700, radiant: 3,  look: ['#dff4ff', '#6fb4e0', 'crystal'], odds: { penguin: 44, wolf: 32, polarbear: 24 } },
-  sand:     { name: 'Sandstone Egg', price: 2200, radiant: 4, look: ['#e8c47a', '#a86a2a', 'rune'], odds: { camel: 54, turtle: 12, llama: 22, lion: 12 } },
-  savanna:  { name: 'Savanna Egg',  price: 3200, radiant: 5,  look: ['#e0a03a', '#7a3a12', 'stripe'], odds: { elephant: 46, lion: 32, camel: 22 } },
-  jungle:   { name: 'Jungle Egg',   price: 4200, radiant: 6,  look: ['#2f6a4a', '#d9872a', 'stripe'], odds: { tiger: 38, panda: 30, elephant: 20, redpanda: 12 } },
-  dragon:   { name: 'Dragon Egg',   price: 6500, radiant: 10, look: ['#5a1f2a', '#ff7a2a', 'scale'], odds: { dragon: 62, tiger: 14, lion: 14, wolf: 10 } },
-  cosmic:   { name: 'Cosmic Egg',   price: 10000, radiant: 35, look: ['#1a1440', '#a98bff', 'galaxy'], odds: { dragon: 20, tiger: 18, lion: 18, wolf: 11, camel: 11, polarbear: 11, elephant: 11 } },
+  doorstep: { name: 'Doorstep Egg', price: 100,  radiant: 1,  look: ['#f2e6d2', '#c99a6a', 'speckle'], odds: { dog: 26, cat: 26, bunny: 24, mouse: 24 } },
+  meadow:   { name: 'Meadow Egg',   price: 150,  radiant: 1,  look: ['#dfe8b8', '#7fa04a', 'speckle'], odds: { hamster: 22, lamb: 22, duck: 24, piglet: 20, bunny: 12 } },
+  barn:     { name: 'Barnyard Egg', price: 240,  radiant: 1,  look: ['#e8c08a', '#8c3f2a', 'patch'], odds: { donkey: 26, goat: 24, calf: 24, piglet: 12, lamb: 8, pony: 6 } },
+  burrow:   { name: 'Burrow Egg',   price: 340,  radiant: 2,  look: ['#b89468', '#5a3f2a', 'swirl'], odds: { ferret: 22, hedgehog: 18, badger: 18, chinchilla: 18, skunk: 14, hamster: 10 } },
+  woodland: { name: 'Woodland Egg', price: 500,  radiant: 2,  look: ['#6f7d3f', '#3a2a1a', 'bark'], odds: { squirrel: 24, raccoon: 22, beaver: 16, fox: 14, hedgehog: 8, deer: 8, bear: 8 } },
+  river:    { name: 'River Egg',    price: 700,  radiant: 2,  look: ['#7fb8c4', '#2a5f7a', 'wave'], odds: { turtle: 22, frog: 22, otter: 20, capybara: 18, beaver: 12, penguin: 6 } },
+  highland: { name: 'Highland Egg', price: 950,  radiant: 3,  look: ['#c4b0d0', '#6a5a8a', 'crack'], odds: { llama: 30, pony: 26, kangaroo: 18, deer: 14, goat: 12 } },
+  lagoon:   { name: 'Lagoon Egg',   price: 1150, radiant: 3,  look: ['#8fe0d8', '#ff7a9a', 'wave'], odds: { flamingo: 34, axolotl: 24, hippo: 16, frog: 14, otter: 12 } },
+  canopy:   { name: 'Canopy Egg',   price: 1300, radiant: 3,  look: ['#9fd08a', '#2f6a3a', 'leaf'], odds: { koala: 22, redpanda: 22, sloth: 20, monkey: 14, owl: 14, panda: 8 } },
+  frost:    { name: 'Frost Egg',    price: 1700, radiant: 3,  look: ['#dff4ff', '#6fb4e0', 'crystal'], odds: { penguin: 34, wolf: 24, polarbear: 22, snowleopard: 20 } },
+  sand:     { name: 'Sandstone Egg', price: 2200, radiant: 4, look: ['#e8c47a', '#a86a2a', 'rune'], odds: { camel: 36, meerkat: 24, llama: 14, cheetah: 10, lion: 10, turtle: 6 } },
+  savanna:  { name: 'Savanna Egg',  price: 3200, radiant: 5,  look: ['#e0a03a', '#7a3a12', 'stripe'], odds: { elephant: 26, giraffe: 24, zebra: 22, lion: 16, cheetah: 12 } },
+  jungle:   { name: 'Jungle Egg',   price: 4200, radiant: 6,  look: ['#2f6a4a', '#d9872a', 'stripe'], odds: { tiger: 26, crocodile: 20, panda: 18, hippo: 16, elephant: 10, redpanda: 10 } },
+  dragon:   { name: 'Dragon Egg',   price: 6500, radiant: 10, look: ['#5a1f2a', '#ff7a2a', 'scale'], odds: { dragon: 62, rhino: 16, tiger: 12, lion: 10 } },
+  mythic:   { name: 'Mythic Egg',   price: 8000, radiant: 14, look: ['#4a1a5a', '#ffb0f0', 'rune'], odds: { unicorn: 40, phoenix: 34, dragon: 14, rhino: 12 } },
+  cosmic:   { name: 'Cosmic Egg',   price: 10000, radiant: 35, look: ['#1a1440', '#a98bff', 'galaxy'], odds: { dragon: 16, unicorn: 16, phoenix: 14, tiger: 12, lion: 12, rhino: 10, axolotl: 8, wolf: 6, snowleopard: 6 } },
 };
 
 export const NEEDS = {
   food:    { name: 'Food',    decay: 0.20, low: 'is hungry',       pay: 0.70 },
-  shelter: { name: 'Shelter', decay: 0.13, low: 'wants to go home', pay: 0.38 },
   bath:    { name: 'Bath',    decay: 0.13, low: 'feels mucky',     pay: 0.42 },
   sleep:   { name: 'Sleep',   decay: 0.15, low: 'is sleepy',       pay: 0.38 },
   love:    { name: 'Love',    decay: 0.18, low: 'wants a cuddle',  pay: 0.34 },
@@ -149,7 +175,7 @@ export const CAFE = {
   cocoa:    { name: 'Warm cocoa',      price: 14, line: '+12 Food, +18 Sleep', fill: { food: 12, sleep: 18 } },
   cupcake:  { name: 'Frosted cupcake', price: 18, line: '+16 Food, +20 Love',  fill: { food: 16, love: 20 } },
   smoothie: { name: 'Zoom smoothie',   price: 26, line: '+10 Food, double school pay for 3 min', fill: { food: 10 }, boost: 180 },
-  pie:      { name: 'Hot berry pie',   price: 30, line: '+30 Food, +20 Shelter', fill: { food: 30, shelter: 20 } },
+  pie:      { name: 'Hot berry pie',   price: 30, line: '+30 Food, +20 Sleep', fill: { food: 30, sleep: 20 } },
 };
 
 // ---- things to wear -------------------------------------------------------
@@ -174,7 +200,7 @@ export const WEAR = {
   pearls:   { name: 'Pearl string',  slot: 'neck', price: 160 },
   tee:      { name: 'Stripy tee',    slot: 'body', price: 70 },
   sweater:  { name: 'Heart sweater', slot: 'body', price: 115 },
-  raincoat: { name: 'Raincoat',      slot: 'body', price: 130, line: 'Stays cosy in the rain' },
+  raincoat: { name: 'Raincoat',      slot: 'body', price: 130, line: 'Stays clean in the rain' },
   pajamas:  { name: 'Star pajamas',  slot: 'body', price: 140, line: 'Sleeps faster' },
   tutu:     { name: 'Twirly tutu',   slot: 'body', price: 170 },
   balloon:  { name: 'Balloon',       slot: 'back', price: 60 },
@@ -184,18 +210,18 @@ export const WEAR = {
 };
 
 // ---- home -----------------------------------------------------------------
-// Better homes are sold in Needs > Shelter. room = how many pets can live there; warm = how fast Shelter fills.
+// Better homes are sold at House & Furniture. room = how many pets can live there.
 export const HOMES = [
   { id: 'box',       name: 'Cardboard box',  price: 0,     cozy: 0,  room: 3,  warm: 1,   line: 'A humble start' },
   { id: 'tent',      name: 'Canvas tent',    price: 120,   cozy: 4,  room: 4,  warm: 1.2, line: 'Camping under the stars' },
   { id: 'hut',       name: 'Log cabin',      price: 320,   cozy: 9,  room: 6,  warm: 1.5, line: 'Dry and snug' },
   { id: 'cottage',   name: 'Cottage',        price: 800,   cozy: 18, room: 8,  warm: 1.8, line: 'Real walls, real warm' },
-  { id: 'houseboat', name: 'Houseboat',      price: 1500,  cozy: 26, room: 10, warm: 2.1, line: 'Rocks you gently to sleep' },
-  { id: 'treehouse', name: 'Treehouse',      price: 2400,  cozy: 36, room: 13, warm: 2.4, line: 'Up among the leaves' },
-  { id: 'lighthouse', name: 'Lighthouse',    price: 3600,  cozy: 48, room: 16, warm: 2.8, line: 'The best view on the island' },
-  { id: 'villa',     name: 'Glass villa',    price: 5500,  cozy: 64, room: 22, warm: 3.2, line: 'Sleek, sunny and very cool' },
-  { id: 'castle',    name: 'Castle',         price: 8500,  cozy: 85, room: 32, warm: 3.8, line: 'Fit for a legend' },
-  { id: 'sky',       name: 'Sky palace',     price: 14000, cozy: 120, room: 60, warm: 5,  line: 'A palace floating on crystal' },
+  { id: 'houseboat', name: 'Houseboat',      price: 1500,  cozy: 26, room: 10, line: 'Rocks you gently to sleep' },
+  { id: 'treehouse', name: 'Treehouse',      price: 2400,  cozy: 36, room: 13, line: 'Up among the leaves' },
+  { id: 'lighthouse', name: 'Lighthouse',    price: 3600,  cozy: 48, room: 16, line: 'The best view on the island' },
+  { id: 'villa',     name: 'Glass villa',    price: 5500,  cozy: 64, room: 22, line: 'Sleek, sunny and very cool' },
+  { id: 'castle',    name: 'Castle',         price: 8500,  cozy: 85, room: 32, line: 'Fit for a legend' },
+  { id: 'sky',       name: 'Sky palace',     price: 14000, cozy: 120, room: 60, line: 'A palace floating on crystal' },
 ];
 export const FSLOTS = { bed: 'Beds', tub: 'Bathtubs', rug: 'Rugs', lamp: 'Lamps', plant: 'Plants', toy: 'Toys', wall: 'Wall', table: 'Tables' };
 export const FURN = {
@@ -252,6 +278,29 @@ export const SKILLS = {
   focus:  { name: 'Focus',  game: 'catch',  title: 'Treat Catch',   line: 'Catch treats, dodge smelly socks.' },
 };
 
+// ---- tricks (taught in the school's trick hall, kept by each pet) -----------------
+export const TRICKS = {
+  sit:   { name: 'Sit',       line: 'Sit tall and stay still' },
+  paw:   { name: 'High five', line: 'Lift a paw to say hello' },
+  spin:  { name: 'Spin',      line: 'A full turn on the spot' },
+  down:  { name: 'Lie down',  line: 'Flat on the floor' },
+  hop:   { name: 'Big hop',   line: 'Straight up in the air' },
+  bow:   { name: 'Take a bow', line: 'Thank you, thank you' },
+  speak: { name: 'Speak',     line: 'Use your biggest voice' },
+  dance: { name: 'Dance',     line: 'Spin, hop and wiggle' },
+};
+export const TRICK_MAX = 5, TRICK_STEP = 6; // levels per trick, and practice points per level
+
+// ---- how many pets can be out together -----------------------------------------------
+export const TEAM = [0, 0, 250, 900, 2500, 6000]; // what each space costs; the first two are free
+
+// ---- the aura: fur colour picks the hue, care and tricks shape the rest -----------------
+export const AURA_WORDS = ['Dim', 'Soft', 'Steady', 'Bright', 'Brilliant', 'Dazzling'];
+
+// ---- trading -------------------------------------------------------------------------
+export const TRADE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
+export const TRADERS = [['Marigold', 'fox'], ['Dumpling', 'camel'], ['Professor Wriggle', 'ferret'], ['Pebbles', 'penguin'], ['Biscuit the Baker', 'raccoon'], ['Old Barnacle', 'turtle']];
+
 // ---- jobs ------------------------------------------------------------------
 export const JOBS = {
   pizza: { name: 'Pizza chef',   line: 'Top the pizza, then bake it just right.', base: 9, wear: { head: 'chef' }, stat: 'jobPizza' },
@@ -269,7 +318,7 @@ export const EXTRAS = { cream: 'Cream', choc: 'Chocolate', cherry: 'Cherry', min
 
 // ---- places, west to east along the bay -----------------------------------
 export const PLACES = {
-  school:  { name: 'School & Nursery', short: 'School',    ang: -108, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: 'Class is in! And the hatchery is open.' },
+  school:  { name: 'School & Nursery', short: 'School',    ang: -108, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: '' },
   market:  { name: 'Supermarket',      short: 'Market',    ang: -76,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
   pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: -45,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
   acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: -15, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: 'Try anything on. Looking is free.' },
@@ -277,7 +326,20 @@ export const PLACES = {
   cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 45,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: 'Something warm or something zoomy?' },
   furn:    { name: 'House & Furniture', short: 'Furniture', ang: 76,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: 'Homes up front, comfy things behind.' },
   hatchery: { name: 'Hatchery',        short: 'Hatchery',  inside: 'school', color: '#a98bff', keeper: ['turtle', { face: 'glasses' }], hello: 'Every egg is warm and waiting. Choose one.' },
+  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-7, -12.1], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
   home:    { name: 'Home',             short: 'Home',      ang: 108,  color: '#4f86c6' },
+};
+
+// ---- the rooms you can walk into at the School & Nursery --------------------------
+export const ROOMS = {
+  hall:     { name: 'Entrance hall', color: '#c8574a', line: 'The front door, and doors to every room.' },
+  hatchery: { name: 'Hatchery',      color: '#a98bff', line: 'Eggs of every kind, and the egg keeper job.' },
+  learning: { name: 'Learning room', color: '#5c9c4c', line: 'Three classes that pay coins.' },
+  tricks:   { name: 'Trick hall',    color: '#e0643a', line: 'Teach your pet tricks for a better aura.' },
+  resting:  { name: 'Resting room',  color: '#7a86d8', line: 'Nap nests to refill Sleep.' },
+  playroom: { name: 'Playroom',      color: '#e0729a', line: 'Pop bubbles together to fill Love.' },
+  library:  { name: 'Library',       color: '#8a5a35', line: 'Story time, and the book of animals.' },
+  lunch:    { name: 'Lunch room',    color: '#d98a2b', line: 'A hot school lunch.' },
 };
 
 // ---- goals that lead a new player through the town --------------------------
@@ -289,12 +351,12 @@ export const GOALS = [
   { t: 'Change outfits in Dress up',        s: 'dresses', n: 1, r: 15 },
   { t: 'Give your pet a bath',              s: 'baths',   n: 1, r: 15 },
   { t: 'Put your pet to sleep',             s: 'sleeps',  n: 1, r: 15 },
-  { t: 'Warm up at home with Shelter',      s: 'shelters', n: 1, r: 15 },
+  { t: 'Teach a trick in the School trick hall', s: 'lessons', n: 1, r: 25 },
   { t: 'Evolve your pet to Child',           s: 'stage',   n: 2, r: 50 },
   { t: 'Work a shift at the Pizza Shop or Cafe', s: 'jobs', n: 1, r: 40 },
   { t: 'Bake a pizza with toppings',        s: 'pizzas',  n: 1, r: 20 },
   { t: 'Order something at the Cafe',       s: 'cafes',   n: 1, r: 20 },
-  { t: 'Buy a better home in Needs, Shelter', s: 'home',  n: 1, r: 60 },
+  { t: 'Buy a better home at House & Furniture', s: 'home', n: 1, r: 60 },
   { t: 'Evolve your pet to Pre-teen',       s: 'stage',   n: 3, r: 80 },
   { t: 'Hatch an egg in the School hatchery', s: 'hatches', n: 1, r: 80 },
   { t: 'Get a new look at the Salon',       s: 'salons',  n: 1, r: 30 },
@@ -312,7 +374,11 @@ export const GOALS = [
   { t: 'Own the Castle or better',          s: 'home',    n: 8, r: 1000 },
   { t: 'Raise 3 Evo pets',                  s: 'evos',    n: 3, r: 2000 },
   { t: 'Own the Sky palace',                s: 'home',    n: 9, r: 2500 },
-  { t: 'Collect every animal',              s: 'kinds',   n: 31, r: 5000 },
+  { t: 'Take 3 pets out together',          s: 'team',    n: 3, r: 300 },
+  { t: 'Make a trade at the Trading Post',  s: 'trades',  n: 1, r: 200 },
+  { t: 'Find 5 mystery Evo breeds',         s: 'breeds',  n: 5, r: 3000 },
+  { t: 'Collect 25 kinds of animal',        s: 'kinds',   n: 25, r: 2000 },
+  { t: 'Collect every animal',              s: 'kinds',   n: Object.keys(SPECIES).length, r: 8000 },
 ];
 
 // ---- safe nicknames and stickers (no typing, so nothing personal is shared) --

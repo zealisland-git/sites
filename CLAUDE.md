@@ -52,10 +52,11 @@ Do not touch other sites' folders unless asked.
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
   EvoPets:World (called Tumbletail at first; `public/tumbletail/` only redirects to `public/evopets-world/`) uses
-  `/api/evopets/` and tables `tt_players`, `tt_gifts` (code in `worker/evopets.js`) so players can pat and gift coins to
-  each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text (nicknames and
-  messages are list positions), and the game works without it. Keep the lists in `public/evopets-world/js/data.js`
-  (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`) and the highest pet level (7) in step with the limits in the Worker file.
+  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades` (code in `worker/evopets.js`) so players can pat, gift coins
+  to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text
+  (nicknames and messages are list positions; a traded pet travels without its name), and the game works without it. Keep the
+  lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TRADE_COINS`) and the highest pet
+  level (7) in step with the limits in the Worker file. Animal, breed, outfit and trick ids must be 2 to 12 lowercase letters.
   Saves are in the browser (`evopets.save.v2`); a `tumbletail.save.v1` save is converted when there is no newer one.
   Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after

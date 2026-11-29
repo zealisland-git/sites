@@ -10,7 +10,7 @@ const subs = []; export const onNet = f => subs.push(f); const tell = e => subs.
 export const nick = (a, b) => `${NAME_A[a] || NAME_A[0]} ${NAME_B[b] || NAME_B[0]}`;
 const today = () => Math.floor(Date.now() / 86400000);
 
-async function call(path, body) {
+export async function call(path, body) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(new URL(path, API), { method: 'POST', headers: { authorization: 'Bearer ' + S.online.key, 'content-type': 'application/json' }, body: JSON.stringify(body || {}), signal: ctl.signal });
