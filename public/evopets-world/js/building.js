@@ -8,29 +8,39 @@ import { M, sign, lampMat } from './arch.js';
 
 const C = c => new T.Color(c), V = new T.Vector3();
 export const FL = { plank: c => surf('plank', c, { scale: 0.36, bump: 0.03, roughness: 0.6 }), tile: c => surf('marble', c, { scale: 0.3, bump: 0.002, roughness: 0.25 }), cobble: c => surf('cobble', c, { scale: 0.3, bump: 0.05, roughness: 0.6 }), rug: c => surf('fabric', c, { scale: 1.2, bump: 0.02, roughness: 0.95 }), stone: c => surf('stone', c, { scale: 0.3, bump: 0.05, roughness: 0.8 }) };
-const DW = 1.95; // half the width of a doorway
+const LONG = 2.6; // anything longer than this stretches with its room
 
 // o.rooms: { id: { r: [x1, z1, x2, z2], floor: [kind, colour], lamp: [x, y, z, colour, power] } }
 // o.walls: [{ axis: 'x' or 'z', at, from, to, h, c, doors: [[position, roomA, roomB]] }]
-export function makeBuilding(o) {
+// o.k: how much bigger the floor is than the plan below; o.f: how much bigger the furniture is. So rooms grow more than what is in them.
+export function makeBuilding(o0) {
+  const K = o0.k || 1, F = o0.f || 1, H = o0.h || F, DW = 1.95 * Math.sqrt(K), mul = r => r.map(v => v * K);
+  const o = { ...o0, bounds: mul(o0.bounds), stand: o0.stand.clone().multiplyScalar(K), lamp: o0.lamp && [o0.lamp[0] * K, o0.lamp[1] * H, o0.lamp[2] * K], rooms: Object.fromEntries(Object.entries(o0.rooms).map(([k, r]) => [k, { ...r, r: mul(r.r), ...(r.areas ? { areas: r.areas.map(mul) } : {}), ...(r.lamp ? { lamp: [r.lamp[0] * K, r.lamp[1] * H, r.lamp[2] * K, r.lamp[3], r.lamp[4] * (1 + (K - 1) * 1.5)] } : {}) }])), walls: o0.walls.map(w => ({ ...w, at: w.at * K, from: w.from * K, to: w.to * K, h: (w.h || 2.7) > 1 ? (w.h || 2.7) * H : w.h, doors: (w.doors || []).map(([p, a, c]) => [p * K, a, c]) })) };
   const scene = new T.Scene(); scene.background = C('#1a1512'); scene.environment = app.roomEnv; scene.environmentIntensity = 0.58;
-  const hemi = new T.HemisphereLight('#f4e8d8', '#4a4038', 0.62), sun = new T.DirectionalLight('#ffd6a4', 2.5); sun.castShadow = true; const ms = phone ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 4; Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 34 }); scene.add(hemi, sun, sun.target);
+  const hemi = new T.HemisphereLight('#f4e8d8', '#4a4038', 0.62), sun = new T.DirectionalLight('#ffd6a4', 2.5); sun.castShadow = true; const ms = phone ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 4; Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 }); scene.add(hemi, sun, sun.target);
   // one lamp stays put, one lights whichever room you are in (many lamps at once would be slow)
-  const rl = new T.PointLight('#ffc78e', 12, 13, 1.6), hl = new T.PointLight('#ffc78e', 14, 14, 1.6), lampCol = C('#ffc78e'); rl.position.set(0, 3.2, 0); hl.position.set(...(o.lamp || [0, 3.2, 0])); scene.add(hl, rl);
+  const rl = new T.PointLight('#ffc78e', 12, 13 * K, 1.6), hl = new T.PointLight('#ffc78e', 14 * K, 14 * K, 1.6), lampCol = C('#ffc78e'); rl.position.set(0, 3.2, 0); hl.position.set(...(o.lamp || [0, 3.2, 0])); scene.add(hl, rl);
   const [BX1, BZ1, BX2, BZ2] = o.bounds, rooms = o.rooms, names = BUILDS[o.key], solid = [], walls = [], cuts = [], points = [], picks = [], doors = [], shows = {};
-  const add = (...k) => scene.add(...k), block = (x, z, r) => solid.push([x, z, r]), blockBox = (x1, z1, x2, z2) => walls.push([x1, z1, x2, z2]);
+  // put something from the plan in its place in the bigger room
+  const placed = new WeakSet(), B0 = new T.Box3(), C0 = new T.Vector3(), S0 = new T.Vector3();
+  const fitIn = g => {
+    if (K === 1 || !g || !g.isObject3D || placed.has(g)) return g; if (g.isLight) { placed.add(g); g.position.set(g.position.x * K, g.position.y * H, g.position.z * K); g.distance *= K; return g; }
+    B0.setFromObject(g); if (B0.isEmpty()) return g; placed.add(g); B0.getCenter(C0); B0.getSize(S0); const tilted = Math.abs(g.rotation.x) + Math.abs(g.rotation.y) + Math.abs(g.rotation.z) > 0.001, flat = S0.y < 0.07, fx = !tilted && (flat || S0.x > LONG) ? K : F, fz = !tilted && (flat || S0.z > LONG) ? K : F;
+    g.position.set(C0.x * (K - fx) + fx * g.position.x, F * g.position.y, C0.z * (K - fz) + fz * g.position.z); g.scale.set(g.scale.x * fx, g.scale.y * F, g.scale.z * fz); return g;
+  };
+  const add = (...l) => scene.add(...l.map(fitIn)), block = (x, z, r) => solid.push([x * K, z * K, r * F]), boxed = ([x1, z1, x2, z2]) => { const cx = (x1 + x2) / 2 * K, cz = (z1 + z2) / 2 * K, hx = (x2 - x1) / 2 * (x2 - x1 > LONG ? K : F), hz = (z2 - z1) / 2 * (z2 - z1 > LONG ? K : F); return [cx - hx, cz - hz, cx + hx, cz + hz]; }, blockBox = (x1, z1, x2, z2) => walls.push(boxed([x1, z1, x2, z2]));
   const wm = c => dress(new T.MeshStandardMaterial({ color: c, roughness: 0.94 }), 'plaster', 0.26, 0.035, 0), trim = M.wood(o.trim || '#4a3424');
   const roomAt = (x, z) => { for (const k in rooms) { const r = rooms[k].r; if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return k; } return o.hall; };
 
-  for (const k in rooms) for (const r of rooms[k].areas || [rooms[k].r]) { const { floor } = rooms[k]; const b = new T.Mesh(new T.BoxGeometry(r[2] - r[0], 0.3, r[3] - r[1]), FL[floor[0]](floor[1])); b.position.set((r[0] + r[2]) / 2, -0.15, (r[1] + r[3]) / 2); b.receiveShadow = true; add(b); }
+  for (const k in rooms) for (const r of rooms[k].areas || [rooms[k].r]) { const { floor } = rooms[k]; const b = new T.Mesh(new T.BoxGeometry(r[2] - r[0], 0.3, r[3] - r[1]), FL[floor[0]](floor[1])); b.position.set((r[0] + r[2]) / 2, -0.15, (r[1] + r[3]) / 2); b.receiveShadow = true; scene.add(b); }
 
   // a stretch of wall; long ones are cut up so only the part in the way sinks
   function stretch(w, a, b) {
     const n = Math.max(1, Math.round((b - a) / 5.5)), L = (b - a) / n, m = wm(w.c), h = w.h || 2.7, X = w.axis === 'x';
     for (let i = 0; i < n; i++) {
       const p = a + (i + 0.5) * L, g = new T.Group(), slab = new T.Mesh(X ? new T.BoxGeometry(L, h, 0.26) : new T.BoxGeometry(0.26, h, L), m); slab.position.y = h / 2; slab.receiveShadow = true;
-      g.add(slab, X ? box(L, 0.12, 0.36, trim, 0, h + 0.02, 0, 0.02) : box(0.36, 0.12, L, trim, 0, h + 0.02, 0, 0.02)); g.position.set(X ? p : w.at, 0, X ? w.at : p); add(g);
-      const top = new T.Group(); add(top); const rc = X ? [p - L / 2, w.at - 0.13, p + L / 2, w.at + 0.13] : [w.at - 0.13, p - L / 2, w.at + 0.13, p + L / 2]; cuts.push({ g, top, rc, h, k: 1 });
+      g.add(slab, X ? box(L, 0.12, 0.36, trim, 0, h + 0.02, 0, 0.02) : box(0.36, 0.12, L, trim, 0, h + 0.02, 0, 0.02)); g.position.set(X ? p : w.at, 0, X ? w.at : p); scene.add(g);
+      const top = new T.Group(); scene.add(top); const rc = X ? [p - L / 2, w.at - 0.13, p + L / 2, w.at + 0.13] : [w.at - 0.13, p - L / 2, w.at + 0.13, p + L / 2]; cuts.push({ g, top, rc, h, k: 1 });
       if (h > 1) walls.push(rc);
     }
     if (h <= 1) walls.push(X ? [a, w.at - 0.13, b, w.at + 0.13] : [w.at - 0.13, a, w.at + 0.13, b]);
@@ -39,27 +49,27 @@ export function makeBuilding(o) {
     const X = w.axis === 'x', hw = w.dw || DW; let a = w.from;
     for (const [p, ra, rb] of w.doors || []) {
       stretch(w, a, p - hw); a = p + hw;
-      const g = new T.Group(), top = new T.Group(), post = (s, y) => (X ? box(0.26, 3.1, 0.5, trim, p + s * (hw + 0.12), y, w.at, 0.03) : box(0.5, 3.1, 0.26, trim, w.at, y, p + s * (hw + 0.12), 0.03));
-      top.add(post(-1, 1.55), post(1, 1.55), X ? box(hw * 2 + 0.7, 0.32, 0.54, trim, p, 3.15, w.at, 0.03) : box(0.54, 0.32, hw * 2 + 0.7, trim, w.at, 3.15, p, 0.03));
-      const col = names[rb].color, strip = X ? box(hw * 2, 0.02, 0.5, glow(col, 0.6), p, 0.012, w.at, 0) : box(0.5, 0.02, hw * 2, glow(col, 0.6), w.at, 0.012, p, 0); strip.castShadow = false; add(strip);
+      const g = new T.Group(), top = new T.Group(), post = (s, y) => (X ? box(0.26, 3.1 * H, 0.5, trim, p + s * (hw + 0.12), y * H, w.at, 0.03) : box(0.5, 3.1 * H, 0.26, trim, w.at, y * H, p + s * (hw + 0.12), 0.03));
+      top.add(post(-1, 1.55), post(1, 1.55), X ? box(hw * 2 + 0.7, 0.32, 0.54, trim, p, 3.15 * H, w.at, 0.03) : box(0.54, 0.32, hw * 2 + 0.7, trim, w.at, 3.15 * H, p, 0.03));
+      const col = names[rb].color, strip = X ? box(hw * 2, 0.02, 0.5, glow(col, 0.6), p, 0.012, w.at, 0) : box(0.5, 0.02, hw * 2, glow(col, 0.6), w.at, 0.012, p, 0); strip.castShadow = false; scene.add(strip);
       // a sign on each side, and arrows on the floor pointing in
-      const sg = (id, s) => { const q = sign(names[id].name.toUpperCase(), 3.0, { h: 0.55, bg: '#1d1714' }); q.position.set(X ? p : w.at + s * 0.3, 3.62, X ? w.at + s * 0.3 : p); q.rotation.y = X ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2; q.userData.enter = id; picks.push(q); top.add(q); return q; };
+      const sg = (id, s) => { const q = sign(names[id].name.toUpperCase(), 3.0, { h: 0.55, bg: '#1d1714' }); q.position.set(X ? p : w.at + s * 0.3, 3.15 * H + 0.47, X ? w.at + s * 0.3 : p); q.rotation.y = X ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2; q.userData.enter = id; picks.push(q); top.add(q); return q; };
       const va = V.set(X ? p : w.at + 1, 0, X ? w.at + 1 : p), sa = roomAt(va.x, va.z) === ra ? 1 : -1; sg(rb, sa); sg(ra, -sa);
-      for (const s of [sa, -sa]) for (let i = 0; i < 2; i++) { const t = cone(0.2, 0.36, glow(s === sa ? col : names[ra].color, 0.7), 0, 0, 0, 3); t.castShadow = false; t.scale.set(1.3, 1, 0.06); const q = new T.Group(); q.add(t); t.rotation.x = -Math.PI / 2; q.rotation.y = X ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2; const d = s * (0.95 + i * 0.5); q.position.set(X ? p : w.at + d, 0.03, X ? w.at + d : p); add(q); }
-      add(top); cuts.push({ g, top, door: 1, rc: X ? [p - hw, w.at - 0.3, p + hw, w.at + 0.3] : [w.at - 0.3, p - hw, w.at + 0.3, p + hw], h: 3.9, k: 1 });
+      for (const s of [sa, -sa]) for (let i = 0; i < 2; i++) { const t = cone(0.2, 0.36, glow(s === sa ? col : names[ra].color, 0.7), 0, 0, 0, 3); t.castShadow = false; t.scale.set(1.3, 1, 0.06); const q = new T.Group(); q.add(t); t.rotation.x = -Math.PI / 2; q.rotation.y = X ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2; const d = s * (0.95 + i * 0.5); q.position.set(X ? p : w.at + d, 0.03, X ? w.at + d : p); scene.add(q); }
+      scene.add(top); cuts.push({ g, top, door: 1, rc: X ? [p - hw, w.at - 0.3, p + hw, w.at + 0.3] : [w.at - 0.3, p - hw, w.at + 0.3, p + hw], h: 3.15 * H + 0.75, k: 1 });
       const side = (id, d) => new T.Vector3(X ? p : w.at + d, 0, X ? w.at + d : p), D = { x: X ? p : w.at, z: X ? w.at : p, X, hw, a: ra, b: rb, inA: side(ra, sa * 2.1), inB: side(rb, -sa * 2.1) }; doors.push(D);
-      points.push({ id: 'door:' + (doors.length - 1), door: D, x: D.x, z: D.z, r: 2.9, label: () => `Go into the ${names[other(D)].name}`, go: () => { const t = other(D) === rb ? D.inB : D.inA; app.walkTo(t); } });
+      points.push({ id: 'door:' + (doors.length - 1), door: D, x: D.x, z: D.z, r: 3.1, label: () => `Go into the ${names[other(D)].name}`, go: () => { const t = other(D) === rb ? D.inB : D.inA; app.walkTo(t); } });
     }
     stretch(w, a, w.to);
   }
   const other = D => (roomAt(app.pet.root.position.x, app.pet.root.position.z) === D.b ? D.a : D.b);
 
-  const point = (id, x, z, label, go, r = 1.7) => points.push({ id, x, z, r, label, go });
+  const point = (id, x, z, label, go, r = 1.7, more) => points.push({ id, x: x * K, z: z * K, r: r * (1 + (K - 1) * 0.5), label, go, ...more });
   const pick = (g, id) => { g.userData.pt = id; picks.push(g); add(g); return g; };
   // hang something on the wall nearest to it, so it goes away with the wall
-  const hung = [], hang = g => { const b = new T.Box3().setFromObject(g), over = cuts.filter(c => !c.door && b.min.x < c.rc[2] + 0.5 && b.max.x > c.rc[0] - 0.5 && b.min.z < c.rc[3] + 0.5 && b.max.z > c.rc[1] - 0.5 && c.h > 1 && (c.rc[2] - c.rc[0] > c.rc[3] - c.rc[1] ? b.max.x - b.min.x >= b.max.z - b.min.z - 0.3 : b.max.z - b.min.z >= b.max.x - b.min.x - 0.3)); add(g); if (over.length) hung.push({ g, over }); return g; };
+  const hung = [], hang = g => { fitIn(g); const b = new T.Box3().setFromObject(g), over = cuts.filter(c => !c.door && b.min.x < c.rc[2] + 0.5 && b.max.x > c.rc[0] - 0.5 && b.min.z < c.rc[3] + 0.5 && b.max.z > c.rc[1] - 0.5 && c.h > 1 && (c.rc[2] - c.rc[0] > c.rc[3] - c.rc[1] ? b.max.x - b.min.x >= b.max.z - b.min.z - 0.3 : b.max.z - b.min.z >= b.max.x - b.min.x - 0.3)); scene.add(g); if (over.length) hung.push({ g, over }); return g; };
   // things on display are drawn only while you are in (or next to) their room
-  const show = (room, ...g) => { if (!shows[room]) { shows[room] = new T.Group(); add(shows[room]); } shows[room].add(...g); };
+  const show = (room, ...g) => { if (!shows[room]) { shows[room] = new T.Group(); scene.add(shows[room]); } shows[room].add(...g.map(fitIn)); };
 
   // ---- finding a way round the furniture -------------------------------------------------
   const CS = 0.4, NX = Math.ceil((BX2 - BX1) / CS), NZ = Math.ceil((BZ2 - BZ1) / CS); let grid = null, sum = -1;
@@ -89,7 +99,7 @@ export function makeBuilding(o) {
     for (const h of hung) h.g.visible = h.over.every(c => c.k > 0.6);
   }
 
-  let t = 0, room = null; const bg = C('#1a1512'), night = C('#0b0a14'), cast = [];
+  let t = 0, room = null; const bg = C('#1a1512'), night = C('#0b0a14'), cast = []; cast.push = (...l) => { for (const p of l) p.root.position.set(p.root.position.x * K, p.root.position.y * F, p.root.position.z * K); return Array.prototype.push.apply(cast, l); };
   const lampOf = k => rooms[k].lamp || [(rooms[k].r[0] + rooms[k].r[2]) / 2, 3.2, (rooms[k].r[1] + rooms[k].r[3]) / 2, '#ffc78e', 13];
   const api = {
     key: o.key, scene, walk: true, building: true, stand: o.stand, points, rooms, doors, cast, sun, hemi, r: { scene },
@@ -122,8 +132,8 @@ export function makeBuilding(o) {
       }
       return null;
     },
-    cam(pos, look, asp) { const q = app.pet.root.position, n = asp < 0.8 ? 1.42 : 1, s = 0.76 + app.pet.size * 0.26; pos.set(q.x, 3.5 * n * s, q.z + 6.1 * n * s); look.set(q.x, 0.75, q.z - 1.5); },
+    cam(pos, look, asp) { const q = app.pet.root.position, n = asp < 0.8 ? 1.42 : 1, s = 0.76 + app.pet.size * 0.26; pos.set(q.x, 3.9 * n * s, q.z + 6.7 * n * s); look.set(q.x, 0.75, q.z - 1.6); },
   };
   const xz = v => ({ x: v.x, z: v.z });
-  return { api, scene, add, show, hang, block, blockBox, point, pick, points, picks, walls, solid, wm, trim, roomAt, names, rooms, cast, sun, hemi, rl };
+  return { api, scene, add, show, hang, block, blockBox, point, pick, points, picks, walls: { push: (...l) => walls.push(...l.map(boxed)) }, solid, wm, trim, roomAt, names, rooms, cast, sun, hemi, rl, rawWalls: walls, k: K, f: F, keep: g => { placed.add(g); return g; }, v: (x, y, z) => new T.Vector3(x * K, y * F, z * K) };
 }

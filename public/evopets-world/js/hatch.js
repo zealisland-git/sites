@@ -16,15 +16,15 @@ const halo = (c, s, o = 0.6) => { const k = new T.Sprite(new T.SpriteMaterial({ 
 function tag(text, dim) { const t = canvasTex(256, 72, c => { c.fillStyle = 'rgba(12,10,18,.78)'; c.beginPath(); c.roundRect(2, 2, 252, 68, 20); c.fill(); c.font = '600 38px Figtree, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f3c987'; c.fillText(text, 128, 38); }), k = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); k.scale.set(0.74, 0.208, 1); k.raycast = () => {}; return k; }
 
 // Fills the hatchery room of the school: pedestals along three walls, and the nest in the middle (at cx, cz).
-export function buildHatchery(scene, cx, cz) {
+export function buildHatchery(scene, cx, cz, k = 1) {
   const st = M.stone('#57506a'), dk = M.stone('#3c3750'), R = rng(8), root = new T.Group(); root.position.set(cx, 0, cz); scene.add(root);
   const cr = [crystal('#8f6bff', 0.9), crystal('#4ab8ff', 0.8), crystal('#ff7ad0', 0.8)];
-  for (let i = 0; i < 24; i++) { const side = i % 3, h = 0.4 + R() * 0.9, m = new T.Mesh(new T.CylinderGeometry(0, 0.1 + R() * 0.12, h, 5), cr[i % 3]), t = R() * 2 - 1; m.position.set(side === 0 ? -6.75 : side === 1 ? 6.75 : t * 6.4, h * 0.4, side === 2 ? -5.35 : t * 3.6 - 0.6); m.rotation.set((R() - 0.5) * 0.7, R() * 3, (R() - 0.5) * 0.7); root.add(m); }
-  const rose = new T.Mesh(new T.PlaneGeometry(2.7, 2.7), new T.MeshBasicMaterial({ map: runeTex(), color: C('#a98bff').multiplyScalar(1.4), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); rose.position.set(0, 2.95, -5.28); root.add(rose, at(halo('#8f6bff', 5, 0.4), 0, 2.95, -5.2), motes(phone ? 40 : 90, '#c8b8ff', '#ffffff', 5, 3.6, 0.05, 0.06));
+  for (let i = 0; i < 24; i++) { const side = i % 3, h = 0.4 + R() * 0.9, m = new T.Mesh(new T.CylinderGeometry(0, 0.1 + R() * 0.12, h, 5), cr[i % 3]), t = R() * 2 - 1; m.position.set((side === 0 ? -6.75 : side === 1 ? 6.75 : t * 6.4) * k, h * 0.4, (side === 2 ? -5.35 : t * 3.6 - 0.6) * k); m.rotation.set((R() - 0.5) * 0.7, R() * 3, (R() - 0.5) * 0.7); root.add(m); }
+  const rose = new T.Mesh(new T.PlaneGeometry(2.7, 2.7), new T.MeshBasicMaterial({ map: runeTex(), color: C('#a98bff').multiplyScalar(1.4), transparent: true, blending: T.AdditiveBlending, depthWrite: false })); rose.position.set(0, 2.95, -5.28 * k - (k - 1) * 0.1); root.add(rose, at(halo('#8f6bff', 5, 0.4), 0, 2.95, -5.2 * k), motes(phone ? 40 : 90, '#c8b8ff', '#ffffff', 5, 3.6, 0.05, 0.06));
   // sixteen eggs in a horseshoe, cheapest by the door on the left, rarest on the right
-  const eggs = [], ids = Object.keys(EGGS), spot = i => (i < 4 ? [-5.9, 3.0 - i * 1.65, 1] : i < 12 ? [-4.75 + (i - 4) * 1.357, -4.45, 0] : [5.9, -1.95 + (i - 12) * 1.65, -1]);
+  const eggs = [], ids = Object.keys(EGGS), spot = i => (i < 4 ? [-5.9, 3.0 - i * 1.65, 1] : i < 12 ? [-4.75 + (i - 4) * 1.357, -4.45, 0] : [5.9, -1.95 + (i - 12) * 1.65, -1]).map((v, j) => (j < 2 ? v * k : v));
   ids.forEach((id, i) => {
-    const [x, z, side] = spot(i), e = EGGS[id], c = e.look[1], s = 0.34 + i * 0.006, y = 0.62, g = new T.Group(), m = eggModel(id); m.scale.setScalar(s); m.position.y = s + 0.16;
+    const [x, z, side] = spot(i), e = EGGS[id], c = e.look[1], s = (0.34 + i * 0.006) * (1 + (k - 1) * 0.35), y = 0.62, g = new T.Group(), m = eggModel(id); m.scale.setScalar(s); m.position.y = s + 0.16;
     g.add(grp(cyl(s * 0.95, s * 1.25, y, st, 0, -y / 2, 0, 24), cyl(s * 1.12, s * 1.0, 0.1, dk, 0, 0.03, 0, 24), tor(s * 0.82, 0.035, glow(c, 1.6), 0, 0.1, 0).rotateX(Math.PI / 2), cyl(s * 0.62, s * 0.5, 0.09, M.cloth('#5a3f2a'), 0, 0.1, 0, 20)), m, at(halo(c, s * 4.2, 0.34), 0, s, -0.1), at(tag(e.price.toLocaleString('en')), side * 0.32, -0.2, side ? 0.3 : s * 1.25 + 0.06));
     g.position.set(x, y, z); g.userData.pt = 'egg:' + id; root.add(g); eggs.push({ id, g, m, x: cx + x, z: cz + z, y0: s + 0.16, s, t: R() * 6, glow: g.children[2] });
   });

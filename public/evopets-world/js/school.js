@@ -28,7 +28,7 @@ const WALLS = [['x', N, -21, -7, 4.2, '#4b455e'], ['x', N, -7, 5, 4.2, '#8fa08a'
 const FACTS = ['Otters hold paws while they nap so they don’t drift apart.', 'Every zebra has its own pattern of stripes, like a fingerprint.', 'Axolotls can grow back a lost leg.', 'A happy bunny jumps and twists in the air. It is called a binky.', 'Sloths only climb down from their tree about once a week.', 'Koalas can sleep for up to 20 hours a day.', 'An owl can turn its head most of the way around.', 'Cheetahs can run about as fast as a car on a highway.', 'A giraffe’s tongue is about as long as your arm.', 'A group of flamingos is called a flamboyance.', 'Elephants can feel far-away rumbles through their feet.', 'Beavers have orange teeth because there is iron in them.', 'Capybaras are the biggest rodents in the world.', 'Meerkats take turns being the lookout.', 'Happy ferrets hop sideways in a silly dance.', 'Polar bears have black skin under their white fur.', 'A hedgehog has thousands of quills.', 'Red pandas use their tails as blankets.', 'Wolves howl to find each other across long distances.', 'Penguins can drink salty sea water.'];
 
 export function makeSchool() {
-  const B = makeBuilding({ key: 'school', hall: 'hall', rooms: ROOM, walls: WALLS, bounds: [-21, N, 21, F], stand: new T.Vector3(0, 0, 7.0) }), { api, scene, add, block, walls, point, pick, points, picks, trim, hang } = B;
+  const B = makeBuilding({ key: 'school', hall: 'hall', rooms: ROOM, walls: WALLS, bounds: [-21, N, 21, F], stand: new T.Vector3(0, 0, 7.0), k: 1.4, f: 1.14, h: 1.2 }), { api, scene, add, block, walls, point, pick, points, picks, trim, hang } = B, K = B.k, FF = B.f;
   add(box(40.5, 0.012, 1.9, FL.rug('#8c3f36'), 0, 0.006, -1, 0), box(2.6, 0.012, 7.4, FL.rug('#8c3f36'), 0, 0.007, 4.9, 0));
   add(box(3, 0.02, 0.9, FL.rug('#4a5a3c'), 0, 0.012, F - 0.1, 0), ...[-1, 1].map(s => grp(cyl(0.12, 0.15, 0.8, trim, s * 1.6, 0.4, F + 0.15, 12), ball(0.13, lampMat, s * 1.6, 0.92, F + 0.15)))); walls.push([-1.5, F + 0.35, 1.5, F + 0.8]);
 
@@ -43,7 +43,7 @@ export function makeSchool() {
   point('map', 1.6, 4.6, 'Look at the floor map', open); point('exit', 0, 8.1, 'Back to town', () => app.goTo('town'), 1.9);
 
   // --- hatchery
-  const hatch = buildHatchery(scene, -14, -7.6); for (const e of hatch.eggs) { block(e.x, e.z, 0.52); picks.push(e.g); const dx = -14 - e.x, dz = -7.6 - e.z, l = Math.hypot(dx, dz); point('egg:' + e.id, e.x + dx / l * 1.15, e.z + dz / l * 1.15, null, () => { app.pickEgg && app.pickEgg(e.id); }, 1.0); }
+  const hatch = buildHatchery(scene, -14 * K, -7.6 * K, K); for (const e of hatch.eggs) { const ex = e.x / K, ez = e.z / K; block(ex, ez, 0.52); picks.push(e.g); const dx = -14 - ex, dz = -7.6 - ez, l = Math.hypot(dx, dz); point('egg:' + e.id, ex + dx / l * 0.95, ez + dz / l * 0.95, null, () => { app.pickEgg && app.pickEgg(e.id); }, 1.0); }
   picks.push(hatch.nest); block(-14, -7.6, 0.95); point('nest', -14, -6.0, () => (S.egg ? 'Hatch your egg' : 'Choose an egg'), open, 1.35); point('eggjob', -17.6, -4.9, 'Work as egg keeper', () => app.startJob && app.startJob('school'), 1.4);
 
   // --- learning room
@@ -57,7 +57,7 @@ export function makeSchool() {
   const sx = 13, sz = -9.2; add(cyl(2.7, 2.85, 0.2, M.plank('#9a6a3c', 1), sx, 0.1, sz, 56), tor(2.72, 0.05, glow('#ffc070', 1.6), sx, 0.2, sz).rotateX(Math.PI / 2), disc(2.5, FL.rug('#7a2f2a'), sx, 0.206, sz, 56));
   for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) hang(rot(cyl(0.28, 0.34, 3.7, surf('fabric', i % 2 ? '#7a1f28' : '#8c2a30', { scale: 2, bump: 0.03 }), sx + s * (3.4 + i * 0.46), 1.85, N + 0.5 - (i % 2) * 0.12, 12), 0, 0, 0)); add(tor(0.62, 0.06, mat(s < 0 ? '#2f7a9a' : '#b5842a', { roughness: 0.4 }), sx + s * 5.4, 1.0, -8.4), cyl(0.05, 0.12, 0.4, M.iron(), sx + s * 5.4, 0.2, -8.4, 10), at(sc(FURN_MODEL.toyball(), 0.9), sx + s * 6.5, 0, -5.4)); block(sx + s * 5.4, -8.4, 0.6); block(sx + s * 6.5, -5.4, 0.5); }
   hang(box(8, 0.5, 0.3, surf('fabric', '#7a1f28', { scale: 2, bump: 0.03 }), sx, 3.75, N + 0.4, 0.06)); add(...[-2.4, 0, 2.4].map((x, i) => grp(box(0.9, 0.7, 0.5, M.marble('#d0c6b4'), 18 + (i - 1) * 1.1, 0.35, N + 0.55, 0.02), star(0.2 + (i === 1) * 0.06, 0.05, M.brass(), 18 + (i - 1) * 1.1, 1.0, N + 0.55)))); block(16.9, N + 0.55, 0.7); block(18, N + 0.55, 0.7); block(19.1, N + 0.55, 0.7);
-  point('tricks', sx, sz + 0.4, 'Teach a trick', open, 2.9); const stage3 = new T.Vector3(sx, 0.21, sz);
+  point('tricks', sx, sz + 0.4, 'Teach a trick', open, 2.9); const stage3 = B.v(sx, 0.21, sz);
 
   // --- resting room
   const beds = [[-19.4, 3.5], [-13.2, 3.5], [-19.3, 7.0], [-13.3, 7.0]]; beds.forEach(([x, z], i) => { pick(grp(at(sc(FURN_MODEL[i % 2 ? 'bunk' : 'cushion'](), 0.95), x, 0, z)), 'nap:' + i); block(x, z, 0.85); if (i !== 1) point('nap:' + i, x + (x < -16 ? 1.25 : -1.25), z + 0.5, 'Take a nap', () => nap(i), 1.35); });
@@ -82,11 +82,11 @@ export function makeSchool() {
   // ---- acts in the rooms -------------------------------------------------------------
   const say = (r, text) => app.say(r.coins ? `${text} +${r.coins} coins` : text, r.coins ? 'coin' : '');
   function nap(i) {
-    const p = app.pet, Nd = pet().needs, from = Nd.sleep, [bx, bz] = beds[i], at0 = p.root.position.clone(); if (app.act) return; if (from > 96) { app.say('Not sleepy at all.'); sfx('no'); return; } let spawn = 0.4, ended = false; const flies = [];
+    const p = app.pet, Nd = pet().needs, from = Nd.sleep, bx = beds[i][0] * K, bz = beds[i][1] * K, at0 = p.root.position.clone(); if (app.act) return; if (from > 96) { app.say('Not sleepy at all.'); sfx('no'); return; } let spawn = 0.4, ended = false; const flies = [];
     app.setAct({
       key: 'sleep', title: 'Nap time', hint: 'Shh. Tap the fireflies to help your pet drift off.', value: () => Nd.sleep, dark: true,
       cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.25 : 1; pos.set(bx + 0.5, 1.9, bz + 3.6 * k); look.set(bx, 0.6, bz); },
-      start() { p.fit = p.fitTo = Math.min(1, 1.15 / (p.size / p.fit)); p.root.position.set(bx, i % 2 ? 0.47 : 0.28, bz); p.face(0.35); p.pose = 'lie'; },
+      start() { p.fit = p.fitTo = Math.min(1, 1.15 / (p.size / p.fit)); p.root.position.set(bx, (i % 2 ? 0.47 : 0.28) * FF, bz); p.face(0.35); p.pose = 'lie'; },
       down(e) { let best = null, bd = 52; for (const d of flies) { const s = app.toScreen(d.position), q = Math.hypot(s.x - e.clientX, s.y - e.clientY); if (q < bd) { bd = q; best = d; } } if (best) this.pop(best); }, key_() { if (flies[0]) this.pop(flies[0]); },
       pop(d) { scene.remove(d); flies.splice(flies.indexOf(d), 1); Nd.sleep = Math.min(100, Nd.sleep + 4); sfx('star'); app.fx.burst('spark', d.position, 7, { vy: 0.8, size: 0.2 }); },
       update(dt) { Nd.sleep = Math.min(100, Nd.sleep + 6 * dt); spawn -= dt; if (spawn < 0 && flies.length < 5) { spawn = 0.7; const m = ball(0.03, glow('#ffd27a', 4), bx + (Math.random() - 0.5) * 2.2, 0.7 + Math.random() * 0.4, bz + 0.4 + Math.random() * 0.7); m.castShadow = false; scene.add(m); flies.push(m); } for (const d of [...flies]) { d.position.y += dt * 0.2; d.position.x += Math.sin(d.position.y * 5) * dt * 0.3; if (d.position.y > 2.6) { scene.remove(d); flies.splice(flies.indexOf(d), 1); } } if (Nd.sleep >= 100 && !ended) { ended = true; app.later(0.6, () => app.endAct()); } },
@@ -95,7 +95,7 @@ export function makeSchool() {
   }
   const bubM = new T.MeshPhysicalMaterial({ color: '#dff0ff', transparent: true, opacity: 0.34, roughness: 0.03, clearcoat: 1, envMapIntensity: 2, emissive: '#8fc0ff', emissiveIntensity: 0.12 }), bubG = new T.SphereGeometry(1, 20, 14);
   function bubbles() {
-    const p = app.pet, Nd = pet().needs, from = Nd.love, at0 = p.root.position.clone(); if (app.act) return; if (from > 96) { app.say('Already so loved! Try again in a bit.'); sfx('no'); return; } let t = 20, spawn = 0, got = 0, over = false; const list = [], X = -8.0, Z = 7.6;
+    const p = app.pet, Nd = pet().needs, from = Nd.love, at0 = p.root.position.clone(); if (app.act) return; if (from > 96) { app.say('Already so loved! Try again in a bit.'); sfx('no'); return; } let t = 20, spawn = 0, got = 0, over = false; const list = [], X = -8.0 * K, Z = 7.6 * K;
     app.setAct({
       key: 'love', title: 'Bubble pop', hint: 'Pop as many bubbles as you can!', value: () => Nd.love,
       cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.3 : 1; pos.set(X + 0.2, 1.7, Z + 4.4 * k); look.set(X, 1.0, Z); },
@@ -112,8 +112,8 @@ export function makeSchool() {
     const show = () => { const h = document.querySelector('#actbar p'); if (h) h.textContent = pages[i]; };
     app.setAct({
       key: 'story', title: 'Story time', hint: pages[0], value: () => (i + 1) / pages.length * 100,
-      cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.3 : 1; pos.set(8.2, 1.6, 6.2 + 3.6 * k); look.set(7.4, 0.6, 6.2); },
-      start() { p.root.position.set(7.6, 0, 6.2); p.face(0.2); p.pose = 'sit'; }, down() { this.key_(); },
+      cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.3 : 1; pos.set(8.2 * K, 1.6, 6.2 * K + 3.6 * k); look.set(7.6 * K - 0.2, 0.6, 6.2 * K); },
+      start() { p.root.position.set(7.6 * K, 0.14, 6.2 * K); p.face(0.2); p.pose = 'sit'; }, down() { this.key_(); },
       key_() { if (over) return; sfx('tap'); p.nodTo = 0.15; if (++i >= pages.length) { i = pages.length - 1; over = true; p.joy = 1.5; app.later(0.3, () => app.endAct(true)); } else show(); }, update() {},
       end(natural) { p.pose = 'stand'; p.root.position.copy(at0); if (natural) { S.waves.story = Date.now() + 90000; addXp(12); pet().needs.love = Math.min(100, pet().needs.love + 5); stat('stories'); app.say('The end! +12 growth', 'goal'); save(); } },
     });

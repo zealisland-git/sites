@@ -90,6 +90,14 @@ export function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 |
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// glue a model's parts together by material, so it is quick to draw. straight: leave tilted parts alone (their texture follows them)
+export function merge(g, o = {}) {
+  g.updateMatrixWorld(true); const by = new Map(), out = new T.Group(), M0 = new T.Matrix4(), flat = e => Math.abs(e[1]) + Math.abs(e[2]) + Math.abs(e[4]) + Math.abs(e[6]) + Math.abs(e[8]) + Math.abs(e[9]) < 0.02;
+  g.traverse(m => { if (!m.isMesh || !m.visible) return; if (m.isInstancedMesh || !m.geometry.attributes.uv || !m.geometry.attributes.normal || (o.straight && !flat(m.matrixWorld.elements))) { const c = m.clone(); M0.copy(m.matrixWorld).decompose(c.position, c.quaternion, c.scale); if (o.shadow === undefined) c.castShadow = m.castShadow; out.add(c); return; } const k = m.material; if (!by.has(k)) by.set(k, []); by.get(k).push(m); });
+  for (const [m, l] of by) { const P = [], Nn = [], Uv = []; for (const q0 of l) { const q = (q0.geometry.index ? q0.geometry.toNonIndexed() : q0.geometry.clone()).applyMatrix4(q0.matrixWorld); P.push(q.attributes.position.array); Nn.push(q.attributes.normal.array); Uv.push(q.attributes.uv.array); q.dispose(); } const cat = a => { const r = new Float32Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { r.set(x, i); i += x.length; } return r; }, bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(cat(P), 3)); bg.setAttribute('normal', new T.BufferAttribute(cat(Nn), 3)); bg.setAttribute('uv', new T.BufferAttribute(cat(Uv), 2)); const me = new T.Mesh(bg, m); me.castShadow = !!o.shadow; me.receiveShadow = true; out.add(me); }
+  return out;
+}
+
 // free everything a model owns, but keep shared shapes and colours
 export function dispose(o) {
   o.traverse(n => {

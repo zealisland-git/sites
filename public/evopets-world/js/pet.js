@@ -24,6 +24,7 @@ export function cleanPet(d) {
     species, wear, ...(Object.keys(dye).length ? { dye } : {}),
     stage: Math.max(1, Math.min(7, Math.round(+d.stage || 1))), rad: !!d.rad,
     breed: +d.stage >= 7 ? (Object.hasOwn(BREEDS[species], d.breed) ? d.breed : breedsOf(species)[0]) : '',
+    ...(hex(d && d.sc, '') ? { sc: d.sc } : {}),
     ...(Array.isArray(d.au) ? { au: [0, 1, 2].map(i => Math.max(0, Math.min(4, Math.round(+d.au[i] || 0)))) } : {}),
     look: {
       fur: hex(l.fur, base.fur), belly: hex(l.belly, base.belly), accent: hex(l.accent, base.accent), eyes: hex(l.eyes, base.eyes),

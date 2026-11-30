@@ -60,14 +60,14 @@ export function planter(w, c = '#a86a72') { const n = Math.max(2, Math.round(w /
 export const pot = (x, z, k = 1, c) => at(sc(grp(cyl(0.3, 0.22, 0.46, M.terra(), 0, 0.23, 0), tor(0.3, 0.035, M.terra(), 0, 0.46, 0).rotateX(Math.PI / 2), bush(0, 0.4, 0, 1.0, c || '#5f7341')), k), x, 0, z);
 
 // ---- grass: a dense patch of blades that wraps around whoever is walking through it --------
-export function grass({ n = 30000, w = 40, d = 34, mask = null, maskW = 104, h = 0.3, tint = 1, lane = 0 }) {
+export function grass({ n = 30000, w = 40, d = 34, mask = null, area = [0, 0, 104, 104], h = 0.3, tint = 1, lane = 0 }) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-0.016, 0, 0, 0.016, 0, 0, -0.012, 0.5, 0.03, 0.012, 0.5, 0.03, 0, 1, 0.16], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
   const R = rng(77), ig = new T.InstancedBufferGeometry(); ig.index = g.index; for (const k of ['position', 'normal']) ig.setAttribute(k, g.attributes[k]); const o = new Float32Array(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = R() * w; o[i * 4 + 1] = R() * d; o[i * 4 + 2] = R() * 6.283; o[i * 4 + 3] = R(); } ig.setAttribute('aO', new T.InstancedBufferAttribute(o, 4)); ig.instanceCount = n;
   const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.75, envMapIntensity: 0.55 }), u = { uTime: U.time, uSun: U.sun, uSunCol: U.sunCol, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(w, d) }, tM: { value: mask }, uH: { value: h }, uTint: { value: tint } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 aO; uniform float uTime, uH, uTint; uniform vec2 uC, uW; uniform sampler2D tM; varying float vH; varying vec3 vCol; ${NOISE}`).replace('#include <begin_vertex>', `
-      vec2 lo = uC - uW * .5, gp = lo + mod(aO.xy - lo, uW); float keep = 1.; ${mask ? `vec4 mk = texture2D(tM, gp / ${maskW.toFixed(1)} + .5); keep = step(aO.w, mk.a * 1.02);` : ''} ${lane ? `keep = step(${lane.toFixed(2)} + .25 * aO.w, abs(gp.y));` : ''}
+      vec2 lo = uC - uW * .5, gp = lo + mod(aO.xy - lo, uW); float keep = 1.; ${mask ? `vec4 mk = texture2D(tM, (gp - vec2(${area[0].toFixed(1)}, ${area[1].toFixed(1)})) / vec2(${area[2].toFixed(1)}, ${area[3].toFixed(1)}) + .5); keep = step(aO.w, mk.a * 1.02);` : ''} ${lane ? `keep = step(${lane.toFixed(2)} + .25 * aO.w, abs(gp.y));` : ''}
       vec2 ed = abs(gp - uC) / (uW * .5); keep *= smoothstep(1., .8, max(ed.x, ed.y));
       float tall = (.45 + .75 * vn(vec3(gp * .35, 1.)) + .35 * aO.w) * uH * keep, c = cos(aO.z), s2 = sin(aO.z);
       vec3 q = vec3(position.x * (1.1 - position.y * .4), position.y * tall, position.z * tall * 1.6); vec3 transformed = vec3(q.x * c + q.z * s2, q.y, q.z * c - q.x * s2);

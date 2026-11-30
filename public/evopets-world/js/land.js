@@ -1,0 +1,27 @@
+// The shape of the world: the town island, the neighborhood island, and the bridge between them.
+import { clamp } from './build.js';
+
+export const MAIN = { x: 0, z: 0, edge: 66, r: 74 }, HOOD = { x: 172, z: 12, edge: 57, r: 64 }, ROAD = 36;
+export const BRIDGE = { x1: 62, x2: 118, a: 64.5, b: 116, z: 12, w: 2.7 };
+// the part of the world the ground mask covers: middle x and z, width and depth
+export const MASK = { x: 81, z: 0, w: 316, d: 156 };
+const inside = (v, o, e) => Math.hypot(v.x - o.x, v.z - o.z) <= e;
+export const onBridge = v => v.x > BRIDGE.x1 && v.x < BRIDGE.x2 && Math.abs(v.z - BRIDGE.z) <= BRIDGE.w;
+export const isLand = v => inside(v, MAIN, MAIN.edge) || inside(v, HOOD, HOOD.edge) || onBridge(v);
+export const islandOf = v => (v.x > (BRIDGE.a + BRIDGE.b) / 2 ? 'hood' : 'main');
+// the bridge is gently arched
+export const heightAt = (x, z) => (x > BRIDGE.a && x < BRIDGE.b && Math.abs(z - BRIDGE.z) < BRIDGE.w + 0.8 ? Math.sin((x - BRIDGE.a) / (BRIDGE.b - BRIDGE.a) * Math.PI) * 1.9 : 0);
+// bring a point back to the nearest bit of land (extra lets a flying pet go a little further out)
+export function keepOnLand(v, extra = 0) {
+  if (inside(v, MAIN, MAIN.edge + extra) || inside(v, HOOD, HOOD.edge + extra) || (extra ? v.x > 40 && v.x < 140 && Math.abs(v.z - BRIDGE.z) < 34 : onBridge(v))) return v;
+  let best = null, bd = 1e9; const put = (x, z) => { const d = Math.hypot(v.x - x, v.z - z); if (d < bd) { bd = d; best = [x, z]; } };
+  for (const o of [MAIN, HOOD]) { const dx = v.x - o.x, dz = v.z - o.z, d = Math.hypot(dx, dz) || 1; put(o.x + dx / d * (o.edge + extra), o.z + dz / d * (o.edge + extra)); }
+  if (extra) put(clamp(v.x, 40, 140), clamp(v.z, BRIDGE.z - 34, BRIDGE.z + 34)); else put(clamp(v.x, BRIDGE.x1, BRIDGE.x2), clamp(v.z, BRIDGE.z - BRIDGE.w, BRIDGE.z + BRIDGE.w));
+  v.x = best[0]; v.z = best[1]; return v;
+}
+// where the 25 houses stand: an outer ring facing in (with a gap for the road from the bridge) and an inner ring facing out
+export const LOTS = [];
+for (let i = 1; i < 18; i++) { const a = Math.PI + i * Math.PI / 9, c = Math.cos(a), s = Math.sin(a); LOTS.push({ x: HOOD.x + c * 47, z: HOOD.z + s * 47, yaw: Math.atan2(-c, -s) }); }
+for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); LOTS.push({ x: HOOD.x + c * 22.5, z: HOOD.z + s * 22.5, yaw: Math.atan2(c, s) }); }
+for (const l of LOTS) { l.door = { x: l.x + Math.sin(l.yaw) * 6.3, z: l.z + Math.cos(l.yaw) * 6.3 }; }
+export const FOLK_LOTS = [2, 5, 8, 11, 14, 18, 20, 22, 24], PLAYER_LOTS = LOTS.map((_, i) => i).filter(i => !FOLK_LOTS.includes(i)), STREET = PLAYER_LOTS.length;

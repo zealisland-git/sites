@@ -3,6 +3,7 @@ import T from './three.js';
 import { app } from './app.js';
 import { S } from './state.js';
 import { PLACES, HOMES, FURN, SPECIES } from './data.js';
+import { others } from './others.js';
 import { ball, cyl, cone, tor, cap, box, disc, star, heart, grp, at, rot, sc, ring, mat, glow, canvasTex, rng, dispose, ext } from './build.js';
 import { U, surf, dress, phone, skyAt } from './gfx.js';
 import { M, winMat, lampMat, pane, arch, sign, lantern, bush, pot, planter, leafMat, grass } from './arch.js';
@@ -40,7 +41,6 @@ const head = (k, x, y, z) => grp(cyl(0.03, 0.14, y - 0.2, M.brass(), x, (y - 0.2
 const SHOPS = {
   pizza: () => { const r = room({ floor: ['tile', '#d8cbb4'], checks: '#7d3a2c', wall: ['plaster', '#c99a6b'], dado: '#5a3f2a' }); r.scene.add(counter('#6b3a2a', M.marble('#d8cfc0')), box(2.8, 2.7, 1.3, M.brick('#9a573e'), -3.6, 1.35, -3.4, 0.03), rot(cyl(0.9, 0.9, 0.2, '#15100d', -3.6, 1.5, -2.82, 30), Math.PI / 2), rot(tor(0.92, 0.11, M.brick('#7d4433'), -3.6, 1.5, -2.72), 0), ball(0.5, glow('#ff6a1f', 2), -3.6, 1.15, -2.72, 1, 0.45, 0.2), box(1.0, 2.4, 0.9, M.brick('#9a573e'), -3.6, 3.8, -3.6, 0.02), shelf(2.6, 2.0, 4, [mini(FOOD.tomato, 0.45), mini(FOOD.basil, 0.45), mini(FOOD.mushroom, 0.45), mini(FOOD.pepper, 0.45), mini(FOOD.corn, 0.45)]), shelf(2.6, 2.9, 4, [pot(0, 0, 0.6), pot(0, 0, 0.5, '#6f7d48'), pot(0, 0, 0.65)].map(m => grp(at(m, 0, -0.26, 0)))), pend(-1.6, -0.9, '#5a1f18'), pend(1.6, -0.9, '#5a1f18')); const f = new T.PointLight('#ff7a2a', 9, 5); f.position.set(-3.6, 1.4, -2.2); r.scene.add(f); r.fire = f; r.keeperX = 1.1; r.pizza = at(sc(rot(pizza(), 0.5), 0.85), -0.75, 1.3, -1.45); r.scene.add(r.pizza); return r; },
   market: () => { const r = room({ floor: ['stone', '#a89a84'], wall: ['brick', '#a0674c'] }); r.scene.add(counter('#4b5a3c', M.wood('#7d5a3c'), 4), ...[-3.7, 3.7].map(x => grp(box(2.6, 0.8, 1.5, M.plank('#6b4c30', 1), x, 0.4, -2.6, 0.01), box(2.7, 0.12, 1.6, M.wood('#5a4028'), x, 0.82, -2.6, 0.01), ...[-0.9, -0.3, 0.3, 0.9].flatMap((q, i) => [-0.45, 0, 0.42].map(z => at(mini(x < 0 ? (i % 2 ? FOOD.apple : FOOD.carrot) : (i % 2 ? FOOD.melon : FOOD.fish), 0.5), x + q * 0.95, 1.02, -2.6 + z))))), shelf(-2.6, 2.3, 4.4, [FOOD.stew, FOOD.kibble, FOOD.soap, FOOD.bomb, FOOD.biscuit].map(f => mini(f, 0.75))), shelf(2.6, 2.3, 4.4, [FOOD.biscuit, FOOD.kibble, FOOD.stew, FOOD.apple, FOOD.soap].map(f => mini(f, 0.75))), shelf(0, 3.3, 9, Array.from({ length: 11 }, (_, i) => mini([FOOD.soap, FOOD.stew, FOOD.apple, FOOD.kibble][i % 4], 0.6))), pend(-2, -0.6), pend(2, -0.6), cyl(0.4, 0.36, 0.9, M.plank('#6b4c30', 1), 4.6, 0.45, 0.4)); return r; },
-  salon: () => { const r = room({ floor: ['tile', '#e0d8cc'], checks: '#8c8278', wall: ['plaster', '#d0b8ae'], dado: '#e0d8ce', trim: '#c9bfb2', sky: '#3a2d2a' }); r.scene.add(...[-3, 0, 3].map(x => grp(rot(cyl(0.82, 0.82, 0.08, M.brass(), x, 2.5, -4.1, 44), Math.PI / 2), rot(cyl(0.74, 0.74, 0.1, MIRROR, x, 2.5, -4.08, 44), Math.PI / 2), ...ring(8, a => { const b = ball(0.055, lampMat, x + Math.cos(a) * 0.95, 2.5 + Math.sin(a) * 0.95, -4.0); b.castShadow = false; return b; }))), box(9.4, 0.1, 0.8, M.marble(), 0, 1.1, -3.65), box(9.2, 1.0, 0.6, M.wood('#4a3428', 1), 0, 0.55, -3.75, 0.01), ...[-4, -2.4, -0.8, 0.8, 2.4, 4].map((x, i) => grp(cyl(0.09, 0.1, 0.36, mat(['#4b3f5c', '#2f5a5a', '#8c6a2c', '#7a3a24', '#7a4450', '#3f5233'][i], { roughness: 0.15 }), x, 1.34, -3.6), cyl(0.04, 0.04, 0.12, M.brass(), x, 1.58, -3.6))), cyl(0.95, 1.0, 0.14, M.marble('#b8aca0'), 0, 0.07, 1.0, 44), rot(tor(0.95, 0.035, M.brass(), 0, 0.14, 1.0), Math.PI / 2), pot(-4.6, -1.0, 1.4), pot(4.6, -1.4, 1.5)); r.keeperAt = [-2.3, 0, -1.6]; r.petAt = [0, 0.14, 1.0]; return r; },
 };
 
 export function makeShop(id) {
@@ -71,8 +71,9 @@ const HOME_LOOK = [
   { floor: ['tile', '#d9d2ee'], checks: '#8a86c8', wall: ['plaster', '#d6d2ea'], trim: '#b88a3c', beams: false, sky: '#1a1838' },
 ];
 const SPOT = { bed: [-3.5, 0, -2.4], tub: [3.6, 0, -2.0], rug: [0, 0, 0.9], lamp: [-1.75, 0, -3.5], plant: [4.8, 0, 1.0], toy: [-4.1, 0, 1.6], wall: [-3.4, 3.0, -4.05], table: [1.45, 0, -3.5] };
-export function makeHome() {
-  const k = HOMES[S.home].id, r = room(HOME_LOOK[S.home]), slots = {};
+// your own home, or (with own) the home of someone you are visiting
+export function makeHome(own) {
+  const H = own || S, k = HOMES[H.home].id, r = room(HOME_LOOK[H.home]), slots = {};
   if (k === 'box') r.scene.add(box(0.5, 4.6, 0.06, '#b8996c', 2.4, 2.3, -4.16, 0.005));
   if (k === 'hut' || k === 'cottage') r.scene.add(pane(1.4, 1.5, 3.6, 2.8, -4.05, { nx: 2, ny: 2 }));
   if (k === 'tent') r.scene.add(...[-1, 1].map(s => rot(box(0.06, 6.2, 8.4, M.cloth('#a8905f'), s * 2.9, 4.2, 0, 0.005), 0, 0, s * 1.0)), cyl(0.09, 0.11, 4.6, M.wood('#5a4028'), 2.1, 2.3, -3.6, 10), lantern(2.1, 2.7, -3.4, 1.4));
@@ -87,9 +88,9 @@ export function makeHome() {
   at(fire, 0, 0.58, -3.06); const light = new T.PointLight('#ff8a3c', 14, 7, 1.7); light.position.set(0, 0.95, -2.5);
   r.scene.add(box(1.25, 1.3, 1.0, M.iron(), 0, 0.8, -3.6, 0.05), box(0.82, 0.6, 0.06, '#0e0b0a', 0, 0.7, -3.1, 0.02), ...[-0.5, 0.5].map(x => cyl(0.05, 0.06, 0.2, M.iron(), x, 0.1, -3.3, 8)), cyl(0.15, 0.15, 3.2, M.iron(), 0, 3.0, -3.75, 16), box(1.4, 0.07, 1.15, M.iron(), 0, 1.48, -3.6, 0.02), box(1.9, 0.06, 1.6, M.stone('#7d7568'), 0, 0.03, -3.2, 0.01), ...[0, 1, 2].map(i => rot(cyl(0.06, 0.06, 0.7, surf('bark', '#5c4632', { scale: 2 }), 0.95, 0.12 + i * 0.1, -3.2 + (i % 2) * 0.08, 8), 0, 0.3 * i, Math.PI / 2)), fire, light);
   function refit() {
-    dressRoom(r.dress, S.deco, HOME_LOOK[S.home].wall[1]);
+    dressRoom(r.dress, H.deco, HOME_LOOK[H.home].wall[1]);
     for (const s of Object.keys(SPOT)) {
-      const id = S.placed[s]; if (slots[s] && slots[s].userData.id === id) continue;
+      const id = H.placed[s]; if (slots[s] && slots[s].userData.id === id) continue;
       if (slots[s]) { r.scene.remove(slots[s]); delete slots[s]; }
       if (id) { const g = FURN_MODEL[id](); g.userData.id = id; g.position.set(...SPOT[s]); if (s === 'toy') g.rotation.y = 0.6; if (id === 'slide') g.scale.setScalar(0.8); r.scene.add(g); slots[s] = g; }
     }
@@ -98,17 +99,17 @@ export function makeHome() {
   // the rest of the family lounges around at home
   const family = [], NOOK = [[-1.9, 2.9, 0.5, 'lie'], [2.2, 3.0, -0.5, 'sit'], [4.6, 2.3, -0.9, 'lie'], [-4.7, 3.2, 0.9, 'sit'], [0.4, 3.9, 0.1, 'lie']];
   function fillHome() {
-    const want = S.pets.map((p, i) => [p, i]).filter(([p, i]) => i !== S.active && !S.team.includes(p.id)).slice(-(phone ? 2 : NOOK.length)).map(([p]) => JSON.stringify(cleanPet(p)));
+    const want = own ? (own.look && !others.isOut(own.id) ? [JSON.stringify(cleanPet(own.look))] : []) : S.pets.map((p, i) => [p, i]).filter(([p, i]) => i !== S.active && !S.team.includes(p.id)).slice(-(phone ? 2 : NOOK.length)).map(([p]) => JSON.stringify(cleanPet(p)));
     if (want.join() === family.map(f => f.key).join()) return; for (const f of family) { r.scene.remove(f.p.root); dispose(f.p.root); } family.length = 0;
     want.forEach((k2, i) => { const p = new Pet(JSON.parse(k2), 1), [x, z, a, pose] = NOOK[i]; p.fit = p.fitTo = Math.min(0.92, 1.05 / p.size); p.root.position.set(x, 0, z); p.face(a); p.pose = pose; r.scene.add(p.root); family.push({ key: k2, p }); });
   }
   fillHome();
   let t = 0, dim = 0; const night = new T.Color('#0f1322'), base = r.scene.background.clone();
   return {
-    key: 'home', scene: r.scene, r, walk: true, level: S.home, refit() { refit(); fillHome(); }, family, spots: SPOT, stand: new T.Vector3(0, 0, 1.2), fireSize: 1, dimTo: 0,
+    key: own ? 'visit' : 'home', own, scene: r.scene, r, walk: true, level: H.home, refit() { refit(); fillHome(); }, family, spots: SPOT, stand: new T.Vector3(0, 0, 1.2), fireSize: 1, dimTo: 0,
     hit: [], update(dt) {
-      { const cy = app.view.cy; r.side.forEach((m, i) => { m.visible = i ? cy < 0.42 : cy > -0.42; if (r.dress.papers) r.dress.papers[i + 1].visible = m.visible && !!S.deco.paper; }); }
-      t += dt; for (const q of family) { q.p.update(dt); if (Math.random() < dt * 0.04) q.p.joy = 1.2; q.p.root.visible = !(app.act && !app.act.game && q.p.root.position.distanceTo(app.pet.root.position) < 3.2); } const f = 1 + Math.sin(t * 9) * 0.07 + Math.sin(t * 13.7) * 0.06; fire.scale.set(this.fireSize * (1 + Math.sin(t * 7) * 0.04), f * this.fireSize, this.fireSize); light.intensity = 14 * f * this.fireSize;
+      { const cy = app.view.cy; r.side.forEach((m, i) => { m.visible = i ? cy < 0.42 : cy > -0.42; if (r.dress.papers) r.dress.papers[i + 1].visible = m.visible && !!H.deco.paper; }); }
+      if (own && Math.floor(t) !== Math.floor(t + dt)) fillHome(); t += dt; for (const q of family) { q.p.update(dt); if (Math.random() < dt * 0.04) q.p.joy = 1.2; q.p.root.visible = !(app.act && !app.act.game && q.p.root.position.distanceTo(app.pet.root.position) < 3.2); } const f = 1 + Math.sin(t * 9) * 0.07 + Math.sin(t * 13.7) * 0.06; fire.scale.set(this.fireSize * (1 + Math.sin(t * 7) * 0.04), f * this.fireSize, this.fireSize); light.intensity = 14 * f * this.fireSize;
       dim += (Math.max(this.dimTo, (app.dim || 0) * 0.8) - dim) * Math.min(1, dt * (app.dim ? 8 : 1.6)); r.hemi.intensity = 0.5 - dim * 0.36; r.sun.intensity = 2.9 * (1 - dim * 0.97); r.lamp.intensity = 9 * (1 - dim * 0.85); r.scene.environmentIntensity = 0.62 - dim * 0.46; r.scene.background.copy(base).lerp(night, dim); U.wet.value = 0; U.sun.value.set(-0.72, 0.55, 0.45).normalize(); U.sunCol.value.set('#ffc07a').multiplyScalar(0.8 * (1 - dim * 0.8));
     },
     collide(v) { v.x = Math.max(-4.9, Math.min(4.9, v.x)); v.z = Math.max(-1.2, Math.min(3.6, v.z)); if (v.x < -1.9 && v.z < -0.4) v.z = -0.4; if (v.x > 2 && v.z < -0.2) v.z = -0.2; },

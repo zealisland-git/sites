@@ -192,6 +192,23 @@ export const FOODS = {
   noodles: { name: 'Noodle bowl', price: 20, fill: 50, kind: 'meal', shop: 'market' },
   taco: { name: 'Taco', price: 17, fill: 42, kind: 'meal', shop: 'market' },
   rice: { name: 'Rice ball', price: 12, fill: 30, kind: 'meal', shop: 'market' },
+  eucalyptus: { name: 'Eucalyptus leaves', price: 8, fill: 22, kind: 'veg', shop: 'market' },
+  leaves: { name: 'Treetop leaves', price: 6, fill: 18, kind: 'veg', shop: 'market' },
+  clover: { name: 'Sweet clover', price: 5, fill: 15, kind: 'veg', shop: 'market' },
+  lily: { name: 'Water lilies', price: 8, fill: 20, kind: 'veg', shop: 'market' },
+  wildshroom: { name: 'Wild mushrooms', price: 7, fill: 18, kind: 'veg', shop: 'market' },
+  chili: { name: 'Fire chili', price: 11, fill: 26, kind: 'veg', shop: 'market' },
+  cactuspear: { name: 'Prickly pear', price: 9, fill: 22, kind: 'fruit', shop: 'market' },
+  twigs: { name: 'Willow twigs', price: 6, fill: 16, kind: 'crunchy', shop: 'market' },
+  oats: { name: 'Bowl of oats', price: 9, fill: 24, kind: 'crunchy', shop: 'market' },
+  worms: { name: 'Wiggly worms', price: 6, fill: 16, kind: 'bugs', shop: 'market' },
+  crickets: { name: 'Crispy crickets', price: 7, fill: 18, kind: 'bugs', shop: 'market' },
+  bone: { name: 'Meaty bone', price: 13, fill: 32, kind: 'meat', shop: 'market' },
+  salmon: { name: 'Whole salmon', price: 19, fill: 46, kind: 'fish', shop: 'market' },
+  krill: { name: 'Bucket of krill', price: 11, fill: 28, kind: 'fish', shop: 'market' },
+  milk: { name: 'Warm milk', price: 7, fill: 18, kind: 'dairy', shop: 'market' },
+  sugarcube: { name: 'Sugar cubes', price: 5, fill: 12, kind: 'sweet', shop: 'market' },
+  stardrops: { name: 'Rainbow drops', price: 15, fill: 32, kind: 'sweet', shop: 'market' },
   slice: { name: 'Pizza slice to go', price: 14, fill: 36, kind: 'meal', shop: 'pizza' },
   garlic: { name: 'Garlic bread', price: 11, fill: 28, kind: 'crunchy', shop: 'pizza' },
   cookie: { name: 'Choc chip cookie', price: 0, fill: 24, kind: 'sweet', shop: 'oven' },
@@ -199,12 +216,12 @@ export const FOODS = {
   ginger: { name: 'Gingerbread cookie', price: 0, fill: 26, kind: 'sweet', shop: 'oven' },
   berrycookie: { name: 'Berry jam cookie', price: 0, fill: 26, kind: 'sweet', shop: 'oven' },
 };
-export const KINDS = { fruit: 'Fruit', veg: 'Veggies', crunchy: 'Crunchy', meat: 'Meat', fish: 'From the sea', dairy: 'Dairy', sweet: 'Sweet', meal: 'Meals' };
-// the kinds each animal tends to love
-export const TASTE = {
-  dog: 'meat crunchy', cat: 'fish meat dairy', bunny: 'veg fruit', hamster: 'crunchy fruit', piglet: 'fruit veg meal', lamb: 'veg', ferret: 'meat', hedgehog: 'fruit meat', squirrel: 'crunchy', skunk: 'fruit meat', raccoon: 'meal sweet crunchy', goat: 'veg crunchy', calf: 'veg dairy', turtle: 'veg fruit fish', fox: 'meat fruit', otter: 'fish', redpanda: 'veg fruit', koala: 'veg', capybara: 'fruit veg', penguin: 'fish', deer: 'veg fruit', llama: 'veg crunchy', pony: 'fruit veg sweet', panda: 'veg', wolf: 'meat', camel: 'veg crunchy', polarbear: 'fish meat', elephant: 'fruit veg', lion: 'meat', tiger: 'meat', dragon: 'meat meal sweet',
-  mouse: 'dairy crunchy', duck: 'crunchy veg', donkey: 'veg fruit', beaver: 'veg crunchy', badger: 'meat fruit sweet', meerkat: 'meat crunchy', chinchilla: 'veg crunchy', frog: 'meat fish', monkey: 'fruit', zebra: 'veg', kangaroo: 'veg fruit', sloth: 'fruit veg', owl: 'meat', flamingo: 'fish', bear: 'sweet fish fruit', crocodile: 'meat fish', cheetah: 'meat', giraffe: 'veg', axolotl: 'fish', hippo: 'fruit veg', snowleopard: 'meat', rhino: 'veg', unicorn: 'sweet fruit', phoenix: 'crunchy fruit meal',
-};
+export const KINDS = { fruit: 'Fruit', veg: 'Veggies', crunchy: 'Crunchy', meat: 'Meat', bugs: 'Bugs', fish: 'From the water', dairy: 'Dairy', sweet: 'Sweet', meal: 'Meals' };
+// what each animal really eats: its favorite food is one of these
+export const FAVS = Object.fromEntries(Object.entries({
+  dog: 'bone biscuit steak drumstick kibble', cat: 'fish shrimp milk salmon cheese', bunny: 'carrot lettuce clover hay strawberry', hamster: 'seeds corncob peanut popcorn oats', piglet: 'corncob apple pumpkin wildshroom stew', lamb: 'clover hay oats milk', ferret: 'egg drumstick bone steak', hedgehog: 'worms crickets egg blueberry', squirrel: 'acorn peanut seeds wildshroom', skunk: 'crickets egg honey grapes', raccoon: 'sandwich popcorn shrimp corncob egg', goat: 'twigs hay clover oats', calf: 'milk hay clover oats', turtle: 'lettuce strawberry worms seaweed', fox: 'blueberry egg drumstick grapes', otter: 'fish shrimp krill salmon', redpanda: 'bamboo acorn blueberry egg', koala: 'eucalyptus leaves twigs', capybara: 'lily melon corncob hay', penguin: 'fish krill salmon shrimp', deer: 'acorn clover apple leaves wildshroom', llama: 'hay oats clover carrot', pony: 'apple oats sugarcube carrot hay', panda: 'bamboo leaves apple pumpkin', wolf: 'steak bone drumstick salmon', camel: 'cactuspear twigs hay oats', polarbear: 'salmon fish krill blueberry', elephant: 'banana peanut melon leaves', lion: 'steak drumstick bone egg', tiger: 'steak fish drumstick bone', dragon: 'chili steak drumstick honey',
+  mouse: 'cheese seeds peanut oats', duck: 'peas worms corncob lily', donkey: 'hay carrot apple oats', beaver: 'twigs lily leaves apple', badger: 'worms honey acorn egg', meerkat: 'crickets worms egg melon', chinchilla: 'hay oats twigs clover', frog: 'crickets worms shrimp', monkey: 'banana coconut orange peanut', zebra: 'hay clover leaves corncob', kangaroo: 'clover leaves hay carrot', sloth: 'leaves melon banana broccoli', owl: 'drumstick crickets worms egg', flamingo: 'shrimp krill seaweed', bear: 'honey salmon blueberry acorn', crocodile: 'fish drumstick steak salmon', cheetah: 'steak drumstick bone', giraffe: 'leaves eucalyptus clover hay', axolotl: 'worms shrimp krill', hippo: 'lily melon lettuce hay', snowleopard: 'steak drumstick bone fish', rhino: 'hay leaves twigs clover', unicorn: 'stardrops sugarcube strawberry apple', phoenix: 'chili seeds pineapple peanut',
+}).map(([k, v]) => [k, v.split(' ')]));
 export const SUPPLIES = {
   soap:   { name: 'Lavender soap', price: 10, line: 'Next bath pays double' },
   bomb:   { name: 'Bubble bomb',   price: 16, line: 'Next bath is half done already' },
@@ -468,6 +485,22 @@ export const PATTERNS = { none: 'Plain', patch: 'Eye patch', spots: 'Spots', str
 export const STYLES = { none: 'Natural', poof: 'Poof', swoop: 'Swoop', mohawk: 'Mohawk', curls: 'Curls' };
 export const SALON_PRICE = { fur: 60, accent: 40, eyes: 45, pattern: 70, style: 55, spa: 35 };
 
+// ---- the spa --------------------------------------------------------------
+export const BATHS = {
+  bubble: { name: 'Bubble pool',    price: 20, color: '#8fc4f0', line: 'Pop the bubbles of the right color.', fill: { bath: 70, love: 25 }, says: '+Bath, +Love' },
+  mud:    { name: 'Mud bath',       price: 25, color: '#8a5f3c', line: 'Cover your pet in warm mud, then rinse it all off.', fill: { bath: 100 }, says: '+++Bath' },
+  petal:  { name: 'Milk and petals', price: 30, color: '#f4a8c0', line: 'Swirl the milk, not too fast and not too slow.', fill: { bath: 55, love: 45 }, says: '+Bath, ++Love' },
+  spring: { name: 'Hot spring',     price: 35, color: '#7fe0c8', line: 'Keep the water just right and drift away.', fill: { bath: 50, sleep: 55 }, says: '+Bath, ++Sleep' },
+};
+// perfume notes: [name, how it starts a scent's name, how it ends one, color]
+export const NOTES = Object.fromEntries(Object.entries({
+  rose: ['Rose', 'Rosy', 'Garden', '#e0607a'], lavender: ['Lavender', 'Dreamy', 'Field', '#9a7ad0'], jasmine: ['Jasmine', 'Moonlit', 'Night', '#e8e0b0'], lemon: ['Lemon', 'Zesty', 'Sunshine', '#f4dc4a'], berry: ['Berry', 'Juicy', 'Hedge', '#b03a7a'], peach: ['Peach', 'Velvet', 'Orchard', '#f6b088'],
+  mint: ['Mint', 'Frosty', 'Breeze', '#7fd8b0'], pine: ['Pine', 'Wild', 'Forest', '#4f8a5a'], ocean: ['Ocean', 'Salty', 'Wave', '#4a9ad8'], vanilla: ['Vanilla', 'Cozy', 'Cloud', '#f0dcb0'], honey: ['Honey', 'Golden', 'Hive', '#e0a02e'], spice: ['Spice', 'Fiery', 'Market', '#c9502a'],
+}).map(([k, [name, adj, noun, color]]) => [k, { name, adj, noun, color }]));
+// what animals like to smell of, by what they like to eat
+export const SCENT_LIKES = { fruit: ['berry', 'peach', 'lemon'], veg: ['mint', 'lavender', 'jasmine'], crunchy: ['pine', 'honey', 'spice'], meat: ['spice', 'pine', 'vanilla'], bugs: ['mint', 'lemon', 'rose'], fish: ['ocean', 'mint', 'jasmine'], dairy: ['vanilla', 'honey', 'rose'], sweet: ['vanilla', 'honey', 'peach'], meal: ['spice', 'vanilla', 'berry'] };
+export const SCENT = { price: 30, sprays: 4, mins: 10, max: 6 };
+
 // ---- school ---------------------------------------------------------------
 export const SKILLS = {
   speed:  { name: 'Speed',  game: 'dash',   title: 'Hurdle Dash',   line: 'Jump the hurdles, grab the stars.' },
@@ -496,7 +529,20 @@ export const AURA_WORDS = ['Dim', 'Soft', 'Steady', 'Bright', 'Brilliant', 'Dazz
 
 // ---- trading -------------------------------------------------------------------------
 export const TRADE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
-export const TRADERS = [['Marigold', 'fox'], ['Dumpling', 'camel'], ['Professor Wriggle', 'ferret'], ['Pebbles', 'penguin'], ['Biscuit the Baker', 'raccoon'], ['Old Barnacle', 'turtle']];
+// The townsfolk: who they are, where they live (a home, its outside color, and what is inside) and where they like to walk.
+// taste: what each one likes to trade for, besides a fair deal
+export const FOLK = [
+  { id: 'fa', name: 'Marigold', species: 'fox', stage: 4, wear: { neck: 'scarf', head: 'straw' }, zone: 'main', home: 3, out: 'w9', deco: { paint: 'w2', paper: 'bloom' }, placed: { bed: 'cushion', tub: 'clawfoot', rug: 'round', plant: 'lemon', wall: 'picture', table: 'tea' }, likes: ['plant eaters', 'leaf'], line: 'grows every flower on the island' },
+  { id: 'fb', name: 'Dumpling', species: 'camel', stage: 3, wear: { neck: 'bandana' }, zone: 'main', home: 1, out: '', deco: { floor: 'redf' }, placed: { bed: 'mat', tub: 'bucket', lamp: 'lantern', plant: 'cactus' }, likes: ['wear'], line: 'naps anywhere sunny' },
+  { id: 'fc', name: 'Professor Wriggle', species: 'ferret', stage: 5, wear: { face: 'glasses' }, zone: 'main', home: 6, out: 'w22', deco: { paint: 'w18', paper: 'star' }, placed: { bed: 'bunk', tub: 'clawfoot', lamp: 'moonlamp', table: 'books', wall: 'starwin' }, likes: ['rare'], line: 'writes books about breeds' },
+  { id: 'fd', name: 'Pebbles', species: 'penguin', stage: 2, wear: {}, zone: 'hood', home: 4, out: 'w3', deco: { paint: 'w3', paper: 'fishp' }, placed: { bed: 'cushion', tub: 'spa', rug: 'cloudrug', toy: 'toyball', table: 'tank' }, likes: ['water'], line: 'collects shiny stones' },
+  { id: 'fe', name: 'Biscuit the Baker', species: 'raccoon', stage: 4, wear: { head: 'chef' }, zone: 'main', home: 2, out: '', deco: { paint: 'w14', paper: 'checks' }, placed: { bed: 'bunk', tub: 'bucket', rug: 'round', table: 'tea', lamp: 'lantern' }, likes: ['coins'], line: 'smells of warm cookies' },
+  { id: 'ff', name: 'Old Barnacle', species: 'turtle', stage: 6, wear: { face: 'glasses', neck: 'scarf' }, zone: 'hood', home: 4, out: 'w11', deco: { paint: 'w21', paper: 'wave' }, placed: { bed: 'canopy', tub: 'clawfoot', lamp: 'lantern', wall: 'picture', table: 'tank' }, likes: ['water', 'rare'], line: 'has sailed every sea' },
+  { id: 'fg', name: 'Nana Thistle', species: 'hedgehog', stage: 6, wear: { neck: 'pearls' }, zone: 'hood', home: 3, out: 'w4', deco: { paint: 'w4', paper: 'dots' }, placed: { bed: 'canopy', tub: 'clawfoot', rug: 'starrug', plant: 'daisy', wall: 'bunting', table: 'tea' }, likes: ['common'], line: 'knits for the whole street' },
+  { id: 'fh', name: 'Captain Fig', species: 'otter', stage: 4, wear: { neck: 'bandana', face: 'eyepatch' }, zone: 'hood', home: 5, out: 'w17', deco: { floor: 'oak', paper: 'leaf' }, placed: { bed: 'bunk', tub: 'bucket', lamp: 'shroom', toy: 'slide' }, likes: ['water', 'wear'], line: 'never misses a treasure' },
+  { id: 'fi', name: 'Miss Clementine', species: 'llama', stage: 5, wear: { head: 'flowers' }, zone: 'hood', home: 8, out: 'w13', deco: { paint: 'w13', paper: 'stripe', floor: 'marblef' }, placed: { bed: 'canopy', tub: 'spa', rug: 'cloudrug', lamp: 'moonlamp', plant: 'lemon', wall: 'starwin', table: 'books' }, likes: ['wear', 'rare'], line: 'runs the fashion club' },
+];
+export const TRADERS = FOLK.map(f => [f.name, f.species]);
 
 // ---- jobs ------------------------------------------------------------------
 export const JOBS = {
@@ -504,7 +550,7 @@ export const JOBS = {
   cafe:  { name: 'Barista',      line: 'Pour the drink to the line and add the toppings.', base: 9, wear: { neck: 'bowtie' }, stat: 'jobCafe' },
   baker: { name: 'Cookie baker', line: 'Mix, cut, bake and decorate cookies. You keep some!', base: 0, wear: { head: 'chef' }, stat: 'jobBaker' },
   market: { name: 'Shelf sorter', line: 'Send everything on the moving belt to the right crate.', base: 0, wear: { neck: 'bandana' }, stat: 'jobMarket' },
-  salon: { name: 'Pet groomer',  line: 'Scrub muddy customers, then blow them dry.', base: 11, wear: { neck: 'pearls' }, stat: 'jobSalon' },
+  salon: { name: 'Pet groomer',  line: 'Scrub muddy customers in the styling studio, then blow them dry.', base: 11, wear: { neck: 'pearls' }, stat: 'jobSalon' },
   acc:   { name: 'Runway stylist', line: 'Memorize a look, then dress the model from memory.', base: 13, wear: { face: 'glasses' }, stat: 'jobAcc' },
   furn:  { name: 'House painter', line: 'Roll paint over the whole wall, but not over the edges.', base: 0, wear: { head: 'beret' }, stat: 'jobPaint' },
   school: { name: 'Egg keeper',  line: 'Keep every nest warm, but not too hot.', base: 0, wear: { face: 'glasses' }, stat: 'jobEggs' },
@@ -521,12 +567,12 @@ export const PLACES = {
   market:  { name: 'Supermarket',      short: 'Market',    ang: -76,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
   pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: -45,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
   acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: -15, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: '' },
-  salon:   { name: 'Salon',            short: 'Salon',     ang: 15,   color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: 'New colour? New look? Sit, sit!' },
+  salon:   { name: 'Salon & Spa',      short: 'Spa', ang: 15, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
   cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 45,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
   furn:    { name: 'House & Furniture', short: 'Furniture', ang: 76,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
   hatchery: { name: 'Hatchery',        short: 'Hatchery',  inside: 'school', color: '#a98bff', keeper: ['turtle', { face: 'glasses' }], hello: 'Every egg is warm and waiting. Choose one.' },
-  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-7, -12.1], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
-  home:    { name: 'Home',             short: 'Home',      ang: 108,  color: '#4f86c6' },
+  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-12, -20], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
+  home:    { name: 'Home',             short: 'Home',      hood: 1, color: '#4f86c6' },
 };
 
 // ---- the rooms you can walk into at the School & Nursery --------------------------
@@ -553,6 +599,12 @@ export const BUILDS = {
   cafe: {
     hall:    { name: 'Cafe',    color: '#2f9690', line: 'Order something nice, or work at the counter.' },
     kitchen: { name: 'Kitchen', color: '#d98a2b', line: 'Through the back door: bake your own cookies.' },
+  },
+  salon: {
+    hall:    { name: 'Reception',     color: '#e0729a', line: 'The way in, and doors to every treatment.' },
+    style:   { name: 'Styling studio', color: '#8a63b8', line: 'Fur, markings, hair and eyes. Work here as a groomer.' },
+    bath:    { name: 'Bath house',    color: '#3f9ab8', line: 'Four different baths, and each one is its own game.' },
+    perfume: { name: 'Perfume bar',   color: '#d98a2b', line: 'Mix a scent of your own. It floats around your pet.' },
   },
   acc: {
     hall:   { name: 'Boutique',     color: '#8a63b8', line: 'The rare stands. They change every 10 minutes.' },
@@ -581,7 +633,7 @@ export const GOALS = [
   { t: 'Buy a better home at House & Furniture', s: 'home', n: 1, r: 60 },
   { t: 'Evolve your pet to Pre-teen',       s: 'stage',   n: 3, r: 80 },
   { t: 'Hatch an egg in the School hatchery', s: 'hatches', n: 1, r: 80 },
-  { t: 'Get a new look at the Salon',       s: 'salons',  n: 1, r: 30 },
+  { t: 'Get a new look at the Salon & Spa', s: 'salons',  n: 1, r: 30 },
   { t: 'Paint or paper a wall at the Paint shop', s: 'decos', n: 1, r: 40 },
   { t: 'Own 3 pieces of furniture',         s: 'furn',    n: 3, r: 40 },
   { t: 'Reach skill level 3 at School',     s: 'skill',   n: 3, r: 50 },

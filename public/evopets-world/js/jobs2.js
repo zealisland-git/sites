@@ -56,8 +56,8 @@ export function painter(again) {
   function end1() { const cov = cells / full, sp = spill / Math.max(1, holes.reduce((a, q) => a + q.w * q.h, 0)), q = clamp(cov * 1.04 - sp * 0.9, 0, 1) * (pickC === want ? 1 : 0.4); tot += q; done++; msg = pickC !== want ? 'Wrong color!' : q > 0.92 ? 'A perfect wall!' : q > 0.75 ? 'Very neat!' : q > 0.5 ? 'Not bad' : 'A bit patchy'; sfx(q > 0.6 ? 'ding' : 'no'); if (q > 0.75) p.joy = 2; pause = 1.4; }
   fresh();
   app.setAct({
-    key: 'job', game: true, value: null, dbg: () => ({ n, cans, want, holes, cells, full, spill, area: area(), canAt, left }), cam(a, l) { a.set(13.2, 1.9, 8.4); l.set(14.6, 1.1, 4); }, focus: new T.Vector3(14, 0, 5.6),
-    start() { document.body.classList.add('boarding'); p.root.position.set(13.6, 0, 5.8); p.face(0.8); },
+    key: 'job', game: true, value: null, dbg: () => ({ n, cans, want, holes, cells, full, spill, area: area(), canAt, left }), cam(a, l) { a.set(13.0 * 1.4, 2.1, 8.0 * 1.4); l.set(14.6 * 1.4, 1.2, 4.4 * 1.4); }, focus: new T.Vector3(14 * 1.4, 0, 5.6 * 1.4),
+    start() { document.body.classList.add('boarding'); p.root.position.set(13.6 * 1.4, 0, 5.8 * 1.4); p.face(0.8); },
     down(e) { const x = e.clientX, y = e.clientY; if (x > B.w - 110 && y < 60) { app.endAct(); return; } if (pause > 0) return; for (let i = 0; i < 4; i++) { const q = canAt(i); if (Math.hypot(x - q.x, y - q.y) < 42) { if (!cells) { pickC = cans[i]; sfx('tap'); } return; } } if (!pickC) { msg = 'Choose a color first'; pause = 0; return; } this.on = true; last = null; roll(x, y); },
     move(e) { if (this.on && pause <= 0) roll(e.clientX, e.clientY); }, up() { this.on = false; last = null; },
     update(dt) { t += dt; if (pause > 0) { pause -= dt; if (pause <= 0) { msg = null; n++; if (n >= WALLN) { if (!over) { over = true; app.endAct(true); return; } } else fresh(); } } else { left -= dt; if (cells / full > 0.985 || left <= 0) end1(); } if (!over) draw(); },

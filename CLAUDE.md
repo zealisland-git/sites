@@ -52,8 +52,8 @@ Do not touch other sites' folders unless asked.
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
   EvoPets:World (called Tumbletail at first; `public/tumbletail/` only redirects to `public/evopets-world/`) uses
-  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades` (code in `worker/evopets.js`) so players can pat, gift coins
-  to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text
+  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades`, `tt_homes`, `tt_here` (code in `worker/evopets.js`) so players can see each other, visit houses,
+  pat, gift coins to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text
   (nicknames and messages are list positions; a traded pet travels without its name), and the game works without it. Keep the
   lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TRADE_COINS`) and the highest pet
   level (7) in step with the limits in the Worker file. Animal, breed, outfit and trick ids must be 2 to 12 lowercase letters.
@@ -61,6 +61,12 @@ Do not touch other sites' folders unless asked.
   Accounts (user name and password, no email) are optional: `worker/evopets-accounts.js`, tables `tt_accounts` and `tt_sessions`.
   The save is encrypted in the browser and the password never leaves it, so the server cannot read a save or reset a password
   without the player's recovery code. Keep it that way. The places pets can wear things (`SLOTS`) are also listed in the Worker.
+  **Each time EvoPets:World is published, add an entry to the top of `public/evopets-world/updates.json`** (`v` one higher than
+  before, date, title, short notes in plain words). Open games read that file every 90 seconds and ask players to reload.
+  Live positions (`/here`, table `tt_here`) are polled, not streamed: the server sets how often (2.5 s with others around, 14 s
+  alone, slower as the day's `pingsPerDay` budget runs down, because every site shares 100,000 requests a day). Houses have a
+  fixed lot number per player (`tt_homes`), so the lots in `js/land.js` (`PLAYER_LOTS`, 16 = `STREET` in the Worker) must not
+  be reordered. Rooms in the walk-in buildings are drawn from a small plan that `js/building.js` scales up (`k` floor, `f` furniture).
   Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. Progress is kept in the browser (`localStorage`). Its game rules (`world.js`, `physics.js`, `data.js`,

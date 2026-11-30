@@ -1,11 +1,11 @@
 // Other players: friendly visits, pats and coin gifts through /api/evopets/.
-// Nothing personal is ever sent: only a nickname made from two lists and what the pet looks like.
+// Nothing personal is ever sent: only a nickname made from two lists, what the pet and the house look like, and where the pet is in the game.
 import { S, save, earn, petDesc, stat } from './state.js';
-import { NAME_A, NAME_B, STICKERS, GIFT_AMOUNTS } from './data.js';
+import { NAME_A, NAME_B, STICKERS, GIFT_AMOUNTS, HOMES, FURN, DECO } from './data.js';
 import { cleanPet } from './pet.js';
 
 const API = new URL('../../api/evopets/', import.meta.url);
-export const net = { ok: true, busy: false, me: null, players: [], friends: [], sent: 0, limit: 200, note: '' };
+export const net = { ok: true, busy: false, me: null, players: [], friends: [], street: [], lot: 0, sent: 0, limit: 200, note: '' };
 const subs = []; export const onNet = f => subs.push(f); const tell = e => subs.forEach(f => f(e));
 export const nick = (a, b) => `${NAME_A[a] || NAME_A[0]} ${NAME_B[b] || NAME_B[0]}`;
 const today = () => Math.floor(Date.now() / 86400000);
@@ -19,14 +19,24 @@ export async function call(path, body) {
     net.ok = true; return j;
   } catch (e) { if (!e.status) { net.ok = false; e.message = 'Could not reach the Town Square. Check your connection.'; } throw e; } finally { clearTimeout(t); }
 }
-const card = p => ({ id: String(p.id), name: nick(p.a, p.b), look: cleanPet(p.look), ago: +p.ago || 0 });
+const has = (o, k) => Object.hasOwn(o, k);
+// what a house looks like, checked against the lists in this game
+export function cleanHome(v) {
+  const o = v && typeof v === 'object' ? v : {}, d = o.d && typeof o.d === 'object' ? o.d : {}, f = o.f && typeof o.f === 'object' ? o.f : {}, deco = {}, placed = {};
+  for (const k in DECO) deco[k] = DECO[k][1].some(x => x.id === d[k]) ? d[k] : '';
+  for (const [k, id] of Object.entries(f)) if (has(FURN, id) && FURN[id].slot === k) placed[k] = id;
+  return { home: Math.max(0, Math.min(HOMES.length - 1, Math.floor(+o.h) || 0)), deco, placed: { bed: 'mat', tub: 'bucket', ...placed } };
+}
+const homeDesc = () => ({ h: S.home, d: { ...S.deco }, f: { ...S.placed } });
+const card = p => ({ id: String(p.id), name: nick(p.a, p.b), look: cleanPet(p.look), ago: +p.ago || 0, ...(Number.isInteger(p.lot) ? { lot: p.lot, house: cleanHome(p.home) } : {}) });
+export const person = id => [...net.friends, ...net.players, ...net.street].find(x => x.id === id);
 
 export async function join() {
   const o = S.online;
   if (!o.key) { o.key = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join(''); o.a = Math.floor(Math.random() * NAME_A.length); o.b = Math.floor(Math.random() * NAME_B.length); }
   await sync(true); o.joined = true; save(); tell('sync');
 }
-export async function leave() { await call('leave'); Object.assign(S.online, { joined: false, key: '', friends: [], claimed: [], patted: {}, me: '' }); net.me = null; net.players = []; net.friends = []; save(); tell('left'); }
+export async function leave() { await call('leave'); Object.assign(S.online, { joined: false, key: '', friends: [], claimed: [], patted: {}, me: '' }); net.me = null; net.players = []; net.friends = []; net.street = []; save(); tell('left'); }
 export async function rename() { const o = S.online; o.a = Math.floor(Math.random() * NAME_A.length); o.b = Math.floor(Math.random() * NAME_B.length); save(); await sync(); }
 
 let ack = [];
@@ -34,10 +44,10 @@ export async function sync(first) {
   if (!first && !S.online.joined) return; if (net.busy) return; net.busy = true;
   try {
     const o = S.online, sending = ack.slice(0, 30);
-    const r = await call('sync', { a: o.a, b: o.b, look: petDesc(), ack: sending, friends: o.friends });
+    const r = await call('sync', { a: o.a, b: o.b, look: petDesc(), home: homeDesc(), ack: sending, friends: o.friends });
     ack = ack.filter(x => !sending.includes(x));
     net.me = r.me; o.me = r.me.id; net.sent = r.sent; net.limit = r.limit;
-    net.players = r.players.map(card); net.friends = r.friends.map(card);
+    net.players = r.players.map(card); net.friends = r.friends.map(card); net.street = (r.street || []).map(card); net.lot = Number.isInteger(r.me.lot) ? r.me.lot : 0;
     const got = [];
     for (const g of r.inbox) {
       if (!ack.includes(g.id)) ack.push(g.id);
@@ -71,4 +81,4 @@ export async function addFriend(code) {
 }
 export function dropFriend(id) { S.online.friends = S.online.friends.filter(x => x !== id); net.friends = net.friends.filter(x => x.id !== id); save(); tell('sync'); }
 
-setInterval(() => { if (!document.hidden && S.online.joined) sync().catch(() => {}); }, 40000);
+setInterval(() => { if (!document.hidden && S.online.joined) sync().catch(() => {}); }, 45000);

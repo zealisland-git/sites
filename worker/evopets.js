@@ -7,7 +7,9 @@
 //   - Coins live in each browser's own save, so gift sizes and daily totals are capped here.
 //   - Trades are offers left at the Trading Post. Each browser takes the item out of its own save first; the server only
 //     makes sure that one offer is taken once. A traded pet travels without its name.
-// Tables: tt_players, tt_gifts, tt_trades (named when the game was called Tumbletail).
+//   - Houses: each player gets a numbered lot in the neighborhood, so everyone sees the same house in the same spot.
+//   - Where a pet is right now is kept only as its last few steps, and is dropped when the player leaves. Players can turn it off.
+// Tables: tt_players, tt_gifts, tt_trades, tt_homes, tt_here (named when the game was called Tumbletail).
 
 import { accounts } from './evopets-accounts.js';
 
@@ -29,11 +31,14 @@ const LIMITS = {
   takesPerDay: 40,     // trades one player can accept per day
   offersTotal: 3_000,  // trades waiting in the whole game
   offerDays: 7,        // then an offer runs out and its item goes back
+  pingsPerDay: 45_000, // position updates in the whole game (the plan allows 100,000 requests a day for every site together)
 };
 const AMOUNTS = [10, 25, 50, 100];
 const TRADE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
 const PAT_COINS = 5, NAMES = 20, STICKERS = 6;
-const DAY = 86_400_000;
+const DAY = 86_400_000, STREET = 16;
+const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza']);
+const DOING = new Set(['', 'job', 'class', 'trick', 'bath', 'sleep', 'love', 'trade', 'shop', 'runway', 'evolve', 'story', 'busy']);
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS tt_players (
@@ -76,6 +81,22 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS tt_trades_open ON tt_trades (state, created)',
   'CREATE INDEX IF NOT EXISTS tt_trades_from ON tt_trades (from_id, settled)',
   'CREATE INDEX IF NOT EXISTS tt_trades_by ON tt_trades (by_id, done)',
+  `CREATE TABLE IF NOT EXISTS tt_homes (
+     id TEXT PRIMARY KEY,
+     lot INTEGER NOT NULL UNIQUE,
+     home TEXT NOT NULL,
+     seen INTEGER NOT NULL) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS tt_here (
+     id TEXT PRIMARY KEY,
+     place TEXT NOT NULL,
+     room TEXT NOT NULL,
+     doing TEXT NOT NULL,
+     pos TEXT NOT NULL,
+     lv INTEGER NOT NULL,
+     n INTEGER NOT NULL,
+     seen INTEGER NOT NULL,
+     day INTEGER NOT NULL,
+     pings INTEGER NOT NULL) WITHOUT ROWID`,
 ];
 let schemaReady = null;
 function ensureSchema(db) {
@@ -106,6 +127,7 @@ function cleanLook(v) {
   for (const k of ['pattern', 'style']) if (word(l[k])) out.look[k] = l[k];
   const dy = v.dye && typeof v.dye === 'object' ? v.dye : {};
   for (const k of ['head', 'face', 'neck', 'body', 'back', 'feet', 'tail']) if (word(w[k])) { out.wear[k] = w[k]; if (typeof dy[k] === 'string' && COLOR.test(dy[k])) out.dye[k] = dy[k]; }
+  if (typeof v.sc === 'string' && COLOR.test(v.sc)) out.sc = v.sc;
   if (Array.isArray(v.au) && v.au.length === 3 && v.au.every(x => int(x, 0, 4) != null)) out.au = [...v.au];
   return JSON.stringify(out);
 }
@@ -126,9 +148,24 @@ function cleanWant(v) {
 }
 const meets = (want, give) => want.k === give.k && (want.k === 'pet' ? want.species === give.species : want.k === 'wear' ? want.id === give.id : want.n === give.n);
 const parse = t => { try { return JSON.parse(t); } catch { return null; } };
+// A house: which one, its colors, and what stands in it. Ids only.
+const DECO = /^[a-z0-9]{0,12}$/;
+function cleanHome(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const id = x => (typeof x === 'string' && DECO.test(x) ? x : ''), d = v.d && typeof v.d === 'object' ? v.d : {}, f = v.f && typeof v.f === 'object' ? v.f : {}, out = { h: int(v.h, 0, 30) || 0, d: {}, f: {} };
+  for (const k of ['paint', 'paper', 'floor', 'trim', 'out']) if (id(d[k])) out.d[k] = d[k];
+  for (const k of ['bed', 'tub', 'rug', 'lamp', 'plant', 'toy', 'wall', 'table']) if (id(f[k])) out.f[k] = f[k];
+  return JSON.stringify(out);
+}
+// how busy the position service is today, looked up at most once a minute
+let used = { day: 0, n: 0, at: 0 };
+function waitFor(others) {
+  const w = others === 0 ? 14_000 : others <= 4 ? 2_500 : others <= 9 ? 3_500 : others <= 18 ? 6_000 : 9_000, k = used.n / LIMITS.pingsPerDay;
+  return Math.max(w, k > 1 ? 60_000 : k > 0.85 ? 20_000 : k > 0.65 ? 9_000 : k > 0.45 ? 5_000 : 0);
+}
 const publicCard = (r, now) => {
   let look = null; try { look = JSON.parse(r.look); } catch { look = null; }
-  return { id: r.id, a: r.name_a, b: r.name_b, look, ago: Math.max(0, Math.round((now - r.seen) / 60_000)) };
+  return { id: r.id, a: r.name_a, b: r.name_b, look, ago: Math.max(0, Math.round((now - r.seen) / 60_000)), ...(r.lot != null ? { lot: r.lot, home: parse(r.home) } : {}) };
 };
 
 async function readBody(request) {
@@ -167,6 +204,15 @@ export async function evopets(request, env, path) {
     } else if (me.seen < now - 30_000 || me.look !== look || me.name_a !== a || me.name_b !== b) {
       await db.prepare('UPDATE tt_players SET name_a = ?, name_b = ?, look = ?, seen = ? WHERE id = ?').bind(a, b, look, now, me.id).run();
     }
+    // a lot in the neighborhood: the lowest free number, kept for a month after the last visit
+    const home = cleanHome(body.home);
+    let lot = await db.prepare('SELECT lot, home, seen FROM tt_homes WHERE id = ?').bind(me.id).first();
+    if (!lot) {
+      await db.prepare('DELETE FROM tt_homes WHERE seen < ?').bind(now - 30 * DAY).run();
+      await db.prepare(`INSERT OR IGNORE INTO tt_homes (id, lot, home, seen)
+        SELECT ?1, (SELECT MIN(c.n) FROM (SELECT 0 AS n UNION ALL SELECT lot + 1 FROM tt_homes) c WHERE c.n NOT IN (SELECT lot FROM tt_homes)), ?2, ?3`).bind(me.id, home || '{}', now).run();
+      lot = await db.prepare('SELECT lot FROM tt_homes WHERE id = ?').bind(me.id).first();
+    } else if ((home && home !== lot.home) || lot.seen < now - DAY / 4) await db.prepare('UPDATE tt_homes SET home = ?, seen = ? WHERE id = ?').bind(home || lot.home, now, me.id).run();
     const ack = (Array.isArray(body.ack) ? body.ack : []).filter(x => int(x, 1, Number.MAX_SAFE_INTEGER)).slice(0, 30);
     if (ack.length) await db.prepare(`UPDATE tt_gifts SET claimed = 1 WHERE to_id = ? AND claimed = 0 AND id IN (${ack.map(() => '?').join(',')})`).bind(me.id, ...ack).run();
     // now and then, clear out old presents
@@ -175,20 +221,49 @@ export async function evopets(request, env, path) {
     const friends = [...new Set((Array.isArray(body.friends) ? body.friends : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, 20);
     const q = [
       db.prepare('SELECT g.id, g.kind, g.amount, g.sticker, p.name_a, p.name_b FROM tt_gifts g LEFT JOIN tt_players p ON p.id = g.from_id WHERE g.to_id = ? AND g.claimed = 0 ORDER BY g.id LIMIT 30').bind(me.id),
-      db.prepare('SELECT id, name_a, name_b, look, seen FROM tt_players WHERE seen > ? AND id <> ? ORDER BY seen DESC LIMIT 12').bind(now - 14 * DAY, me.id),
+      db.prepare('SELECT p.id, p.name_a, p.name_b, p.look, p.seen, h.lot, h.home FROM tt_players p LEFT JOIN tt_homes h ON h.id = p.id WHERE p.seen > ? AND p.id <> ? ORDER BY p.seen DESC LIMIT 12').bind(now - 14 * DAY, me.id),
       db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sent FROM tt_gifts WHERE from_id = ? AND day = ? AND kind = 'gift'`).bind(me.id, day),
+      db.prepare('SELECT p.id, p.name_a, p.name_b, p.look, p.seen, h.lot, h.home FROM tt_homes h JOIN tt_players p ON p.id = h.id WHERE h.lot >= ?1 AND h.lot < ?2 AND h.id <> ?3').bind(lot ? lot.lot - lot.lot % STREET : 0, lot ? lot.lot - lot.lot % STREET + STREET : 0, me.id),
     ];
-    if (friends.length) q.push(db.prepare(`SELECT id, name_a, name_b, look, seen FROM tt_players WHERE id IN (${friends.map(() => '?').join(',')})`).bind(...friends));
-    const [inbox, players, sent, fr] = await db.batch(q);
+    if (friends.length) q.push(db.prepare(`SELECT p.id, p.name_a, p.name_b, p.look, p.seen, h.lot, h.home FROM tt_players p LEFT JOIN tt_homes h ON h.id = p.id WHERE p.id IN (${friends.map(() => '?').join(',')})`).bind(...friends));
+    const [inbox, players, sent, street, fr] = await db.batch(q);
     return json({
-      me: { id: me.id }, sent: sent.results[0].sent, limit: LIMITS.giftsPerDay,
+      me: { id: me.id, lot: lot ? lot.lot : 0 }, sent: sent.results[0].sent, limit: LIMITS.giftsPerDay,
       inbox: inbox.results.map(g => ({ id: g.id, kind: g.kind, amount: g.amount, sticker: g.sticker, a: g.name_a || 0, b: g.name_b || 0 })),
       players: players.results.map(r => publicCard(r, now)),
+      street: street.results.map(r => publicCard(r, now)),
       friends: fr ? fr.results.map(r => publicCard(r, now)) : [],
     });
   }
 
   if (!me) return fail(403, 'Join the Town Square first.');
+
+  // POST /here { at, rm, doing, p: [x, z, turn], tr: [[age, x, z]], lv, know: ['id.lv'], hide, bye } -> who else is in the game, and where
+  if (path === 'here') {
+    if (body.bye === true) { await db.prepare('DELETE FROM tt_here WHERE id = ?').bind(me.id).run(); return json({ ok: true }); }
+    const at = PLACES.has(body.at) ? body.at : null, num = v => (Number.isFinite(v) && Math.abs(v) < 100_000 ? Math.round(v) : 0);
+    if (!at || !Array.isArray(body.p)) return fail(400, 'Bad request.');
+    const room = typeof body.rm === 'string' && /^[A-Za-z0-9]{0,12}$/.test(body.rm) ? body.rm : '', doing = DOING.has(body.doing) ? body.doing : '', lv = int(body.lv, 0, 2_147_483_647) || 0;
+    const pos = JSON.stringify([body.p.slice(0, 3).map(num), (Array.isArray(body.tr) ? body.tr : []).slice(-16).filter(Array.isArray).map(t => t.slice(0, 3).map(num))]);
+    const gone = now - Math.max(45_000, waitFor(0) * 2.2), stale = used.day !== day || used.at < now - 60_000;
+    const q = [
+      body.hide === true ? db.prepare('DELETE FROM tt_here WHERE id = ?').bind(me.id)
+        : db.prepare(`INSERT INTO tt_here (id, place, room, doing, pos, lv, n, seen, day, pings) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8, 1)
+            ON CONFLICT(id) DO UPDATE SET place = excluded.place, room = excluded.room, doing = excluded.doing, pos = excluded.pos, lv = excluded.lv, n = tt_here.n + 1, seen = excluded.seen,
+              pings = CASE WHEN tt_here.day = excluded.day THEN tt_here.pings + 1 ELSE 1 END, day = excluded.day
+            WHERE tt_here.seen < excluded.seen - 900`).bind(me.id, at, room, doing, pos, lv, now, day),
+      db.prepare('SELECT h.id, h.place, h.room, h.doing, h.pos, h.lv, h.n, h.seen, p.name_a, p.name_b, p.look FROM tt_here h JOIN tt_players p ON p.id = h.id WHERE h.seen > ? AND h.id <> ? ORDER BY h.seen DESC LIMIT 24').bind(gone, me.id),
+    ];
+    if (stale) q.push(db.prepare('SELECT COALESCE(SUM(pings), 0) AS n FROM tt_here WHERE day = ?').bind(day));
+    const [, list, sum] = await db.batch(q);
+    if (sum) used = { day, n: sum.results[0].n, at: now };
+    if (now % 60 === 0) await db.prepare('DELETE FROM tt_here WHERE day < ?').bind(day - 1).run();
+    const know = new Set(Array.isArray(body.know) ? body.know.slice(0, 40) : []);
+    return json({
+      wait: waitFor(list.results.length),
+      list: list.results.map(r => { const [p, tr] = parse(r.pos) || [[0, 0, 0], []]; return { id: r.id, a: r.name_a, b: r.name_b, at: r.place, rm: r.room, doing: r.doing, p, tr, lv: r.lv, n: r.n, age: Math.max(0, now - r.seen), ...(know.has(`${r.id}.${r.lv}`) ? {} : { look: parse(r.look) }) }; }),
+    });
+  }
 
   // POST /find { id } -> one player's public card, by friend code
   if (path === 'find') {
@@ -292,6 +367,8 @@ export async function evopets(request, env, path) {
     await db.batch([
       db.prepare('DELETE FROM tt_gifts WHERE to_id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_trades WHERE from_id = ?').bind(me.id),
+      db.prepare('DELETE FROM tt_homes WHERE id = ?').bind(me.id),
+      db.prepare('DELETE FROM tt_here WHERE id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_players WHERE id = ?').bind(me.id),
     ]);
     return json({ ok: true });
