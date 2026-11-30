@@ -3,6 +3,7 @@ import { app } from './app.js';
 import { S, save } from './state.js';
 import { acct, push } from './account.js';
 import { modal, closeModal } from './ui.js';
+import { learnUpdates, newCount, playNew } from './tutorial.js';
 import { esc } from './thumbs.js';
 import { sfx } from './audio.js';
 
@@ -22,9 +23,9 @@ function ask() {
   modal(`<h2>The game was updated!</h2><p>Reload the page to get the new version. Your game is saved first.</p><div class="newslist">${notes(fresh)}</div><div class="row"><button class="btn" id="updGo">Reload now</button><button class="btn alt" id="updLater">Later</button></div>`);
   $('#updGo').onclick = reload; $('#updLater').onclick = () => closeModal();
 }
-function whatsNew() { const fresh = list.filter(u => u.v > S.ver); if (!fresh.length) return; S.ver = mine; save(); sfx('goal'); modal(`<h2>What’s new</h2><div class="newslist">${notes(fresh)}</div><div class="row"><button class="btn" id="updOk">Let’s play</button></div>`); $('#updOk').onclick = () => closeModal(); }
+function whatsNew() { const fresh = list.filter(u => u.v > S.ver); if (!fresh.length) return; S.ver = mine; save(); sfx('goal'); modal(`<h2>What’s new</h2><div class="newslist">${notes(fresh)}</div><div class="row"><button class="btn" id="updOk">Let’s play</button>${newCount() ? '<button class="btn alt" id="updTut">Show me in the tutorial</button>' : ''}</div>`); $('#updOk').onclick = () => closeModal(); if ($('#updTut')) $('#updTut').onclick = () => { closeModal(); playNew(); }; }
 async function check() {
-  if (document.hidden) return; let l; try { l = await read(); } catch { return; } if (!l.length) return; list = l;
+  if (document.hidden) return; let l; try { l = await read(); } catch { return; } if (!l.length) return; list = l; learnUpdates(l);
   if (!mine) { mine = l[0].v; if (S.pets.length && S.ver < mine) when(whatsNew); else if (S.ver < mine) { S.ver = mine; if (S.pets.length) save(); } return; }
   if (l[0].v > mine && Date.now() - asked > 10 * 60000) when(ask);
 }

@@ -13,7 +13,7 @@ export const emit = (e, ...a) => (listeners[e] || []).forEach(f => f(...a));
 
 const blank = () => ({
   v: 2, coins: 60, pets: [], active: 0, pantry: { kibble: 1, carrot: 1 }, supplies: {}, wear: [],
-  furn: ['mat', 'bucket'], placed: { bed: 'mat', tub: 'bucket' }, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, owned: { paint: [''], paper: [''], floor: [''], trim: [''], out: [''] }, dye: {}, outfits: [], scents: [], ver: 0, tips: {}, gl: 2, lessons: {},
+  furn: ['mat', 'bucket'], placed: { bed: 'mat', tub: 'bucket' }, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, owned: { paint: [''], paper: [''], floor: [''], trim: [''], out: [''] }, dye: {}, outfits: [], scents: [], ver: 0, sg: '', sgAt: 0, tut: { done: {}, paid: {}, n: 0 }, tips: {}, gl: 2, lessons: {},
   stats: {}, goal: 0, skills: { speed: { lv: 1, xp: 0 }, smarts: { lv: 1, xp: 0 }, focus: { lv: 1, xp: 0 } },
   jobs: {}, seen: {}, breeds: {}, egg: null, calm: 0, team: [], slots: 2, npc: { day: 0, n: 0, done: [] }, held: [],
   boost: 0, sfx: true, music: true, seed: Math.floor(Math.random() * 1e6), waves: {},
@@ -42,7 +42,12 @@ export function newPet(species, name, rad) {
     fav: rollFav(species), fv: 3, ate: 0, favTop: tops[Math.floor(Math.random() * tops.length)], knows: [] };
 }
 
-const okItem = v => !!v && (v.k === 'pet' ? has(SPECIES, v.species) : v.k === 'wear' ? has(WEAR, v.id) : v.k === 'food' ? has(FOODS, v.id) && v.n > 0 && v.n < 10 : v.k === 'coins' && Number.isInteger(v.n) && v.n > 0 && v.n <= 5000);
+export const okItem = v => !!v && typeof v === 'object' && (v.k === 'pet' ? has(SPECIES, v.species) : v.k === 'wear' ? has(WEAR, v.id) : v.k === 'furn' ? has(FURN, v.id) : v.k === 'food' ? has(FOODS, v.id) && v.n > 0 && v.n < 100 : v.k === 'coins' && Number.isInteger(v.n) && v.n > 0 && v.n <= 1e6);
+// things that are waiting at the Trading Post (older saves held one thing per offer)
+function fixHeld(x) {
+  if (!x || typeof x !== 'object' || typeof x.id !== 'string') return null; const items = (Array.isArray(x.items) ? x.items : x.item ? [x.item] : []).filter(i => i && typeof i === 'object' && (i.k !== 'pet' ? okItem(i) : i.pet && has(SPECIES, i.pet.species))), want = (Array.isArray(x.want) ? x.want : x.want ? [x.want] : []).filter(okItem);
+  if (!items.length) return null; const h = { ...x, items, want, seen: obj(x.seen) }; delete h.item; if (h.counter && !okItem(obj(h.counter).give)) delete h.counter; return h;
+}
 export const cleanNpc = o => !!o && typeof o === 'object' && okItem(o.want) && okItem(o.give);
 
 function load() {
@@ -74,6 +79,7 @@ function load() {
   for (const [k, v] of Object.entries(obj(r.dye))) if (has(WEAR, k) && /^#[0-9a-f]{6}$/i.test(v)) s.dye[k] = v;
   s.outfits = arr(r.outfits).slice(0, 4).map(o => { const w = {}; for (const [k, v] of Object.entries(obj(o))) if (has(WEAR, v) && WEAR[v].slot === k) w[k] = v; return w; });
   s.scents = arr(r.scents).filter(x => okNotes(obj(x).n)).slice(0, SCENT.max).map(x => ({ n: [...x.n], q: num(x.q, 0.5, 0, 1), left: Math.round(num(x.left, 1, 1, SCENT.sprays)) })); s.ver = Math.floor(num(r.ver, 0, 0, 1e6));
+  s.sg = /^[0-9a-f]{48}$/.test(r.sg) ? r.sg : ''; s.sgAt = num(r.sgAt, 0, 0, 1e14); { const t0 = obj(r.tut), keep = o => Object.fromEntries(Object.keys(obj(o)).filter(k => k.length < 200).slice(0, 400).map(k => [k, 1])); s.tut = { done: keep(t0.done), paid: keep(t0.paid), n: Math.floor(num(t0.n, 0, 0, 1e6)), all: t0.all ? 1 : 0 }; }
   s.tips = { ...obj(r.tips) }; for (const [k, v] of Object.entries(obj(r.lessons))) if (has(TRICKS, k)) s.lessons[k] = num(v, 0, 0, 100);
   for (const [k, v] of Object.entries(obj(r.stats))) s.stats[k] = num(v, 0, 0, 1e7);
   { let g = Math.floor(num(r.goal, 0)); if (!old && r.gl !== 2) g += (g > 12) + (g > 16) + (g > 32); s.goal = clamp(g, 0, GOALS.length); }
@@ -85,7 +91,7 @@ function load() {
   for (const p of s.pets) if (p.breed) s.breeds[p.species] = [...new Set([...(s.breeds[p.species] || []), p.breed])];
   s.slots = clamp(Math.floor(num(r.slots, 2)), 2, TEAM.length); s.team = [...new Set(arr(r.team))].filter(id => s.pets.some((p, i) => p.id === id && i !== s.active)).slice(0, s.slots - 1);
   const np = obj(r.npc); s.npc = { day: num(np.day, 0), n: Math.floor(num(np.n, 0, 0, 99)), done: arr(np.done).filter(x => Number.isInteger(x)).slice(0, 12), list: arr(np.list).length === 4 && arr(np.list).every(cleanNpc) ? np.list : null };
-  s.held = arr(r.held).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && x.item && (x.item.k !== 'pet' || (x.item.pet && has(SPECIES, x.item.pet.species)))).slice(0, 8);
+  s.held = arr(r.held).map(fixHeld).filter(Boolean).slice(0, 14);
   const eg = obj(r.egg); if (has(EGGS, eg.type) && has(SPECIES, eg.sp)) s.egg = { type: eg.type, sp: eg.sp, rad: !!eg.rad, warm: num(eg.warm, 0, 0, 100) };
   s.calm = num(r.calm, 0, 0, Date.now() + 300000);
   s.boost = num(r.boost, 0); s.sfx = r.sfx !== false; s.music = r.music !== false; s.seed = num(r.seed, s.seed); s.waves = obj(r.waves);

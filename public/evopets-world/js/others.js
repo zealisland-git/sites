@@ -4,7 +4,7 @@ import T from './three.js';
 import { app } from './app.js';
 import { S, save, petDesc } from './state.js';
 import { BUILDS, PLACES, FOLK } from './data.js';
-import { call, net, nick, person } from './net.js';
+import { call, net, nick, person, sync } from './net.js';
 import { Pet, cleanPet } from './pet.js';
 import { dispose, damp, clamp } from './build.js';
 import { phone } from './gfx.js';
@@ -33,7 +33,7 @@ export function whereIs(o) {
 }
 
 // ---- sending where we are -----------------------------------------------------------------------
-let trail = [], last = null, next = 0, busy = false, sampleT = 0, fails = 0, idle = 0, spot = { at: 'town', rm: '', x: 0, z: 0, yaw: 0 };
+let syncAt = -1e9, trail = [], last = null, next = 0, busy = false, sampleT = 0, fails = 0, idle = 0, spot = { at: 'town', rm: '', x: 0, z: 0, yaw: 0 };
 const hash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h >>> 1; };
 function sample(dt) {
   const k = app.place.key, p = app.pet.root; if (k === 'game' || k === 'choose') return;
@@ -42,9 +42,12 @@ function sample(dt) {
   if (!last || Math.hypot(last[0] - spot.x, last[1] - spot.z) > 0.12) { last = [spot.x, spot.z]; trail.push([now(), spot.x, spot.z]); if (trail.length > 40) trail.shift(); idle = 0; } else idle += 0.3;
 }
 async function send() {
-  if (busy) return; busy = true; const t = now(), R = v => Math.round(v * 10), desc = petDesc(), lv = hash(JSON.stringify(desc)), step = Math.max(1, Math.ceil(trail.length / 14)), tr = trail.filter((_, i) => i % step === 0 || i === trail.length - 1).slice(-15).map(([a, x, z]) => [Math.round(t - a), R(x), R(z)]), was = trail; trail = [];
+  if (busy) return; busy = true;
+  // a new look (after evolving, say) reaches the server first, so that nobody is sent the old one with the new number
+  if (net.look !== JSON.stringify(petDesc()) && now() - syncAt > 2500) { syncAt = now(); try { await sync(); } catch { /* the next round tries again */ } }
+  const t = now(), R = v => Math.round(v * 10), desc = JSON.stringify(petDesc()), step = Math.max(1, Math.ceil(trail.length / 14)), tr = trail.filter((_, i) => i % step === 0 || i === trail.length - 1).slice(-15).map(([a, x, z]) => [Math.round(t - a), R(x), R(z)]), was = trail; trail = [];
   try {
-    const r = await call('here', { at: spot.at, rm: spot.rm, doing: app.act ? WORDS[app.act.key] || 'busy' : app.menu === 'trade' ? 'trade' : app.menu === 'shop' ? 'shop' : '', p: [R(spot.x), R(spot.z), Math.round(spot.yaw * 100)], tr, lv, know: [...looks].slice(-40).map(([id, l]) => `${id}.${l.lv}`), hide: !!S.online.hide });
+    const r = await call('here', { at: spot.at, rm: spot.rm, doing: app.act ? WORDS[app.act.key] || 'busy' : app.menu === 'trade' ? 'trade' : app.menu === 'shop' ? 'shop' : '', p: [R(spot.x), R(spot.z), Math.round(spot.yaw * 100)], tr, lv: hash(net.look || desc), know: [...looks].filter(([, l]) => now() - l.t < 60000).slice(-40).map(([id, l]) => `${id}.${l.lv}`), hide: !!S.online.hide });
     others.ok = true; fails = 0; others.wait = clamp(+r.wait || 8000, 1500, 120000); take(r.list || [], now());
   } catch { trail = was.slice(-6); others.ok = false; fails++; others.wait = Math.min(60000, 6000 * fails); }
   busy = false; const alone = !map.size; next = now() + (alone || idle < 45 ? others.wait : Math.max(others.wait, 7000));
@@ -52,7 +55,7 @@ async function send() {
 function take(list, t) {
   const seen = new Set();
   for (const r of list) {
-    const id = String(r.id); seen.add(id); if (r.look) looks.set(id, { lv: r.lv, look: cleanPet(r.look) });
+    const id = String(r.id); seen.add(id); if (r.look) looks.set(id, { lv: r.lv, t: now(), look: cleanPet(r.look) });
     let o = map.get(id); if (!o) { o = { id, buf: [], n: -1, pos: new T.Vector3(), first: true }; map.set(id, o); tell(); }
     const moved = o.at !== r.at || (r.at === 'visit' && o.rm !== r.rm); Object.assign(o, { name: nick(r.a, r.b), at: r.at, rm: r.rm, doing: r.doing, age: r.age, look: looks.get(id)?.look || o.look });
     if (r.n !== o.n) {
@@ -75,8 +78,8 @@ function show(o, dt) {
   const me = app.pet.root.position, away = Math.hypot(o.pos.x - me.x, o.pos.z - me.z), seen = sameSpot(o) && o.look && away < 62 && (o.slot ?? 0) < SHOWN; o.away = away; if (!seen) { if (o.p) { o.p.root.visible = false; o.tag.visible = false; } return; }
   const key = JSON.stringify(o.look); if (o.p && o.key !== key) { o.p.set(o.look); o.key = key; } if (!o.p) { o.p = new Pet(o.look, 1); o.key = key; o.p.root.userData.other = o; o.p.root.position.copy(o.pos); o.p.root.rotation.y = o.yaw || 0; app.fx.burst('spark', V.copy(o.pos).setY(0.8), 10, { vy: 1 }); }
   if (o.p.root.parent !== app.place.scene) app.place.scene.add(o.p.root);
-  const text = o.name + (o.doing && DOING[o.doing] ? ` · ${DOING[o.doing]}` : ''); if (o.tagText !== text) { if (o.tag) dropTag(o.tag); o.tag = tagSprite(text, true, GREEN, 0.34); o.tagText = text; } if (o.tag.parent !== app.place.scene) app.place.scene.add(o.tag);
-  const p = o.p, k = app.place.key, max = k === 'town' ? 3.2 : k === 'home' || k === 'visit' ? 1.35 : 1.25; p.fitTo = Math.min(1, max / (p.size / p.fit));
+  const text = o.name + (o.doing && DOING[o.doing] ? ` · ${DOING[o.doing]}` : ''); const tk = text + o.look.stage; if (o.tagText !== tk || !o.tag) { if (o.tag) dropTag(o.tag); o.tag = tagSprite(text, true, GREEN, 0.34, o.look.stage); o.tagText = tk; } if (o.tag.parent !== app.place.scene) app.place.scene.add(o.tag);
+  const p = o.p, k = app.place.key, max = k === 'town' ? 9 : k === 'home' || k === 'visit' ? 1.5 : 1.75; p.fitTo = Math.min(1, max / (p.size / p.fit));
   const y = k === 'town' ? heightAt(o.pos.x, o.pos.z) : 0, inWay = app.act && !app.act.game && away < 3.5; p.root.visible = !inWay; o.tag.visible = !inWay; p.root.position.set(o.pos.x, y, o.pos.z);
   if (far > 0.03 && sp > 0.2) { let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 8); } else if (o.yaw != null && far < 0.05) { let dy = o.yaw - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 3); }
   p.speed = damp(p.speed, Math.min(sp, 8), 8, dt); p.pose = p.hold > 0 ? p.pose : o.doing === 'sleep' ? 'lie' : o.doing === 'story' || o.doing === 'love' ? 'sit' : 'stand'; p.update(dt); o.tag.position.set(o.pos.x, y + 1.45 * p.size + 0.35, o.pos.z); fitTag(o.tag, app.camera, 4);
@@ -88,7 +91,7 @@ function yards(dt) {
   if (yardT < 0) {
     yardT = 0.7; const want = []; if (me.x > 90) for (const h of app.town.houses.values()) { const o = h.o; if (o.folk || o.mine || !o.look || map.has(o.id)) continue; const s = app.town.spots[h.spot]; if (!s) continue; const x = s.x + Math.sin(s.yaw) * 5.2 - Math.cos(s.yaw) * 2.6, z = s.z + Math.cos(s.yaw) * 5.2 + Math.sin(s.yaw) * 2.6, d = Math.hypot(x - me.x, z - me.z); if (d < 34) want.push({ o, x, z, d, yaw: s.yaw }); }
     want.sort((a, b) => a.d - b.d).splice(phone ? 2 : 5); for (const [id, y] of yard) if (!want.some(w => w.o.id === id)) { y.p.root.removeFromParent(); dispose(y.p.root); dropTag(y.tag); yard.delete(id); }
-    const w = want.find(q => !yard.has(q.o.id)); if (w) { const p = new Pet(cleanPet(w.o.look), 1); p.fit = p.fitTo = Math.min(1, 1.5 / p.size); p.pose = w.o.id.charCodeAt(0) % 2 ? 'lie' : 'sit'; p.root.position.set(w.x, 0, w.z); p.root.rotation.y = w.yaw; const tag = tagSprite(`${w.o.name} (away)`, false, null, 0.28); tag.position.set(w.x, 1.3 * p.size + 0.3, w.z); app.town.scene.add(p.root, tag); p.root.userData.walker = { p, info: { ...w.o, away: true }, hold: 0 }; yard.set(w.o.id, { p, tag }); }
+    const w = want.find(q => !yard.has(q.o.id)); if (w) { const p = new Pet(cleanPet(w.o.look), 1); p.fit = p.fitTo = 1; p.pose = w.o.id.charCodeAt(0) % 2 ? 'lie' : 'sit'; p.root.position.set(w.x, 0, w.z); p.root.rotation.y = w.yaw; const tag = tagSprite(`${w.o.name} (away)`, false, null, 0.28, p.d.stage); tag.position.set(w.x, 1.3 * p.size + 0.3, w.z); app.town.scene.add(p.root, tag); p.root.userData.walker = { p, info: { ...w.o, away: true }, hold: 0 }; yard.set(w.o.id, { p, tag }); }
   }
   for (const y of yard.values()) { y.p.update(dt); fitTag(y.tag, app.camera, 1.3); }
 }

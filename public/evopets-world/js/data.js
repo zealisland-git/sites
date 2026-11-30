@@ -2,6 +2,8 @@
 
 // The seven levels every pet grows through. Each animal has its own name for the first six; the last is always Evo.
 export const LEVELS = ['Baby', 'Child', 'Pre-teen', 'Teenager', 'Adult', 'Senior', 'Evo'];
+// one color for each level, shown on name tags and next to names
+export const LEVEL_COLORS = ['#b4aea6', '#7fcf6a', '#5fb4f2', '#c08af0', '#f5a04a', '#f0695c', '#ffd24a'];
 export const STAGES = [
   { xp: 0, coins: 0 },
   { xp: 35,  coins: 50,   line: 'A soft glow wakes up around your pet' },
@@ -528,7 +530,9 @@ export const TEAM = [0, 0, 250, 900, 2500, 6000]; // what each space costs; the 
 export const AURA_WORDS = ['Dim', 'Soft', 'Steady', 'Bright', 'Brilliant', 'Dazzling'];
 
 // ---- trading -------------------------------------------------------------------------
-export const TRADE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
+export const MAX_COINS = 1000000, MAX_ITEMS = 6, COIN_STEPS = [10, 100, 1000];
+// what a player can say about someone else's offer
+export const TALK = ['I love this!', 'I want it, but I don’t have what you asked for.', 'Could you ask for a little less?', 'Could you add something to it?', 'Would you take coins instead?', 'Would you take a pet instead?', 'Great deal!', 'Too expensive for me.', 'Wow, so rare!', 'I sent you another idea.'];
 // The townsfolk: who they are, where they live (a home, its outside color, and what is inside) and where they like to walk.
 // taste: what each one likes to trade for, besides a fair deal
 export const FOLK = [

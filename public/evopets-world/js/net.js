@@ -43,10 +43,10 @@ let ack = [];
 export async function sync(first) {
   if (!first && !S.online.joined) return; if (net.busy) return; net.busy = true;
   try {
-    const o = S.online, sending = ack.slice(0, 30);
-    const r = await call('sync', { a: o.a, b: o.b, look: petDesc(), home: homeDesc(), ack: sending, friends: o.friends });
+    const o = S.online, sending = ack.slice(0, 30), look = petDesc();
+    const r = await call('sync', { a: o.a, b: o.b, look, home: homeDesc(), ack: sending, friends: o.friends });
     ack = ack.filter(x => !sending.includes(x));
-    net.me = r.me; o.me = r.me.id; net.sent = r.sent; net.limit = r.limit;
+    net.me = r.me; o.me = r.me.id; net.look = JSON.stringify(look); net.sent = r.sent; net.limit = r.limit;
     net.players = r.players.map(card); net.friends = r.friends.map(card); net.street = (r.street || []).map(card); net.lot = Number.isInteger(r.me.lot) ? r.me.lot : 0;
     const got = [];
     for (const g of r.inbox) {

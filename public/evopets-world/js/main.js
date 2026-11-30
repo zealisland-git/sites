@@ -8,7 +8,7 @@ import { Fx } from './fx.js';
 import { makeTown } from './town.js';
 import { makeShop, makeHome, makeChooser } from './rooms.js';
 import { clamp, damp, dispose } from './build.js';
-import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu, render } from './ui.js';
+import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu, render, bootHelp } from './ui.js';
 import { sync, person } from './net.js';
 import { sfx, startMusic } from './audio.js';
 import { startJob } from './jobs.js';
@@ -26,7 +26,7 @@ import { updateTeam, teamHit } from './team.js';
 import { syncTrades } from './trade.js';
 import { breedName } from './breeds.js';
 import { boot as bootAccount } from './account.js';
-import { pw, usePower, updatePowers } from './powers.js';
+import { pw, usePower, powerTeam, updatePowers } from './powers.js';
 import { esc } from './thumbs.js';
 import './evo.js';
 
@@ -53,7 +53,7 @@ app.later = (s, f) => { const a = app.act; setTimeout(() => { if (app.act === a)
 app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#white').classList.remove('on'), 60); };
 app.refreshPet = () => { app.pet.set(cleanPet(petDesc())); };
 // big pets shrink a little indoors so they fit through the furniture
-app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' || k === 'visit' ? 1.35 : app.place.building ? 1.25 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
+app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' || k === 'visit' ? 1.5 : app.place.building ? 1.75 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
 app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}A mystery revealed` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
@@ -170,7 +170,7 @@ const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowL
 addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.dir) { if (!e.repeat) app.act.dir(KEY[e.code]); } else if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
-  if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; }
+  if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; } if (!app.act && /^Digit[1-5]$/.test(e.code)) { const q = powerTeam()[+e.code.slice(5) - 1]; if (q) { usePower(q.id); hud(); } return; }
   if (!app.act && TURN[e.code]) app.keys[TURN[e.code]] = true; if (!app.act && e.code === 'KeyR') resetView();
   if (app.act) { if (app.padKey && /^Digit[1-4]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
   if ((e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON')) && !$('#prompt').hidden && !app.frozen) { e.preventDefault(); $('#prompt').click(); }
@@ -201,13 +201,13 @@ function prompts() {
     if (app.place === app.town) {
       const q = app.pet.root.position; let best = null, bd = 3.0;
       for (const [id, s] of Object.entries(app.town.spots)) { const d = s.door.distanceTo(q); if (d < bd) { bd = d; best = id; } }
-      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
+      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best === 'suggest' ? 'Open the suggestion box' : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
     } else if (app.place.points) { const pt = app.place.nearPoint(app.pet.root.position), ap = app.autoPoint; if (ap && !app.target) { app.autoPoint = null; if (Math.hypot(ap.x - app.pet.root.position.x, ap.z - app.pet.root.position.z) < ap.r + 1.0) { ap.go(); return; } } if (pt) { text = typeof pt.label === 'function' ? pt.label() : pt.label || (pt.id.startsWith('egg:') ? `Look at the ${EGGS[pt.id.slice(4)].name}` : ''); fn = () => pt.go(); } }
     else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = app.place.key === 'visit' ? `Leave ${app.place.own.name}’s house` : app.place.key === 'home' ? 'Go outside' : 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
   }
   if (el.textContent !== text) el.textContent = text; el.hidden = !fn; el.onclick = fn;
 }
-function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'trade') { app.target = null; openTab('trade'); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
+function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'trade' || id === 'suggest') { app.target = null; app.path = null; openTab(id === 'trade' ? 'trade' : 'help'); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
 // the walk-in buildings call these when you use something in a room
 app.openShop = (sub, id) => { app.target = null; app.path = null; if (sub != null) ui.at = [sub, id]; openTab('shop'); render(true); };
 app.openTab = t => openTab(t);
@@ -251,7 +251,7 @@ function tick(real, dt) {
   // camera
   const asp = innerWidth / innerHeight;
   if (app.act) app.act.cam(goalPos, goalLook);
-  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + app.pet.size * 0.28 + (app.team ? app.team.length * 0.035 : 0), up = pw.y * 0.9 + heightAt(q.x, q.z), fast = pw.on && pw.on.kind === 'dash' ? 1.18 : 1; goalPos.set(q.x, 2.75 * z * sz + up, q.z + 6.7 * z * sz * fast); goalLook.set(q.x, 1.25 + (app.pet.size - 1) * 0.25 + up * 0.8, q.z - 2.6); }
+  else if (app.place === app.town) { const q = app.pet.root.position, z = asp < 0.8 ? 1.3 : 1; const sz = 0.72 + Math.max(app.pet.size, ...(app.team || []).map(f => f.p.size * 0.8)) * 0.28 + (app.team ? app.team.length * 0.035 : 0), up = pw.y * 0.9 + heightAt(q.x, q.z), fast = pw.on && pw.on.kind === 'dash' ? 1.18 : 1; goalPos.set(q.x, 2.75 * z * sz + up, q.z + 6.7 * z * sz * fast); goalLook.set(q.x, 1.25 + (app.pet.size - 1) * 0.25 + up * 0.8, q.z - 2.6); }
   let fixed = false; if (!app.act && app.place !== app.town && app.place.cam) fixed = app.place.cam(goalPos, goalLook, asp) === true;
   if (!app.act && !fixed && app.place.key !== 'choose') { if (app.keys.tl) { view.yaw += dt * 2; const l = viewLimit(); if (l) view.yaw = Math.min(l, view.yaw); } if (app.keys.tr) { view.yaw -= dt * 2; const l = viewLimit(); if (l) view.yaw = Math.max(-l, view.yaw); } orbit(dt); }
   if (!app.act && app.inset.zoom > 1) goalPos.sub(goalLook).multiplyScalar(app.inset.zoom).add(goalLook);
@@ -266,6 +266,6 @@ function tick(real, dt) {
 }
 
 app.town = makeTown(); bootAccount();
-if (S.pets.length) { app.startTown(); startUpdates(); if (S.online.joined) { sync().catch(() => {}); if (S.held.length) syncTrades().then(n => n.forEach(x => say(x, 'goal'))).catch(() => {}); } if (S.found) { const n = S.found; delete S.found; save(); setTimeout(() => say(`${n === 1 ? 'Your Evo pet' : 'Your Evo pets'} turned into a mystery breed!`, 'goal'), 2500); } } else { setPlace(makeChooser()); choose(); startUpdates(true); }
+if (S.pets.length) { app.startTown(); startUpdates(); bootHelp(); if (S.online.joined) { sync().catch(() => {}); if (S.held.length) syncTrades().then(n => n.forEach(x => say(x, 'goal'))).catch(() => {}); } if (S.found) { const n = S.found; delete S.found; save(); setTimeout(() => say(`${n === 1 ? 'Your Evo pet' : 'Your Evo pets'} turned into a mystery breed!`, 'goal'), 2500); } } else { setPlace(makeChooser()); choose(); startUpdates(true); }
 if (new URLSearchParams(location.search).has('debug')) window.tt = { app, S, ui, pet, T, others, step: s => { for (let i = 0; i < s * 30; i++) tick(1 / 30, 1 / 30); } };
 requestAnimationFrame(t => { last = t; loop(t); body.classList.remove('booting'); });

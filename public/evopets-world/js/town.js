@@ -115,6 +115,9 @@ export function makeTown() {
     g.add(box(1.7, 1.2, 0.08, M.plank('#8a6a48'), -3.1, 1.35, 0.2, 0.02), box(1.9, 1.4, 0.05, M.wood('#4a3424'), -3.1, 1.35, 0.16, 0.02), ...[-0.8, 0.8].map(x => cyl(0.07, 0.08, 2.1, M.wood('#4a3424'), -3.1 + x, 1.0, 0.12, 8)), ...[[-0.45, 0.25], [0.1, 0.3], [0.5, 0.05], [-0.2, -0.25], [0.35, -0.3]].map(([x, y], i) => rot(box(0.36, 0.3, 0.015, ['#f3e8d2', '#e8d6a8', '#d9e0c4'][i % 3], -3.1 + x, 1.35 + y, 0.26, 0.004), 0, 0, (i % 3 - 1) * 0.12)));
     g.scale.setScalar(1.35); g.position.set(tx, 0, tz); g.rotation.y = 0.5; g.userData.place = 'trade'; near.main.add(g); hit.push(g); spots.trade = { x: tx, z: tz, yaw: 0.5, door: new T.Vector3(tx + Math.sin(0.5) * 3.1, 0, tz + Math.cos(0.5) * 3.1) }; colliders.push([tx, tz, 2.3, 1]); }
 
+  // the suggestion box
+  { const g = grp(cyl(0.12, 0.16, 1.2, M.wood('#4a3424'), 0, 0.6, 0, 10), box(1.1, 0.8, 0.8, M.wood('#3f6a8a'), 0, 1.5, 0, 0.06), box(1.24, 0.1, 0.94, M.wood('#2f4f68'), 0, 1.94, 0, 0.03), box(0.66, 0.08, 0.05, '#120e0c', 0, 1.66, 0.41, 0.01), at(sign('IDEAS', 1.0, { h: 0.34 }), 0, 1.38, 0.36), ball(0.1, lampMat, 0, 2.1, 0), cyl(0.5, 0.56, 0.14, st, 0, 0.07, 0, 24)), [x, z] = [10.6, 10.4]; g.position.set(x, 0, z); g.rotation.y = -0.6; g.scale.setScalar(1.15); g.userData.place = 'suggest'; near.main.add(g); hit.push(g); spots.suggest = { x, z, yaw: -0.6, door: new T.Vector3(x - 0.95, 0, z + 1.4) }; colliders.push([x, z, 0.75]); }
+
   // ---- the bridge ------------------------------------------------------------------------------
   { const g = new T.Group(), L = BRIDGE.b - BRIDGE.a, n = 64, w = BRIDGE.w + 0.45, Z = BRIDGE.z, P1 = M.plank('#8a6a48'), P2 = M.plank('#7a5c3e'), DK = M.wood('#4a3424'), H = x => heightAt(x, Z);
     const planks = new T.Group(); for (let i = 0; i < n; i++) { const x = BRIDGE.a + (i + 0.5) / n * L; const b = box(L / n - 0.05, 0.14, w * 2, i % 2 ? P1 : P2, x, H(x) - 0.06, Z, 0); b.rotation.z = Math.atan2(H(x + 0.2) - H(x - 0.2), 0.4); planks.add(b); } g.add(planks, box(3.4, 0.12, w * 2, P1, BRIDGE.a - 1.4, -0.02, Z, 0.02), box(3.4, 0.12, w * 2, P1, BRIDGE.b + 1.4, -0.02, Z, 0.02));
@@ -197,7 +200,7 @@ export function makeTown() {
   const walkers = [];
   function addWalker(f, i) {
     const p = new Pet(cleanPet({ species: f.species, stage: f.stage, wear: f.wear, look: freshLook(f.species) }), 1), info = { folk: true, id: f.id, name: f.name, f }; if (p.size > 1.7) p.fit = p.fitTo = 1.7 / p.size; scene.add(p.root); const c = f.zone === 'hood' ? HOOD : MAIN;
-    const a = i * 1.7, r = f.zone === 'hood' ? 14 + i * 2 : 8; p.root.position.set(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r); const tag = tagSprite(info.name, false); scene.add(tag);
+    const a = i * 1.7, r = f.zone === 'hood' ? 14 + i * 2 : 8; p.root.position.set(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r); const tag = tagSprite(info.name, false, null, 0.3, f.stage); scene.add(tag);
     const w = { p, info, tag, c, zone: f.zone, goal: p.root.position.clone(), wait: R() * 3, sp: 0.9 + R() * 0.5 }; p.root.userData.walker = w; walkers.push(w); return w;
   }
   FOLK.filter((f, i) => !phone || i % 3 !== 2).forEach(addWalker);

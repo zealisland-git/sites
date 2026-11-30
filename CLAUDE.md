@@ -52,10 +52,10 @@ Do not touch other sites' folders unless asked.
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
   EvoPets:World (called Tumbletail at first; `public/tumbletail/` only redirects to `public/evopets-world/`) uses
-  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades`, `tt_homes`, `tt_here` (code in `worker/evopets.js`) so players can see each other, visit houses,
-  pat, gift coins to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text
+  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades`, `tt_ideas`, `tt_talk`, `tt_homes`, `tt_here` (code in `worker/evopets.js`) so players can see each other, visit houses,
+  pat, gift coins to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text between players
   (nicknames and messages are list positions; a traded pet travels without its name), and the game works without it. Keep the
-  lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TRADE_COINS`) and the highest pet
+  lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TALK`, `MAX_ITEMS`, `MAX_COINS`) and the highest pet
   level (7) in step with the limits in the Worker file. Animal, breed, outfit and trick ids must be 2 to 12 lowercase letters.
   Saves are in the browser (`evopets.save.v2`); a `tumbletail.save.v1` save is converted when there is no newer one.
   Accounts (user name and password, no email) are optional: `worker/evopets-accounts.js`, tables `tt_accounts` and `tt_sessions`.
@@ -63,6 +63,13 @@ Do not touch other sites' folders unless asked.
   without the player's recovery code. Keep it that way. The places pets can wear things (`SLOTS`) are also listed in the Worker.
   **Each time EvoPets:World is published, add an entry to the top of `public/evopets-world/updates.json`** (`v` one higher than
   before, date, title, short notes in plain words). Open games read that file every 90 seconds and ask players to reload.
+  **Also keep the tutorial up to date** (`js/tutorial.js`): most steps are made from the lists in `data.js`, so new rooms, jobs,
+  foods and so on turn into new steps by themselves. For anything else, add a step and raise `COVERS` to the new version number;
+  notes of newer versions become steps by themselves until then.
+  Suggestions (`worker/evopets-suggest.js`, tables `tt_suggest`, `tt_dev`) are typed text, the only kind in the game: only the
+  writer and the developer may ever see it. The developer is one account, matched on the server by a hash and then by its number.
+  Never put the user name, and never any password, in this repo. Trades can hold up to six things a side (`{k:'set', l:[…]}`),
+  and `tt_ideas` / `tt_talk` hold players' other ideas and ready-made comments (`TALK` in `data.js`, 10 = `TALKS` in the Worker).
   Live positions (`/here`, table `tt_here`) are polled, not streamed: the server sets how often (2.5 s with others around, 14 s
   alone, slower as the day's `pingsPerDay` budget runs down, because every site shares 100,000 requests a day). Houses have a
   fixed lot number per player (`tt_homes`), so the lots in `js/land.js` (`PLAYER_LOTS`, 16 = `STREET` in the Worker) must not

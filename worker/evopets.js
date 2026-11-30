@@ -6,12 +6,14 @@
 //   - A player's public id doubles as their friend code. It gives no access to anything.
 //   - Coins live in each browser's own save, so gift sizes and daily totals are capped here.
 //   - Trades are offers left at the Trading Post. Each browser takes the item out of its own save first; the server only
-//     makes sure that one offer is taken once. A traded pet travels without its name.
+//     makes sure that one offer is taken once. A traded pet travels without its name. One side can hold up to six things.
+//     Other players can answer an offer with a ready-made comment or with another idea (what they would give instead).
 //   - Houses: each player gets a numbered lot in the neighborhood, so everyone sees the same house in the same spot.
 //   - Where a pet is right now is kept only as its last few steps, and is dropped when the player leaves. Players can turn it off.
-// Tables: tt_players, tt_gifts, tt_trades, tt_homes, tt_here (named when the game was called Tumbletail).
+// Tables: tt_players, tt_gifts, tt_trades, tt_ideas, tt_talk, tt_homes, tt_here (named when the game was called Tumbletail).
 
 import { accounts } from './evopets-accounts.js';
+import { suggest } from './evopets-suggest.js';
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -19,7 +21,7 @@ const JSON_HEADERS = {
   'x-robots-tag': 'noindex, nofollow',
 };
 const LIMITS = {
-  bodyBytes: 4_000,
+  bodyBytes: 9_000,
   newPlayersPerDay: 400,
   players: 50_000,
   giftsPerDay: 200,    // coins one player can give per day
@@ -34,7 +36,7 @@ const LIMITS = {
   pingsPerDay: 45_000, // position updates in the whole game (the plan allows 100,000 requests a day for every site together)
 };
 const AMOUNTS = [10, 25, 50, 100];
-const TRADE_COINS = [50, 100, 250, 500, 1000, 2500, 5000];
+const MAX_COINS = 1_000_000, MAX_ITEMS = 6, TALKS = 10, IDEAS_OPEN = 4, IDEAS_PER_DAY = 40;
 const PAT_COINS = 5, NAMES = 20, STICKERS = 6;
 const DAY = 86_400_000, STREET = 16;
 const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza']);
@@ -81,6 +83,23 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS tt_trades_open ON tt_trades (state, created)',
   'CREATE INDEX IF NOT EXISTS tt_trades_from ON tt_trades (from_id, settled)',
   'CREATE INDEX IF NOT EXISTS tt_trades_by ON tt_trades (by_id, done)',
+  `CREATE TABLE IF NOT EXISTS tt_ideas (
+     id TEXT PRIMARY KEY,
+     trade TEXT NOT NULL,
+     from_id TEXT NOT NULL,
+     give TEXT NOT NULL,
+     got TEXT NOT NULL DEFAULT '',
+     state TEXT NOT NULL DEFAULT 'open',
+     created INTEGER NOT NULL,
+     settled INTEGER NOT NULL DEFAULT 0)`,
+  'CREATE INDEX IF NOT EXISTS tt_ideas_trade ON tt_ideas (trade)',
+  'CREATE INDEX IF NOT EXISTS tt_ideas_from ON tt_ideas (from_id, settled)',
+  `CREATE TABLE IF NOT EXISTS tt_talk (
+     trade TEXT NOT NULL,
+     from_id TEXT NOT NULL,
+     say INTEGER NOT NULL,
+     created INTEGER NOT NULL,
+     PRIMARY KEY (trade, from_id)) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS tt_homes (
      id TEXT PRIMARY KEY,
      lot INTEGER NOT NULL UNIQUE,
@@ -131,22 +150,32 @@ function cleanLook(v) {
   if (Array.isArray(v.au) && v.au.length === 3 && v.au.every(x => int(x, 0, 4) != null)) out.au = [...v.au];
   return JSON.stringify(out);
 }
-// What can change hands: a pet (never its name), an outfit, or a fixed number of coins.
-function cleanItem(v) {
+// What can change hands: a pet (never its name), an outfit, food, furniture or coins; or a set of two to six of those.
+function cleanOne(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  if (v.k === 'coins') return TRADE_COINS.includes(v.n) ? { k: 'coins', n: v.n } : null;
-  if (v.k === 'wear') return word(v.id) ? { k: 'wear', id: v.id } : null;
+  if (v.k === 'coins') return int(v.n, 1, MAX_COINS) ? { k: 'coins', n: v.n } : null;
+  if (v.k === 'wear' || v.k === 'furn') return word(v.id) ? { k: v.k, id: v.id } : null;
+  if (v.k === 'food') return word(v.id) && int(v.n, 1, 99) ? { k: 'food', id: v.id, n: v.n } : null;
   if (v.k !== 'pet' || !word(v.species)) return null;
   const l = JSON.parse(cleanLook(v)), t = v.tricks && typeof v.tricks === 'object' && !Array.isArray(v.tricks) ? v.tricks : {}, tricks = {};
   for (const k of Object.keys(t).slice(0, 12)) if (word(k) && int(t[k], 1, 60)) tricks[k] = t[k];
   return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks };
 }
-function cleanWant(v) {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  if (v.k === 'pet') return word(v.species) ? { k: 'pet', species: v.species } : null;
-  return cleanItem(v);
+const wantOne = v => (v && v.k === 'pet' ? (word(v.species) ? { k: 'pet', species: v.species } : null) : cleanOne(v));
+function cleanSet(v, one) {
+  if (!v || v.k !== 'set') return one(v);
+  if (!Array.isArray(v.l) || v.l.length < 2 || v.l.length > MAX_ITEMS) return null;
+  const l = v.l.map(one);
+  return l.every(Boolean) && l.filter(x => x.k === 'coins').length < 2 ? { k: 'set', l } : null;
 }
-const meets = (want, give) => want.k === give.k && (want.k === 'pet' ? want.species === give.species : want.k === 'wear' ? want.id === give.id : want.n === give.n);
+const cleanItem = v => cleanSet(v, cleanOne), cleanWant = v => cleanSet(v, wantOne);
+const listOf = v => (v.k === 'set' ? v.l : [v]);
+const meetsOne = (want, give) => want.k === give.k && (want.k === 'pet' ? want.species === give.species : want.k === 'coins' ? want.n === give.n : want.k === 'food' ? want.id === give.id && want.n === give.n : want.id === give.id);
+function meets(want, give) {
+  const w = listOf(want), g = [...listOf(give)]; if (w.length !== g.length) return false;
+  return w.every(x => { const i = g.findIndex(y => meetsOne(x, y)); if (i < 0) return false; g.splice(i, 1); return true; });
+}
+const onlyCoins = v => listOf(v).every(x => x.k === 'coins');
 const parse = t => { try { return JSON.parse(t); } catch { return null; } };
 // A house: which one, its colors, and what stands in it. Ids only.
 const DECO = /^[a-z0-9]{0,12}$/;
@@ -177,6 +206,7 @@ async function readBody(request) {
 
 export async function evopets(request, env, path) {
   if (path.startsWith('account/')) return accounts(request, env, path.slice(8));
+  if (path.startsWith('suggest/')) return suggest(request, env, path.slice(8));
   const db = env.DB;
   if (!db) return fail(503, 'The Town Square is not set up yet.');
   if (request.method !== 'POST') return fail(405, 'Unknown request.');
@@ -311,12 +341,21 @@ export async function evopets(request, env, path) {
         WHERE t.state = 'open' AND t.created > ?1 AND t.from_id <> ?2 AND (t.to_id = '' OR t.to_id = ?2) ORDER BY t.created DESC LIMIT 30`).bind(old, me.id),
       db.prepare('SELECT id, give, want, to_id, state, got, created FROM tt_trades WHERE from_id = ? AND settled = 0 ORDER BY created LIMIT 12').bind(me.id),
     ];
+    q.push(
+      db.prepare(`SELECT k.trade, k.say, p.name_a, p.name_b FROM tt_talk k JOIN tt_trades t ON t.id = k.trade JOIN tt_players p ON p.id = k.from_id
+        WHERE t.state = 'open' AND t.created > ?1 AND (t.to_id = '' OR t.to_id = ?2 OR t.from_id = ?2) ORDER BY k.created DESC LIMIT 120`).bind(old, me.id),
+      db.prepare(`SELECT i.id, i.trade, i.give, p.name_a, p.name_b FROM tt_ideas i JOIN tt_trades t ON t.id = i.trade JOIN tt_players p ON p.id = i.from_id
+        WHERE t.from_id = ? AND t.state = 'open' AND i.state = 'open' ORDER BY i.created LIMIT 40`).bind(me.id),
+      db.prepare('SELECT i.id, i.trade, i.state, i.got, t.state AS ts, t.created AS tc FROM tt_ideas i LEFT JOIN tt_trades t ON t.id = i.trade WHERE i.from_id = ? AND i.settled = 0 ORDER BY i.created LIMIT 20').bind(me.id),
+    );
     if (held.length) q.push(db.prepare(`SELECT id, give FROM tt_trades WHERE by_id = ? AND id IN (${held.map(() => '?').join(',')})`).bind(me.id, ...held));
-    const [open, mine, took] = await db.batch(q);
+    const [open, mine, talk, ideasIn, ideasMine, took] = await db.batch(q), said = id => talk.results.filter(k => k.trade === id).slice(0, 5).map(k => ({ a: k.name_a, b: k.name_b, say: k.say }));
+    if (now % 60 === 0) await db.batch([db.prepare('DELETE FROM tt_ideas WHERE created < ?').bind(now - 40 * DAY), db.prepare('DELETE FROM tt_talk WHERE created < ?').bind(now - 40 * DAY)]);
     if (now % 40 === 0) await db.prepare('DELETE FROM tt_trades WHERE created < ? AND (settled = 1 OR created < ?)').bind(now - 30 * DAY, now - 120 * DAY).run();
     return json({
-      open: open.results.map(t => ({ id: t.id, from: t.from_id, a: t.name_a, b: t.name_b, forMe: t.to_id === me.id, give: parse(t.give), want: parse(t.want) })).filter(t => t.give && t.want),
-      mine: mine.results.map(t => ({ id: t.id, state: t.state, to: t.to_id, give: parse(t.give), want: parse(t.want), got: t.got ? parse(t.got) : null })),
+      open: open.results.map(t => ({ id: t.id, from: t.from_id, a: t.name_a, b: t.name_b, forMe: t.to_id === me.id, give: parse(t.give), want: parse(t.want), talk: said(t.id) })).filter(t => t.give && t.want),
+      mine: mine.results.map(t => ({ id: t.id, state: t.state, to: t.to_id, give: parse(t.give), want: parse(t.want), got: t.got ? parse(t.got) : null, talk: said(t.id), ideas: ideasIn.results.filter(i => i.trade === t.id).map(i => ({ id: i.id, a: i.name_a, b: i.name_b, give: parse(i.give) })).filter(i => i.give) })),
+      ideas: ideasMine.results.map(i => ({ id: i.id, trade: i.trade, state: i.state === 'yes' ? 'yes' : i.state === 'open' && i.ts === 'open' && i.tc > old ? 'open' : i.state === 'no' ? 'no' : 'gone', got: i.got ? parse(i.got) : null })),
       took: took ? took.results.map(t => ({ id: t.id, give: parse(t.give) })) : [],
     });
   }
@@ -324,7 +363,7 @@ export async function evopets(request, env, path) {
   // POST /offer { id, give, want, to } -> leave an offer (the browser makes the id, so a lost reply can be checked later)
   if (path === 'offer') {
     const give = cleanItem(body.give), want = cleanWant(body.want), to = body.to || '';
-    if (typeof body.id !== 'string' || !TRADE.test(body.id) || !give || !want || (give.k === 'coins' && want.k === 'coins') || (to !== '' && (typeof to !== 'string' || !ID.test(to) || to === me.id))) return fail(400, 'Bad request.');
+    if (typeof body.id !== 'string' || !TRADE.test(body.id) || !give || !want || (onlyCoins(give) && onlyCoins(want)) || (to !== '' && (typeof to !== 'string' || !ID.test(to) || to === me.id))) return fail(400, 'Bad request.');
     const r = await db.prepare(`INSERT OR IGNORE INTO tt_trades (id, from_id, to_id, give, want, created)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6
       WHERE (?3 = '' OR EXISTS (SELECT 1 FROM tt_players WHERE id = ?3))
@@ -348,6 +387,55 @@ export async function evopets(request, env, path) {
     return r.meta.changes ? json({ ok: true, give: parse(t.give) }) : fail(409, 'That trade is not there any more.');
   }
 
+  // POST /talk { trade, say } -> a ready-made comment on someone's offer (one per player)
+  if (path === 'talk') {
+    const say = int(body.say, 0, TALKS - 1);
+    if (typeof body.trade !== 'string' || !TRADE.test(body.trade) || say == null) return fail(400, 'Bad request.');
+    const r = await db.prepare(`INSERT INTO tt_talk (trade, from_id, say, created)
+      SELECT ?1, ?2, ?3, ?4
+      WHERE EXISTS (SELECT 1 FROM tt_trades WHERE id = ?1 AND state = 'open' AND from_id <> ?2 AND (to_id = '' OR to_id = ?2) AND created > ?5)
+        AND (SELECT COUNT(*) FROM (SELECT 1 FROM tt_talk WHERE trade = ?1 LIMIT 40)) < 40
+      ON CONFLICT (trade, from_id) DO UPDATE SET say = excluded.say, created = excluded.created`)
+      .bind(body.trade, me.id, say, now, now - LIMITS.offerDays * DAY).run();
+    return r.meta.changes ? json({ ok: true }) : fail(409, 'That offer is not there any more.');
+  }
+
+  // POST /idea { id, trade, give } -> what this player would give for someone's offer instead
+  if (path === 'idea') {
+    const give = cleanItem(body.give);
+    if (typeof body.id !== 'string' || !TRADE.test(body.id) || typeof body.trade !== 'string' || !TRADE.test(body.trade) || !give) return fail(400, 'Bad request.');
+    const r = await db.prepare(`INSERT OR IGNORE INTO tt_ideas (id, trade, from_id, give, created)
+      SELECT ?1, ?2, ?3, ?4, ?5
+      WHERE EXISTS (SELECT 1 FROM tt_trades WHERE id = ?2 AND state = 'open' AND from_id <> ?3 AND (to_id = '' OR to_id = ?3) AND created > ?6)
+        AND (SELECT COUNT(*) FROM tt_ideas WHERE trade = ?2 AND state = 'open') < 12
+        AND (SELECT COUNT(*) FROM tt_ideas WHERE from_id = ?3 AND settled = 0 AND state = 'open') < ${IDEAS_OPEN}
+        AND (SELECT COUNT(*) FROM tt_ideas WHERE from_id = ?3 AND created > ?7) < ${IDEAS_PER_DAY}`)
+      .bind(body.id, body.trade, me.id, JSON.stringify(give), now, now - LIMITS.offerDays * DAY, now - DAY).run();
+    return r.meta.changes ? json({ ok: true }) : fail(409, `That did not work. The offer may be gone, or you already have ${IDEAS_OPEN} ideas waiting.`);
+  }
+
+  // POST /answer { id, yes } -> the owner of an offer takes an idea, or turns it down
+  if (path === 'answer') {
+    if (typeof body.id !== 'string' || !TRADE.test(body.id)) return fail(400, 'Bad request.');
+    const i = await db.prepare('SELECT i.trade, i.from_id, i.give, t.give AS offer FROM tt_ideas i JOIN tt_trades t ON t.id = i.trade WHERE i.id = ? AND t.from_id = ?').bind(body.id, me.id).first();
+    if (!i) return fail(409, 'That idea is not there any more.');
+    if (body.yes !== true) { await db.prepare(`UPDATE tt_ideas SET state = 'no' WHERE id = ? AND state = 'open'`).bind(body.id).run(); return json({ ok: true }); }
+    const [a] = await db.batch([
+      db.prepare(`UPDATE tt_trades SET state = 'taken', by_id = ?1, got = ?2, done = ?3 WHERE id = ?4 AND from_id = ?5 AND state = 'open' AND created > ?6
+        AND EXISTS (SELECT 1 FROM tt_ideas WHERE id = ?7 AND trade = ?4 AND state = 'open')`).bind(i.from_id, i.give, now, i.trade, me.id, now - LIMITS.offerDays * DAY, body.id),
+      db.prepare(`UPDATE tt_ideas SET state = 'yes', got = ?1 WHERE id = ?2 AND state = 'open'
+        AND EXISTS (SELECT 1 FROM tt_trades WHERE id = ?3 AND state = 'taken' AND by_id = ?4 AND done = ?5)`).bind(i.offer, body.id, i.trade, i.from_id, now),
+    ]);
+    return a.meta.changes ? json({ ok: true }) : fail(409, 'That idea is not there any more.');
+  }
+
+  // POST /unidea { id } -> take back an idea nobody has answered
+  if (path === 'unidea') {
+    if (typeof body.id !== 'string' || !TRADE.test(body.id)) return fail(400, 'Bad request.');
+    const r = await db.prepare(`UPDATE tt_ideas SET state = 'back', settled = 1 WHERE id = ? AND from_id = ? AND state = 'open'`).bind(body.id, me.id).run();
+    return r.meta.changes ? json({ ok: true }) : fail(409, 'That idea has been answered already.');
+  }
+
   // POST /cancel { id } -> take back an offer nobody has taken
   if (path === 'cancel') {
     if (typeof body.id !== 'string' || !TRADE.test(body.id)) return fail(400, 'Bad request.');
@@ -359,6 +447,8 @@ export async function evopets(request, env, path) {
   if (path === 'settle') {
     const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(x => typeof x === 'string' && TRADE.test(x)))].slice(0, 12);
     if (ids.length) await db.prepare(`UPDATE tt_trades SET settled = 1 WHERE from_id = ? AND state <> 'open' AND id IN (${ids.map(() => '?').join(',')})`).bind(me.id, ...ids).run();
+    const ideas = [...new Set((Array.isArray(body.ideas) ? body.ideas : []).filter(x => typeof x === 'string' && TRADE.test(x)))].slice(0, 12);
+    if (ideas.length) await db.prepare(`UPDATE tt_ideas SET settled = 1 WHERE from_id = ? AND id IN (${ideas.map(() => '?').join(',')}) AND (state <> 'open' OR NOT EXISTS (SELECT 1 FROM tt_trades t WHERE t.id = tt_ideas.trade AND t.state = 'open'))`).bind(me.id, ...ideas).run();
     return json({ ok: true });
   }
 
@@ -367,6 +457,8 @@ export async function evopets(request, env, path) {
     await db.batch([
       db.prepare('DELETE FROM tt_gifts WHERE to_id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_trades WHERE from_id = ?').bind(me.id),
+      db.prepare('DELETE FROM tt_ideas WHERE from_id = ?').bind(me.id),
+      db.prepare('DELETE FROM tt_talk WHERE from_id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_homes WHERE id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_here WHERE id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_players WHERE id = ?').bind(me.id),

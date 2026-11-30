@@ -1,6 +1,22 @@
 {
   "updates": [
     {
+      "v": 2,
+      "date": "November 30, 2026",
+      "title": "Better trades, a tutorial and a suggestion box",
+      "notes": [
+        "Press the ? button for the new tutorial. You can play it again any time, and it tells you when there is something new to learn.",
+        "There is a suggestion box in the town square and behind the ? button. The developer answers yes or no, and checks once every week on Sunday.",
+        "Trades can have up to six things on each side: pets, accessories, food, furniture and coins.",
+        "Type in any number of coins you want or give.",
+        "Players can comment on each other’s offers and send another idea, just like the townsfolk do.",
+        "Everyone can see your pet’s level. Each level has its own color.",
+        "Evo pets look big to everyone, right after they evolve.",
+        "Evo pets in your team can use their powers even when they are not leading.",
+        "Keeping eggs warm and hatching them is much easier."
+      ]
+    },
+    {
       "v": 1,
       "date": "November 29, 2026",
       "title": "The neighborhood and the spa",

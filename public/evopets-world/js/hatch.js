@@ -60,9 +60,9 @@ export function hatchAct(done) {
     cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.35 : 1, z = burst ? 0.35 : 0; pos.set(N.x + 0.4 + Math.sin(t * 0.3) * 0.2, 1.25 + z * 0.5, N.z + (3.1 + z) * k); look.set(N.x, 0.62, N.z); },
     start() { p.root.position.set(N.x - 1.5, 0, N.z + 0.2); p.face(0.95); p.pose = 'sit'; h.select(null); },
     warm(k) { if (burst) return; e.warm = Math.min(100, e.warm + k); wob = Math.min(1.4, wob + 0.22); sfx(e.warm > 60 ? 'crack' : 'tap'); app.fx.add('spark', V.set(N.x + (Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 0.6, N.z + 0.4), { vy: 0.8, size: 0.16, life: 1.1, color: c }); if (e.warm >= 100) this.burst(); },
-    down(ev) { this.l = [ev.clientX, ev.clientY]; app.ray(ev); if (app.raycaster.intersectObject(h.nest, true).length) this.warm(7); }, up() { this.l = null; },
-    move(ev) { if (!this.l) return; const d = Math.hypot(ev.clientX - this.l[0], ev.clientY - this.l[1]); this.l = [ev.clientX, ev.clientY]; if (d > 2) this.warm(Math.min(2, d * 0.03)); },
-    key_() { this.warm(7); },
+    down(ev) { this.l = [ev.clientX, ev.clientY]; app.ray(ev); if (app.raycaster.intersectObject(h.nest, true).length) this.warm(10); }, up() { this.l = null; },
+    move(ev) { if (!this.l) return; const d = Math.hypot(ev.clientX - this.l[0], ev.clientY - this.l[1]); this.l = [ev.clientX, ev.clientY]; if (d > 2) this.warm(Math.min(3, d * 0.05)); },
+    key_() { this.warm(10); },
     burst() {
       burst = 0.001; save(); sfx('hatch'); app.flashWhite(); egg.visible = false; baby = new Pet(cleanPet({ species: e.sp, stage: 1, rad: e.rad, look: freshLook(e.sp) }), 0); baby.fit = 0.25; baby.fitTo = 1.1; baby.root.position.set(N.x, 0.22, N.z); baby.face(0.15); baby.joy = 5; pl.scene.add(baby.root);
       for (let i = 0; i < 26; i++) { const m = new T.Mesh(SHARDS, egg.material), a = Math.random() * 6.28; m.position.set(N.x + Math.cos(a) * 0.3, 0.5 + Math.random() * 0.6, N.z + Math.sin(a) * 0.3); m.scale.set(0.6 + Math.random(), 0.25, 0.6 + Math.random() * 0.8); pl.scene.add(m); shards.push({ m, v: new T.Vector3(Math.cos(a) * 2.4, 2 + Math.random() * 2.6, Math.sin(a) * 2.4), r: Math.random() * 9 }); }
@@ -70,7 +70,7 @@ export function hatchAct(done) {
       for (let i = 0; i < 34; i++) app.fx.add('spark', V.set(N.x + (Math.random() - 0.5) * 0.5, 0.5 + Math.random() * 0.5, N.z), { vx: (Math.random() - 0.5) * 3.4, vz: (Math.random() - 0.5) * 3.4, vy: 0.5 + Math.random() * 2.4, g: 1.4, size: 0.24, life: 1.8, color: rare.color });
     },
     update(dt) {
-      t += dt; if (!burst) e.warm = Math.min(100, e.warm + dt * 1.2); if (!burst && e.warm >= 100) this.burst(); wob = Math.max(0, wob - dt * 1.5); const k = e.warm / 100;
+      t += dt; if (!burst) e.warm = Math.min(100, e.warm + dt * 2); if (!burst && e.warm >= 100) this.burst(); wob = Math.max(0, wob - dt * 1.5); const k = e.warm / 100;
       egg.rotation.z = Math.sin(t * (14 + k * 10)) * (0.03 + 0.09 * wob) * (0.3 + k); egg.rotation.x = Math.cos(t * 11) * 0.04 * wob; egg.position.y = 0.62 + Math.abs(Math.sin(t * 9)) * 0.05 * wob * k;
       shell.material.opacity = Math.max(0, k - 0.15) * 0.95 * (0.75 + Math.sin(t * 7) * 0.25); egg.material.emissiveIntensity = 0.2 + k * 1.2; glowS.material.opacity = burst ? Math.max(0, 0.9 - burst * 0.4) : k * 0.65; glowS.material.color.set(burst ? rare.color : c); h.nestLight.color.set(burst ? rare.color : c); h.nestLight.intensity = burst ? 4 + Math.max(0, 20 - burst * 16) : 3 + k * 12; p.lookTo = 0.4;
       if (burst) { burst += dt; baby.update(dt); for (const q of shards) { q.v.y -= 9 * dt; q.m.position.addScaledVector(q.v, dt); if (q.m.position.y < 0.05) { q.m.position.y = 0.05; q.v.multiplyScalar(0.4); q.v.y = Math.abs(q.v.y); } q.m.rotation.x += q.r * dt * Math.min(1, q.v.length()); } ring_.scale.setScalar(1 + burst * 5); ring_.material.opacity = Math.max(0, 1 - burst * 0.9); if (burst > 0.9 && !told) { told = true; voice(e.sp); sfx('goal'); } if (burst > 2.1 && !this.over) { this.over = true; app.later(0, () => app.endAct(true)); } }

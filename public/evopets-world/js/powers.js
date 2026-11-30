@@ -1,7 +1,7 @@
 // Evo powers: one per animal, used with the Power button (or Q) once a pet is Evo.
 import T from './three.js';
 import { app } from './app.js';
-import { S, pet, stat, save, earn, finishNeed } from './state.js';
+import { S, pet, team, petById, stat, save, earn, finishNeed } from './state.js';
 import { SPECIES, POWERS } from './data.js';
 import { cyl, tor, ball, box, grp, at, rot, sc, ring, glow, star, clamp, damp, dispose } from './build.js';
 import { U, NOISE, surf } from './gfx.js';
@@ -14,7 +14,11 @@ const V = new T.Vector3(), W = new T.Vector3(), C = c => new T.Color(c);
 const ready = new Map(); // when each pet's power is ready again
 export const pw = { on: null, t: 0, y: 0, speed: 1, fly: false, pickups: [], sky: null };
 export const powerOf = (p = pet()) => p && p.stage >= 7 ? { ...SPECIES[p.species].evo.power, ...POWERS[SPECIES[p.species].evo.power.kind] } : null;
-export const coolLeft = () => Math.max(0, ((ready.get(pet().id) || 0) - performance.now()) / 1000);
+export const coolLeft = (id = pet().id) => Math.max(0, ((ready.get(id) || 0) - performance.now()) / 1000);
+// pets out with you that have a power of their own, besides the one in front
+export const powerTeam = () => team().filter(p => p.stage >= 7);
+let who = null; // the pet whose power is running
+const caster = () => who || pet();
 const OUT = { dash: 1, leap: 1, blink: 1, fly: 1, nova: 1, treasure: 1 };
 
 // ---- short-lived effect meshes ------------------------------------------------------------
@@ -49,16 +53,17 @@ export function updatePickups(dt) {
 }
 
 // ---- using it ------------------------------------------------------------------------------
-export function usePower() {
-  const P = powerOf(); if (!P || app.act || app.frozen || pw.on) return;
-  if (coolLeft() > 0) { app.say(`${P.name} will be ready in ${Math.ceil(coolLeft())} s.`); sfx('no'); return; }
+export function usePower(id) {
+  const Q = id ? petById(id) : pet(), P = powerOf(Q); if (!P || app.act || app.frozen) return; if (pw.on) { app.say('One power at a time!'); return; }
+  if (coolLeft(Q.id) > 0) { app.say(`${P.name} will be ready in ${Math.ceil(coolLeft(Q.id))} s.`); sfx('no'); return; }
   if (OUT[P.kind] && app.place !== app.town) { app.say(`Go outside to use ${P.name}.`); sfx('no'); return; }
-  const p = app.pet, sp = SPECIES[pet().species], evo = p.evo, c = evo.aura, el = evo.el, q = p.root.position; ready.set(pet().id, performance.now() + P.cool * 1000);
-  p.surge = 1.6; p.roar = 1; voice(pet().species); sfx('power'); app.say(`${P.name}!`, 'power'); stat('powers'); app.target = null; app.autoEnter = null; shock(q.clone(), c, 4, 0.7);
+  // the leader moves; the look and the sound come from the pet whose power it is
+  const p = app.pet, f = Q === pet() ? null : (app.team || []).find(x => x.id === Q.id), m = f ? f.p : p, sp = SPECIES[Q.species], evo = m.evo, c = evo.aura, el = evo.el, q = m.root.position; who = Q; ready.set(Q.id, performance.now() + P.cool * 1000);
+  m.surge = 1.6; m.roar = 1; if (f) { p.surge = 1; beam(q.clone(), c, 7, 0.8, 0.7); } voice(Q.species); sfx('power'); app.say(f ? `${Q.name}: ${P.name}!` : `${P.name}!`, 'power'); stat('powers'); app.target = null; app.autoEnter = null; shock(q.clone(), c, 4, 0.7);
   ({ dash, leap, blink, fly, nova, treasure: hunt, heal, sky, calm })[P.kind](p, c, el, sp); save();
 }
 const start = (kind, life, f, end) => { pw.on = { kind, life, t: 0, f, end }; };
-function dash(p, c, el) { start('dash', 5, () => { pw.speed = 2.7; p.surge = Math.max(p.surge, 0.9); trail(c, el); trail(c, el); if (el === 'fire' || el === 'storm' && pet().species === 'hamster') p.bob.rotation.y += 0.5; }, () => { pw.speed = 1; shock(p.root.position, c, 3, 0.6); }); if (['hamster', 'redpanda'].includes(pet().species)) pw.on.spin = true; }
+function dash(p, c, el) { start('dash', 5, () => { pw.speed = 2.7; p.surge = Math.max(p.surge, 0.9); trail(c, el); trail(c, el); if (caster() === pet() && (el === 'fire' || el === 'storm' && pet().species === 'hamster')) p.bob.rotation.y += 0.5; }, () => { pw.speed = 1; shock(p.root.position, c, 3, 0.6); }); if (caster() === pet() && ['hamster', 'redpanda'].includes(pet().species)) pw.on.spin = true; }
 function leap(p, c, el) { const from = p.root.position.clone(), d = new T.Vector3(Math.sin(p.root.rotation.y), 0, Math.cos(p.root.rotation.y)), to = from.clone().addScaledVector(d, 13); app.town.collide(to); spray(from, c, 26, { vy: 2 }); start('leap', 1.5, k => { p.root.position.lerpVectors(from, to, k); pw.y = Math.sin(k * Math.PI) * 6.2; p.hop = 0.5; trail(c, el); }, () => { pw.y = 0; p.hop = 0; app.town.collide(p.root.position); shock(p.root.position, c, 8, 1); spray(p.root.position, c, 30, { v: 4, vy: 1.5 }); sfx('boom'); app.shake = 0.5; }); }
 function blink(p, c, el) { const from = p.root.position.clone(), d = new T.Vector3(Math.sin(p.root.rotation.y), 0, Math.cos(p.root.rotation.y)), to = from.clone().addScaledVector(d, 9); app.town.collide(to); sfx('zap'); spray(from, c, 30, { v: 3 }); beam(from, c, 9, 0.6, 1); if (el === 'storm') bolt(from, to, c); p.burn = 1; start('blink', 0.42, k => { p.burn = k < 0.5 ? k * 2 : 2 - k * 2; p.fit = k < 0.5 ? 1 - k * 1.8 : (k - 0.5) * 1.8 + 0.1; if (k > 0.5 && !pw.on.moved) { pw.on.moved = true; p.root.position.copy(to); } }, () => { p.burn = 0; p.fit = 1; p.root.position.copy(to); shock(to, c, 5, 0.7); spray(to, c, 30, { v: 3 }); beam(to, c, 11, 0.7, 1); }); }
 function bolt(a, b, c) { for (let j = 0; j < 3; j++) { const pts = [], n = 9; for (let i = 0; i <= n; i++) pts.push(new T.Vector3().lerpVectors(a, b, i / n).add(new T.Vector3((Math.random() - 0.5) * (i % n ? 1.4 : 0), 0.8 + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * (i % n ? 1.4 : 0)))); const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 40, 0.05, 5), add(j ? c : '#ffffff')); fxMesh(m, 0.5 + j * 0.1, k => { m.material.opacity = (1 - k) * (Math.random() > 0.3 ? 1 : 0.3); }); } }
@@ -66,7 +71,7 @@ function fly(p, c, el) { p.flying = true; pw.fly = true; start('fly', 13, (k, dt
 function nova(p, c, el) { p.roar = 1.6; sfx('boom'); app.shake = 0.7; const q = p.root.position.clone(); for (let i = 0; i < 3; i++) setTimeout(() => app.place === app.town && shock(q, i % 2 ? '#ffffff' : c, 8 + i * 2, 1.1), i * 160); spray(q, c, 40, { v: 5, vy: 2.4, r: 1 }); if (el === 'earth') for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, m = new T.Mesh(new T.DodecahedronGeometry(0.35 + Math.random() * 0.35), M.stone('#6d6052')); m.position.set(q.x + Math.cos(a) * 2.4, -0.6, q.z + Math.sin(a) * 2.4); m.castShadow = true; fxMesh(m, 2.4, k => { m.position.y = -0.6 + Math.sin(Math.min(1, k * 2.4) * Math.PI / 2) * 0.8 - Math.max(0, k - 0.7) * 3; }); } if (el === 'crystal') for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28, m = new T.Mesh(new T.OctahedronGeometry(0.14), crystal(c, 1.2)); m.scale.y = 3; m.rotation.z = Math.PI / 2; m.rotation.y = -a; fxMesh(m, 1, k => { m.position.set(q.x + Math.cos(a) * (1 + k * 8), 0.8, q.z + Math.sin(a) * (1 + k * 8)); m.material = m.material; m.scale.setScalar(1 - k); }); } dropCoins(V.set(q.x, 1, q.z).clone(), 14, 5.5, 4); app.say('Coins! Run and grab them.', 'coin'); start('nova', 0.8, () => {}, () => {}); }
 function hunt(p, c, el) { const q = p.root.position, to = new T.Vector3(); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = 10 + Math.random() * 24; to.set(q.x + Math.cos(a) * r, 0, q.z + Math.sin(a) * r); const b = to.clone(); app.town.collide(to, 0.8); if (to.distanceTo(b) < 0.3 && to.distanceTo(q) > 9) break; } treasure(to, 72); spray(q, c, 20, { vy: 2 }); start('treasure', 1.6, k => { V.lerpVectors(q, to, k); for (let i = 0; i < 2; i++) app.fx.add('glow', W.set(V.x + (Math.random() - 0.5), 0.6 + Math.sin(k * 9) * 0.3 + Math.random() * 0.5, V.z + (Math.random() - 0.5)), { vy: 0.3, size: 0.5, life: 1.8, color: c }); }, () => {}); app.say('Follow the beam of light to the treasure!'); }
 function heal(p, c, el, sp) {
-  const N = pet().needs, give = pet().species === 'koala' ? { sleep: 40, love: 25 } : ['deer', 'giraffe'].includes(pet().species) ? { food: 40, love: 25 } : { food: 22, bath: 22, sleep: 22, love: 22 }; for (const [k, v] of Object.entries(give)) { const a = N[k]; N[k] = Math.min(100, a + v); finishNeed(k, a, N[k], 0.4); }
+  const N = pet().needs, give = caster().species === 'koala' ? { sleep: 40, love: 25 } : ['deer', 'giraffe'].includes(caster().species) ? { food: 40, love: 25 } : { food: 22, bath: 22, sleep: 22, love: 22 }; for (const [k, v] of Object.entries(give)) { const a = N[k]; N[k] = Math.min(100, a + v); finishNeed(k, a, N[k], 0.4); }
   const q = p.root.position.clone(); beam(q, c, 10, 2.2, 1.6); spray(q, c, 40, { vy: 1.4, r: 1.6, life: 2.2 }); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = 0.8 + Math.random() * 2.2, s = 0.5 + Math.random() * 0.6, f = el === 'sand' ? (i % 3 ? bush(0, 0, 0, 1) : sc(cyl(0.4, 0.4, 0.03, new T.MeshStandardMaterial({ color: '#2f8a9a', roughness: 0.05 }), 0, 0.02, 0), 1)) : el === 'dream' ? star(0.1, 0.03, glow(c, 1.6), 0, 0.4, 0) : grp(cyl(0.012, 0.014, 0.4, '#5f8a3a', 0, 0.2, 0, 6), ...ring(6, b => ball(0.06, glow(i % 2 ? c : '#ffd0e0', 0.7), Math.cos(b) * 0.07, 0.4, Math.sin(b) * 0.07, 1, 0.4, 1))); f.position.set(q.x + Math.cos(a) * r, 0, q.z + Math.sin(a) * r); fxMesh(f, 4, k => f.scale.setScalar(s * Math.min(1, k * 4) * (1 - Math.max(0, k - 0.75) * 4))); }
   app.say(Object.keys(give).length > 2 ? 'Every need feels better!' : `${Object.keys(give).map(k => k[0].toUpperCase() + k.slice(1)).join(' and ')} refilled!`, 'goal'); start('heal', 1.2, () => {}, () => {});
 }
