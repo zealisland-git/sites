@@ -74,6 +74,13 @@ export class Sound {
       }
       case 'blocked': this.tone(420, 0.12, { type: 'square', v: 0.1, to: 260, ...at(e.f.pos) }); this.hiss(0.07, { freq: 2400, v: 0.12, ...at(e.f.pos) }); break;
       case 'shieldBreak': this.tone(260, 0.35, { type: 'sawtooth', v: 0.14, to: 80, ...at(e.f.pos) }); this.hiss(0.3, { freq: 1800, to: 300, v: 0.2, ...at(e.f.pos) }); break;
+      case 'shieldReady': if (e.f === me) [520, 780].forEach((f, i) => this.tone(f, 0.12, { type: 'triangle', v: 0.14, at: i * 0.07 })); break;
+      case 'lampOut': this.tone(700, 0.7, { type: 'sawtooth', v: 0.12, to: 60 }); this.hiss(0.6, { freq: 3000, to: 400, v: 0.22 }); break;
+      case 'lampHit': if (e.f === me) [700, 560, 700, 560].forEach((f, i) => this.tone(f, 0.1, { type: 'square', v: 0.09, at: i * 0.11 })); break;
+      case 'dark': this.tone(160, 1.4, { type: 'sawtooth', v: 0.16, to: 50 }); break;
+      case 'gathered': if (e.f === me) this.tone(e.kind === 'spark' ? 1150 : 900, 0.05, { type: 'triangle', v: 0.05, to: e.kind === 'spark' ? 1400 : 1500 }); break;
+      case 'bought': if (e.f === me) [660, 880, 1175].forEach((f, i) => this.tone(f, 0.09, { type: 'triangle', v: 0.12, at: i * 0.05 })); break;
+      case 'out': this.tone(300, 0.5, { type: 'square', v: 0.08, to: 80 }); break;
       case 'draw': if (e.f === me) this.hiss(0.35, { freq: 300, to: 700, v: 0.05, q: 4 }); break;
       case 'shoot': e.kind === 'arrow' ? (this.hiss(0.16, { freq: 1500, to: 500, v: 0.18, ...at(e.f.pos) }), this.tone(220, 0.1, { type: 'triangle', v: 0.14, to: 110, ...at(e.f.pos) })) : this.hiss(0.14, { freq: 700, to: 1400, v: 0.11, ...at(e.f.pos) }); break;
       case 'thunk': this.tone(170, 0.08, { type: 'square', v: 0.07, to: 90, ...at(e.pos) }); break;

@@ -1,18 +1,25 @@
 // Voxel world: block storage, ray casts, path finding and the arena maps.
 // No drawing code in here, so it also runs outside a browser for tests.
 
+import { NATURAL } from './terrain.js';
+
 export const B = {
   AIR: 0, BARRIER: 1,
   FLOOR_A: 2, FLOOR_B: 3, TRIM: 4, WALL: 5, CAP: 6, PILLAR: 7, ACCENT: 8, ROCK: 9, ROCK_DARK: 10, LAMP: 11,
   SLAB: 12, SLAB_ACCENT: 13, ICE: 14, BOUNCE: 15,
-  TEAM_A: 20, TEAM_B: 21,      // blocks players place: the only ones that can be broken
-  PAD_A: 22, PAD_B: 23,        // goals
+  TEAM_A: 20, TEAM_B: 21, TEAM_C: 16, TEAM_D: 17, BRICK: 18, // blocks players place: the only ones that can be broken
+  PAD_A: 22, PAD_B: 23, PAD_C: 47, PAD_D: 48,                // goals and team colours
   ISLE_A: 24, ISLE_B: 25,
+  LANTERN: 26,                 // 26 to 29: one lantern for each side (solid, drawn as a model)
   TILE: 30, TILE_ALT: 31, TILE_WARN: 32,
+  GRASS: 33, DIRT: 34, STONE: 35, SAND: 36, WATER: 37, LOG: 38, LEAF: 39, SNOW: 40, REDROCK: 41, LEAF2: 42, GRAVEL: 43, MOSS: 44, REDSAND: 45, LOG2: 46,
 };
-const HALF = new Set([B.SLAB, B.SLAB_ACCENT]);
+export const TEAM_BLOCKS = [20, 21, 16, 17];
+const HALF = new Set([B.SLAB, B.SLAB_ACCENT, B.WATER]); // you wade half a block deep in water
 export const blockHeight = id => (HALF.has(id) ? 0.5 : 1);
-export const isPlaced = id => id === B.TEAM_A || id === B.TEAM_B;
+const drawHeight = id => (id === B.WATER ? 0.82 : HALF.has(id) ? 0.5 : 1);
+export const isPlaced = id => id === B.TEAM_A || id === B.TEAM_B || id === B.TEAM_C || id === B.TEAM_D || id === B.BRICK;
+export const isLantern = id => id >= 26 && id <= 29;
 export const isTile = id => id === B.TILE || id === B.TILE_ALT || id === B.TILE_WARN;
 
 export const CHUNK = 16;
@@ -135,7 +142,7 @@ export class World {
     return true;
   }
   // A* over standable columns. Returns a list of {x, y, z} points or null.
-  path(ax, ay, az, bx, by, bz, limit = 1600) {
+  path(ax, ay, az, bx, by, bz, limit = 1600, avoid = null) {
     const W = this.w, sx = Math.floor(ax), sz = Math.floor(az), gx = Math.floor(bx), gz = Math.floor(bz);
     if (sx < 0 || sz < 0 || sx >= W || sz >= this.d) return null;
     const key = (x, z) => x + z * W;
@@ -177,7 +184,7 @@ export class World {
         const nx = x + dx, nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= W || nz >= this.d) continue;
         const nk = key(nx, nz);
-        if (closed.has(nk)) continue;
+        if (closed.has(nk) || (avoid && avoid(nx, nz))) continue;
         const ny = this.standY(nx, nz, y);
         if (ny == null) continue;
         if (dx && dz && (this.standY(nx, z, y) == null || this.standY(x, nz, y) == null)) continue;
@@ -194,7 +201,7 @@ export class World {
 // ---------------------------------------------------------------------------
 // Maps. Every map returns { key, name, world, spawns, theme, center, voidY, ... }.
 
-const THEMES = {
+export const THEMES = {
   noon: {
     skyTop: '#2f8fd8', skyMid: '#9fdcf2', skyLow: '#fdf1d3', fog: '#cfeaf0', sun: '#fff1cf', sunPos: [0.5, 0.9, 0.35], ambient: '#dff2ff', ground: '#c9a57e',
     colors: { 2: '#f0dfba', 3: '#e4cd9e', 4: '#ef7b45', 5: '#2f8f8b', 6: '#f7f1e1', 7: '#f7c548', 8: '#e8564f', 9: '#b58a66', 10: '#8f6a50', 11: '#fff4b8', 12: '#f7f1e1', 13: '#ef7b45' },
@@ -218,6 +225,7 @@ const THEMES = {
 };
 const COMMON_COLORS = {
   14: '#bfe9ff', 15: '#ff6fae',
+  16: '#3fb56b', 17: '#c95bd6', 18: '#8d8fa3', 47: '#2f9f58', 48: '#b23cc0',
   20: '#ff7a45', 21: '#3f8cff', 22: '#ff5436', 23: '#2d6dff', 24: '#f3c9a5', 25: '#a9c8f5', 30: '#7fd0e8', 31: '#5fb9dc', 32: '#ff6a3d',
 };
 for (const t of Object.values(THEMES)) t.colors = { ...COMMON_COLORS, ...t.colors };
@@ -272,6 +280,8 @@ function ringSpawns(c, r, y, n = 8) {
 }
 
 const BUILD = {
+  ...NATURAL,
+  skyhills() { return NATURAL.skyhills(BUILD.skybridge); },
   flat() {
     const w = walledBase(40);
     return { world: w, spawns: ringSpawns(20, 9, 8), center: [20, 8, 20], radius: 18, theme: THEMES.noon };
@@ -445,12 +455,22 @@ export const MAPS = {
   bounce: { name: 'Bounce House', blurb: 'Trampolines and high platforms' },
   icering: { name: 'Ice Ring', blurb: 'An icy disc over open sky' },
   pit: { name: 'Titan Pit', blurb: 'Where bosses wait' },
+  meadow: { name: 'Meadow', blurb: 'Rolling grass, a pond and a few oaks', natural: true },
+  woods: { name: 'Old Woods', blurb: 'A clearing among thick trees', natural: true },
+  canyon: { name: 'Red Canyon', blurb: 'Banded mesas and a stone arch', natural: true },
+  shore: { name: 'Palm Shore', blurb: 'Shallow sea on one side, palms on the other', natural: true },
+  snowfield: { name: 'Snowfield', blurb: 'Snowy hills and a frozen pond', natural: true },
+  islet: { name: 'Green Islet', blurb: 'A tuft of grass in the sky', natural: true },
+  skyhills: { name: 'Sky Hills', blurb: 'Two floating hills, one gap', natural: true },
+  lanterns: { name: 'Lantern Isles', blurb: 'Four green islands round a fifth', natural: true },
+  lagoon: { name: 'Lagoon Isles', blurb: 'Four sandy islands round a fifth', natural: true },
 };
 
 export function buildMap(key) {
   const m = BUILD[key]();
   m.key = key; m.name = MAPS[key].name;
-  m.voidY = m.voidY ?? -8;
+  m.voidY = m.voidY ?? -8; m.decor = m.decor || [];
+  m.theme = { ...m.theme, colors: { ...COMMON_COLORS, ...m.theme.colors } };
   m.snap = m.world.snapshot();
   return m;
 }
@@ -468,9 +488,11 @@ const FACES = [
 ];
 const AO = [0.62, 0.78, 0.9, 1];
 // Which 16×16 pixel pattern each block type is drawn with (see textures.js).
-export const PATTERNS = ['floor', 'trim', 'wall', 'cap', 'pillar', 'accent', 'rock', 'lamp', 'team', 'pad', 'tile', 'warn', 'ice', 'bounce'];
+export const PATTERNS = ['floor', 'trim', 'wall', 'cap', 'pillar', 'accent', 'rock', 'lamp', 'team', 'pad', 'tile', 'warn', 'ice', 'bounce', 'grass', 'dirt', 'stone', 'sand', 'water', 'bark', 'leaf', 'snow', 'strata', 'gravel', 'moss', 'brick'];
 const PATTERN_OF = {
   2: 'floor', 3: 'floor', 4: 'trim', 5: 'wall', 6: 'cap', 7: 'pillar', 8: 'accent', 9: 'rock', 10: 'rock', 11: 'lamp', 12: 'cap', 13: 'trim', 14: 'ice', 15: 'bounce',
+  16: 'team', 17: 'team', 18: 'brick', 47: 'pad', 48: 'pad',
+  33: 'grass', 34: 'dirt', 35: 'stone', 36: 'sand', 37: 'water', 38: 'bark', 39: 'leaf', 40: 'snow', 41: 'strata', 42: 'leaf', 43: 'gravel', 44: 'moss', 45: 'sand', 46: 'bark',
   20: 'team', 21: 'team', 22: 'pad', 23: 'pad', 24: 'floor', 25: 'floor', 30: 'tile', 31: 'tile', 32: 'warn',
 };
 const lin = v => Math.pow(v, 2.2);
@@ -479,42 +501,46 @@ export function hexLinear(hex) {
   return [lin((n >> 16 & 255) / 255), lin((n >> 8 & 255) / 255), lin((n & 255) / 255)];
 }
 
+const CAPPED = { [B.GRASS]: B.DIRT, [B.SNOW]: B.DIRT }; // the top is one thing, the sides mostly another
 export function meshChunk(world, ci, theme) {
   const cx = ci % world.cw, cz = Math.floor(ci / world.cw);
   const pos = [], nor = [], col = [], uv = [], byPattern = PATTERNS.map(() => []);
-  const cache = {};
-  const occ = (x, y, z) => { const id = world.get(x, y, z); return id && id !== B.BARRIER && blockHeight(id) === 1 ? 1 : 0; };
+  const cache = {}, color = id => cache[id] || (cache[id] = hexLinear(theme.colors[id] || '#ff00ff'));
+  const occ = (x, y, z) => { const id = world.get(x, y, z); return id && id !== B.BARRIER && !isLantern(id) && blockHeight(id) === 1 ? 1 : 0; };
   const x1 = Math.min(world.w, (cx + 1) * CHUNK), z1 = Math.min(world.d, (cz + 1) * CHUNK);
   for (let y = 0; y < world.h; y++) for (let z = cz * CHUNK; z < z1; z++) for (let x = cx * CHUNK; x < x1; x++) {
     const id = world.get(x, y, z);
-    if (!id || id === B.BARRIER) continue;
-    const h = blockHeight(id), idx = byPattern[PATTERNS.indexOf(PATTERN_OF[id] || 'floor')];
-    const base = cache[id] || (cache[id] = hexLinear(theme.colors[id] || '#ff00ff'));
-    const jitter = 0.96 + (((x * 374761393 + y * 668265263 + z * 2147483647) >>> 0) % 5) / 4 * 0.08;
-    const glow = id === B.LAMP || id === B.PAD_A || id === B.PAD_B ? 1.5 : 1;
+    if (!id || id === B.BARRIER || isLantern(id)) continue;
+    const h = drawHeight(id), jitter = 0.96 + (((x * 374761393 + y * 668265263 + z * 2147483647) >>> 0) % 5) / 4 * 0.08;
+    const glow = id === B.LAMP || id === B.PAD_A || id === B.PAD_B || id === B.PAD_C || id === B.PAD_D ? 1.5 : 1;
     for (const f of FACES) {
       const [nx, ny, nz] = f.n;
       const nb = world.get(x + nx, y + ny, z + nz);
-      if (nb && nb !== B.BARRIER && blockHeight(nb) === 1 && !(ny === 1 && h < 1)) continue;
+      if (nb && nb !== B.BARRIER && !isLantern(nb) && blockHeight(nb) === 1 && !(ny === 1 && h < 1)) continue;
       if (nb && h < 1 && blockHeight(nb) < 1 && ny === 0) continue;
-      const start = pos.length / 3, ao = [];
-      for (let k = 0; k < 4; k++) {
-        const [a, b, c] = f.c[k];
-        pos.push(x + a, y + b * h, z + c); nor.push(nx, ny, nz);
-        const ox = x + nx, oy = y + ny, oz = z + nz;
-        const da = a * 2 - 1, db = b * 2 - 1, dc = c * 2 - 1;
+      const shade = (a, b, c) => {
+        const ox = x + nx, oy = y + ny, oz = z + nz, da = a * 2 - 1, db = b * 2 - 1, dc = c * 2 - 1;
         let s1, s2, s3;
         if (nx) { s1 = occ(ox, oy + db, oz); s2 = occ(ox, oy, oz + dc); s3 = occ(ox, oy + db, oz + dc); }
         else if (ny) { s1 = occ(ox + da, oy, oz); s2 = occ(ox, oy, oz + dc); s3 = occ(ox + da, oy, oz + dc); }
         else { s1 = occ(ox + da, oy, oz); s2 = occ(ox, oy + db, oz); s3 = occ(ox + da, oy + db, oz); }
-        const v = s1 && s2 ? 0 : 3 - s1 - s2 - s3;
-        ao.push(v);
-        const l = AO[v] * jitter * glow;
-        col.push(base[0] * l, base[1] * l, base[2] * l);
-        uv.push(k === 1 || k === 2 ? 1 : 0, k >= 2 ? (ny ? 1 : h) : 0);
+        return s1 && s2 ? 0 : 3 - s1 - s2 - s3;
+      };
+      const split = ny === 0 && CAPPED[id] && !(nb && nb !== B.BARRIER && blockHeight(nb) < 1);
+      for (const [lo, hi, as] of split ? [[0, 0.75, CAPPED[id]], [0.75, 1, id]] : [[0, 1, ny === -1 && CAPPED[id] ? CAPPED[id] : id]]) {
+        const start = pos.length / 3, ao = [], base = color(as), idx = byPattern[PATTERNS.indexOf(PATTERN_OF[as] || 'floor')];
+        for (let k = 0; k < 4; k++) {
+          const [a, b, c] = f.c[k], t = b ? hi : lo;
+          pos.push(x + a, y + t * h, z + c); nor.push(nx, ny, nz);
+          const v0 = shade(a, 0, c), v1 = shade(a, 1, c), v = ny ? shade(a, b, c) : v0 + (v1 - v0) * t;
+          ao.push(v);
+          const l = (AO[Math.floor(v)] + ((AO[Math.ceil(v)] - AO[Math.floor(v)]) * (v % 1))) * jitter * glow;
+          col.push(base[0] * l, base[1] * l, base[2] * l);
+          uv.push(k === 1 || k === 2 ? 1 : 0, k >= 2 ? (ny ? 1 : hi * h) : ny ? 0 : lo * h);
+        }
+        if (ao[0] + ao[2] > ao[1] + ao[3]) idx.push(start, start + 1, start + 2, start, start + 2, start + 3);
+        else idx.push(start + 1, start + 2, start + 3, start + 1, start + 3, start);
       }
-      if (ao[0] + ao[2] > ao[1] + ao[3]) idx.push(start, start + 1, start + 2, start, start + 2, start + 3);
-      else idx.push(start + 1, start + 2, start + 3, start + 1, start + 3, start);
     }
   }
   const idx = [], groups = [];

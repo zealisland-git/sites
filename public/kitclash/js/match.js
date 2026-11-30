@@ -1,10 +1,11 @@
 // Fighters, combat, projectiles and round flow. Pure logic: drawing and sound react to match.events.
 
-import { B, buildMap, isPlaced, isTile } from './world.js';
+import { B, buildMap, isPlaced, isTile, isLantern, TEAM_BLOCKS } from './world.js';
 import { tickMovement, pushApart, lookDir, rayFighter, EYE, HEIGHT } from './physics.js';
-import { ITEMS, KITS, MODES, BOT_TYPES, TWISTS, CRATE_KINDS, pickBot, easeAt } from './data.js';
+import { ITEMS, KITS, MODES, BOT_TYPES, TWISTS, CRATE_KINDS, LANTERN, SHIELD_DOWN, pickBot, easeAt } from './data.js';
 import { BotBrain } from './bots.js';
 import { BossBrain } from './bosses.js';
+import { setupLanterns, tickLanterns, gearUp, lampOut, lanternDeath, blastBlocks } from './lantern.js';
 
 export const REACH = 3.1;
 const INVULN = 10;
@@ -84,7 +85,7 @@ export class Match {
       ? { name: 'Training', kit: 'basic', maps: ['flat'], first: 999, secs: 0, training: true, color: '#8fc95a', icon: 'blade', tips: [] }
       : MODES[opts.mode];
     this.training = this.mode.training ? { behavior: 'fight', skill: 0.3, ...opts.training } : null;
-    this.ease = this.training ? easeAt(this.training.skill) : opts.net ? null : opts.ease || null;
+    this.ease = this.training ? easeAt(this.training.behavior === 'insane' ? 1 : this.training.skill) : opts.net ? null : opts.ease || null;
     this.map = buildMap(opts.map);
     this.world = this.map.world;
     this.net = opts.net || null;
@@ -107,6 +108,8 @@ export class Match {
   emit(t, d = {}) { this.events.push({ t, ...d }); }
   send(m) { if (this.net) this.net.send(m); }
   idx(f) { return this.fighters.indexOf(f); }
+  baseOf(f) { return this.spawnIndex(this.idx(f)); }
+  ownerOf(i) { return this.fighters.find(f => this.baseOf(f) === i) || null; }
   enemies(f) { return this.fighters.filter(o => o !== f && !o.dead && o.team !== f.team); }
   get kit() { return KITS[(this.twist && this.twist.kit) || this.mode.kit]; }
 
@@ -133,6 +136,7 @@ export class Match {
     if (this.modeKey === 'mayhem') this.newTwist();
     this.crateT = 60;
     this.resetFighters();
+    if (this.mode.lanterns) setupLanterns(this);
     this.state = 'countdown'; this.stateT = this.opts.attract ? 30 : this.mode.training ? 30 : 60;
     this.timeLeft = (this.mode.secs || 0) * 20;
     this.overtime = false;
@@ -144,7 +148,7 @@ export class Match {
     const k = this.opts.twist || this.twistBag.pop();
     this.twist = { key: k, ...TWISTS[k] }; this.phys = this.twist.phys || {};
     if (this.twist.floor) { // swap the walking surface
-      const w = this.world, to = this.twist.floor === 'ice' ? B.ICE : B.BOUNCE, floors = [B.FLOOR_A, B.FLOOR_B, B.TRIM];
+      const w = this.world, to = this.twist.floor === 'ice' ? B.ICE : B.BOUNCE, floors = [B.FLOOR_A, B.FLOOR_B, B.TRIM, B.GRASS, B.SAND, B.SNOW, B.REDSAND];
       for (let z = 1; z < w.d - 1; z++) for (let x = 1; x < w.w - 1; x++) for (let y = 6; y < 13; y++) {
         if (!floors.includes(w.get(x, y, z)) || w.get(x, y + 1, z)) continue;
         if (to === B.ICE || ((x >> 1) + (z >> 1)) % 3 === 0) w.set(x, y, z, to);
@@ -167,6 +171,7 @@ export class Match {
   }
   respawn(f) {
     f.clear(); f.giveKit(this.kit); f.invuln = 25; f.lastDmg = 999;
+    if (this.mode.lanterns) gearUp(f);
     f.scale = f.baseScale;
     const i = this.idx(f);
     let s = this.map.spawns[this.spawnIndex(i) % this.map.spawns.length];
@@ -217,14 +222,14 @@ export class Match {
   tickFighter(f, playing) {
     if (f.dead) {
       f.deadT++;
-      if (!f.remote && this.state === 'play' && (this.mode.training ? f.deadT > 24 : this.modeKey === 'skybridge' && f.deadT > 80)) this.respawn(f);
+      if (!f.remote && this.state === 'play' && (this.mode.training ? f.deadT > 24 : this.mode.lanterns ? !f.out && f.deadT > LANTERN.respawn : this.modeKey === 'skybridge' && f.deadT > 80)) this.respawn(f);
       f.input.attack = 0;
       return;
     }
     if (f.invuln > 0) f.invuln--; if (f.hurtT > 0) f.hurtT--; if (f.justHit > 0) f.justHit--;
     f.swingT++; f.atkT++; f.sinceHurt++; f.lastHitT++; f.equipT++;
     if (f.lastHitT > 60 && f.stats.combo) f.stats.combo = 0;
-    if (f.shieldCd > 0) f.shieldCd--;
+    if (f.shieldCd > 0 && --f.shieldCd === 0 && f.offhand === 'shield') this.emit('shieldReady', { f });
     if (f.useCd > 0) f.useCd--;
     if (f.speedT > 0) f.speedT--; if (f.mightT > 0) f.mightT--; if (f.springT > 0) f.springT--;
     f.speedMul = (f.speedT > 0 ? 1.25 : 1) * f.speedBase * (f.scale > 1 ? 1 + (f.scale - 1) * 0.12 : 1);
@@ -232,7 +237,7 @@ export class Match {
 
     for (const it of f.inv) {
       const info = ITEMS[it.id];
-      if (info.regen && it.n < info.max && playing) { if (++it.regenT >= info.regen) { it.regenT = 0; it.n++; } }
+      if (info.regen && it.n < info.max && playing && !this.mode.lanterns) { if (++it.regenT >= info.regen) { it.regenT = 0; it.n++; } }
     }
     const mend = this.helps(f) ? this.ease.heal : 0;
     if (f.hp < f.maxHp && f.sinceHurt > 100 - 45 * mend && playing && !this.mode.noRegen && !f.boss) { if (++f.regenT >= 50 - 28 * mend) { f.regenT = 0; f.hp = Math.min(f.maxHp, f.hp + 1); } }
@@ -267,7 +272,7 @@ export class Match {
     }
   }
   helps(f) { return !!f && this.ease !== null && f === this.me; } // is this the player, with some help switched on?
-  noFall(f) { return this.modeKey === 'bombs' || this.map.key === 'bounce' || f.boss || f.springT > 0 || (this.twist && this.twist.noFall); }
+  noFall(f) { return this.map.key === 'bounce' || f.boss || f.springT > 0 || (this.twist && this.twist.noFall); }
   animate(f) {
     const d = Math.hypot(f.pos.x - f.prev.x, f.pos.z - f.prev.z);
     const target = f.onGround ? Math.min(1, d / 0.22) : 0;
@@ -309,7 +314,7 @@ export class Match {
       if (!f.useKind) this.swing(f);
     }
     // --- break placed blocks
-    if (inp.attackHeld && !f.useKind && this.modeKey === 'skybridge') this.tickBreak(f, info); else f.breakKey = null;
+    if (inp.attackHeld && !f.useKind && this.mode.build) this.tickBreak(f, info); else f.breakKey = null;
   }
   startUse(f, kind) { if (f.useKind !== kind) { f.useKind = kind; f.useT = 0; if (kind === 'bow') this.emit('draw', { f }); } }
 
@@ -329,7 +334,7 @@ export class Match {
     const full = charge > 0.85;
     const crit = full && f.fallDist > 0 && !f.onGround && !f.sprinting;
     const sprint = full && f.sprinting;
-    let dmg = melee.dmg * (0.2 + 0.8 * charge * charge);
+    let dmg = melee.dmg * (f.gear && info && info.kind === 'melee' ? LANTERN.sharp[f.gear.sharp] : 1) * (0.2 + 0.8 * charge * charge);
     if (crit) dmg *= 1.5;
     if (this.potato && this.potato.f === f && this.potato.t < 235) this.passPotato(best);
     const dx = -Math.sin(f.yaw), dz = -Math.cos(f.yaw);
@@ -352,7 +357,7 @@ export class Match {
     if (target.blocking && o.kx !== undefined) {
       const facing = -Math.sin(target.yaw) * -o.kx + -Math.cos(target.yaw) * -o.kz;
       if (facing > 0.1) {
-        if (o.axe) { target.shieldCd = 80; target.useKind = null; this.emit('shieldBreak', { f: target, src: o.src }); } else this.emit('blocked', { f: target, src: o.src });
+        if (o.axe) { target.shieldCd = SHIELD_DOWN; target.useKind = null; this.emit('shieldBreak', { f: target, src: o.src }); } else this.emit('blocked', { f: target, src: o.src });
         target.vel.x += o.kx * 0.12; target.vel.z += o.kz * 0.12;
         if (o.src && o.kind === 'melee') { o.src.vel.x -= o.kx * 0.25; o.src.vel.z -= o.kz * 0.25; }
         return false;
@@ -407,20 +412,21 @@ export class Match {
     f.dead = true; f.deadT = 0; f.hp = Math.max(0, Math.min(f.hp, 0)); f.useKind = null; f.input.attack = 0;
     if (by && by !== f) by.stats.kos++;
     this.emit('death', { f, by, cause });
-    if (this.net && f === this.me) this.send({ t: 'died', cause });
+    if (this.net && f === this.me) this.send({ t: 'died', cause, k: f.lastHitT < 200 && f.lastHitBy ? 1 : 0, sparks: f.sparks || 0, shards: f.shards || 0 });
     this.afterDeath(f, by, cause);
   }
   afterDeath(f, by) {
     if (this.modeKey === 'skybridge' && by && by !== f && !by.dead && !by.remote) { by.hp = by.maxHp; this.emit('healed', { f: by }); }
     if (this.mode.training || this.modeKey === 'skybridge') return;
+    if (this.mode.lanterns) { lanternDeath(this, f, by); return; }
     if (this.modeKey === 'gauntlet') {
       if (f === this.me) { this.endRound(null, 'fell'); return; }
       this.wave++;
       if (this.wave >= this.mode.waves) { this.endRound(this.me, 'cleared'); return; }
       if (this.me) {
-        this.me.hp = Math.min(20, this.me.hp + 8 + (this.ease ? Math.round(6 * this.ease.heal) : 0));
+        this.me.hp = Math.min(20, this.me.hp + 9 + (this.ease ? Math.round(6 * this.ease.heal) : 0));
         const bow = this.me.inv.find(i => i.id === 'bow'); if (bow) bow.n = Math.min(24, bow.n + 5);
-        const s = this.me.inv.find(i => i.id === 'sunfruit'); if (s && (this.wave % 2 === 0 || (this.ease && this.ease.heal > 0.5))) s.n++;
+        const s = this.me.inv.find(i => i.id === 'sunfruit'); if (s && (this.wave % 2 === 0 || (this.ease && this.ease.heal > 0.35))) s.n++;
       }
       this.waveWait = 50; this.emit('wave', { n: this.wave, of: this.mode.waves });
       return;
@@ -523,6 +529,7 @@ export class Match {
   explode(pos, owner, fromNet = false) {
     if (!fromNet && this.net) this.send({ t: 'boom', kind: 'bomb', pos });
     this.emit('explode', { pos: { ...pos } });
+    if (this.mode.lanterns && !fromNet) blastBlocks(this, pos);
     for (const f of this.fighters) {
       if (f.dead || f.remote) continue;
       const cx = f.pos.x - pos.x, cy = f.pos.y + 0.9 - pos.y, cz = f.pos.z - pos.z, d = Math.hypot(cx, cy, cz), R = 4.2;
@@ -564,11 +571,19 @@ export class Match {
     }
   }
 
-  // ------------------------------------------------------------ building (Skybridge)
+  // ------------------------------------------------------------ building (Skybridge and Last Lantern)
   canPlace(x, y, z) {
     const m = this.map, w = this.world;
-    if (w.get(x, y, z) || y < 8 || y > 18 || z < 2 || z > 22 || x < m.buildMinX || x > m.buildMaxX) return false;
-    for (const g of m.goals) if (x >= g.x0 - 1 && x <= g.x1 && z >= g.z0 - 1 && z <= g.z1 && y <= 17) return false; // keep goals open
+    if (w.get(x, y, z)) return false;
+    if (this.mode.lanterns) {
+      if (y < 8 || y > 20 || x < 1 || z < 1 || x > w.w - 2 || z > w.d - 2) return false;
+      const near = (p, r) => Math.abs(x + 0.5 - p.x) < r && Math.abs(z + 0.5 - p.z) < r;
+      for (const b of m.bases) if (y <= 16 && (near(b.spawn, 1.4) || near(b.gen, 1.8) || near(b.stall, 2.2))) return false; // keep these clear
+      if (y <= 16 && near(m.mid, 1.2)) return false;
+    } else {
+      if (y < 8 || y > 18 || z < 2 || z > 22 || x < m.buildMinX || x > m.buildMaxX) return false;
+      for (const g of m.goals) if (x >= g.x0 - 1 && x <= g.x1 && z >= g.z0 - 1 && z <= g.z1 && y <= 17) return false; // keep goals open
+    }
     if (!(w.get(x + 1, y, z) || w.get(x - 1, y, z) || w.get(x, y + 1, z) || w.get(x, y - 1, z) || w.get(x, y, z + 1) || w.get(x, y, z - 1))) return false;
     for (const f of this.fighters) {
       if (f.dead) continue;
@@ -576,10 +591,10 @@ export class Match {
     }
     return true;
   }
-  placeAt(f, x, y, z) {
-    const it = f.inv.find(i => i.id === 'block');
+  placeAt(f, x, y, z, kind = 'block') {
+    const it = f.inv.find(i => i.id === kind);
     if (!it || it.n <= 0 || !this.canPlace(x, y, z)) return false;
-    const id = this.spawnIndex(this.idx(f)) === 0 ? B.TEAM_A : B.TEAM_B;
+    const id = kind === 'brick' ? B.BRICK : TEAM_BLOCKS[this.baseOf(f)] || B.TEAM_A;
     this.world.set(x, y, z, id); it.n--; f.swingT = 0;
     this.emit('place', { f, x, y, z });
     if (this.net) this.send({ t: 'set', x, y, z, id });
@@ -604,25 +619,29 @@ export class Match {
     const t = this.placeTarget(f);
     if (!t || (f.useHold > 10 && t.y > Math.floor(f.pos.y - 0.05))) return; // holding Use only extends the floor; press again to build upwards
     f.useCd = 4;
-    this.placeAt(f, t.x, t.y, t.z);
+    this.placeAt(f, t.x, t.y, t.z, it.id);
     if (it.n <= 0) f.sel = 0;
   }
+  canBreak(f, id) { return isPlaced(id) || (isLantern(id) && !!this.lamps && this.lamps[id - B.LANTERN].lit && id - B.LANTERN !== this.baseOf(f)); }
   tickBreak(f, info) {
     const o = f.eye(), d = lookDir(f.yaw, f.pitch);
     const r = this.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 4.5, true);
-    if (!r || !isPlaced(r.id)) { f.breakKey = null; return; }
+    if (!r || !this.canBreak(f, r.id)) { f.breakKey = null; return; }
     const k = r.x + ',' + r.y + ',' + r.z;
-    if (f.breakKey !== k) { f.breakKey = k; f.breakT = 0; }
+    if (f.breakKey !== k) { f.breakKey = k; f.breakT = 0; if (isLantern(r.id)) this.emit('lampHit', { f: this.ownerOf(r.id - B.LANTERN), by: f }); }
     f.breakT++;
-    const need = info && info.breaksBlocks ? 4 : 13;
+    const pick = info && info.breaksBlocks, need = f.breakNeed = isLantern(r.id) ? (pick ? 16 : 40) : r.id === B.BRICK ? (pick ? 14 : 46) : pick ? 4 : 13;
+    if (isLantern(r.id) && this.helps(this.ownerOf(r.id - B.LANTERN))) f.breakNeed = Math.round(need * (1 + 0.9 * Math.max(0, this.ease.slow)));
     if (f.breakT % 4 === 0) { f.swingT = 0; this.emit('dig', { f, pos: r }); }
-    if (f.breakT >= need) { this.breakAt(r.x, r.y, r.z, f); f.breakKey = null; }
+    if (f.breakT < f.breakNeed) return;
+    f.breakKey = null;
+    if (isLantern(r.id)) { lampOut(this, r.id - B.LANTERN, f); this.send({ t: 'lamp', i: r.id - B.LANTERN }); } else this.breakAt(r.x, r.y, r.z, f);
   }
   breakAt(x, y, z, f) {
-    if (!isPlaced(this.world.get(x, y, z))) return;
-    this.emit('break', { x, y, z, id: this.world.get(x, y, z) });
+    const id = this.world.get(x, y, z); if (!isPlaced(id)) return;
+    this.emit('break', { x, y, z, id });
     this.world.set(x, y, z, 0);
-    const it = f && f.inv.find(i => i.id === 'block'); if (it) it.n = Math.min(64, it.n + 1);
+    const it = f && f.inv.find(i => i.id === (id === B.BRICK ? 'brick' : 'block')); if (it) it.n = Math.min(64, it.n + 1);
     if (this.net) this.send({ t: 'set', x, y, z, id: 0 });
   }
 
@@ -632,6 +651,7 @@ export class Match {
     if (this.state !== 'play') return;
     if (this.modeKey === 'crumble') this.tickCrumble();
     if (this.modeKey === 'skybridge') this.tickBridge();
+    if (this.mode.lanterns) tickLanterns(this);
     if (this.modeKey === 'gauntlet' && this.waveWait > 0 && --this.waveWait === 0) this.nextWave();
     if (this.training) this.tickTraining();
     if (this.rings.length) this.tickRings();
@@ -725,6 +745,11 @@ export class Match {
       const alive = this.fighters.filter(f => !f.dead).sort((a, b) => b.hp - a.hp);
       this.endRound(this.modeKey === 'rumble' ? alive[0] : null, 'time'); return;
     }
+    if (this.mode.lanterns) { // most lanterns put out, then the most health, then the most damage done
+      const key = f => [f.lampsOut || 0, f.dead ? 0 : Math.round((f.hp + f.absorb) * 10), Math.round(f.stats.dealt)];
+      const left = this.fighters.filter(f => !f.out).sort((x, y) => { const p = key(x), q = key(y); return q[0] - p[0] || q[1] - p[1] || q[2] - p[2]; });
+      this.endRound(left.length > 1 && this.net && key(left[0]).join() === key(left[1]).join() ? null : left[0] || null, 'time'); return;
+    }
     const [a, b] = this.fighters;
     if (this.modeKey === 'skybridge') {
       const i = this.scores[0] === this.scores[1] ? -1 : this.scores[0] > this.scores[1] ? 0 : 1;
@@ -796,7 +821,7 @@ export class Match {
     this.state = 'countdown'; this.stateT = 50;
   }
   tickTraining() {
-    this.ease = easeAt(this.training.skill);
+    this.ease = easeAt(this.training.behavior === 'insane' ? 1 : this.training.skill);
     for (const f of this.fighters) {
       const bow = f.inv.find(i => i.id === 'bow'), fruit = f.inv.find(i => i.id === 'sunfruit');
       if (bow && bow.n === 0) { f.refill = (f.refill || 0) + 1; if (f.refill > 60) { bow.n = 8; f.refill = 0; } }
@@ -809,7 +834,12 @@ export class Match {
     const other = this.fighters.find(f => f.remote);
     switch (m.t) {
       case 'hit': if (this.me && !this.me.dead) this.hit(this.me, Math.min(20, +m.dmg || 0), { ...m.o, src: other }); break;
-      case 'died': if (other && !other.dead) { other.dead = true; other.deadT = 0; this.emit('death', { f: other, by: other.lastHitBy, cause: m.cause }); this.afterDeath(other, this.me); } break;
+      case 'died': if (other && !other.dead) { other.dead = true; other.deadT = 0; this.emit('death', { f: other, by: m.k ? this.me : null, cause: m.cause });
+        if (this.mode.lanterns && m.k && this.me && !this.me.dead) { this.me.sparks = Math.min(199, this.me.sparks + Math.max(0, Math.min(199, +m.sparks || 0))); this.me.shards = Math.min(99, this.me.shards + Math.max(0, Math.min(99, +m.shards || 0))); }
+        this.afterDeath(other, this.me);
+      } break;
+      case 'take': if (this.piles && this.piles[m.i]) this.piles[m.i].n = 0; break;
+      case 'lamp': if (this.lamps && this.lamps[m.i] && other) lampOut(this, m.i, other); break;
       case 'alive': if (other && other.dead) { other.clear(); other.giveKit(this.kit); this.emit('respawn', { f: other }); } break;
       case 'proj': {
         if (!PROJ[m.kind] || this.projectiles.length > 80) break;

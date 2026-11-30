@@ -14,6 +14,7 @@ export const ITEMS = {
   pebble: { name: 'Pebble', kind: 'throw', cd: 5, regen: 22, max: 8, desc: 'Small push from far away.' },
   gust: { name: 'Gust orb', kind: 'throw', cd: 12, regen: 150, max: 2, desc: 'A strong push where it lands.' },
   block: { name: 'Blocks', kind: 'block', desc: 'Hold Use to place.' },
+  brick: { name: 'Bricks', kind: 'block', desc: 'Like blocks, but slow to break. Bombs do not harm them.' },
   shield: { name: 'Shield', kind: 'shield', desc: 'Hold Use to block from the front.' },
 };
 
@@ -25,7 +26,7 @@ export const KITS = {
   bulwark: kit([['axe', 1], ['blade', 1], ['sunfruit', 1]], { armor: 0.4, offhand: 'shield' }),
   bridge: kit([['blade', 1], ['block', 64], ['pick', 1], ['bow', 4], ['sunfruit', 1]], { armor: 0.35 }),
   alchemy: kit([['blade', 1], ['healflask', 6], ['venomflask', 2], ['swiftflask', 1]], { armor: 0.42 }),
-  bombs: kit([['bomb', 3]], { armor: 0.15 }),
+  lantern: kit([['blade', 1], ['block', 8]], { armor: 0.15 }),
   crumble: kit([['pebble', 8], ['paddle', 1]], { armor: 0 }),
   rumble: kit([['blade', 1], ['bow', 10], ['sunfruit', 3]], { armor: 0.45 }),
   mayhem: kit([['blade', 1], ['bow', 6], ['sunfruit', 1]], { armor: 0.35 }),
@@ -37,39 +38,39 @@ export const KITS = {
 // cost = points to unlock. first = round wins needed. secs = time limit of a round.
 export const MODES = {
   classic: {
-    name: 'Classic Duel', cost: 0, kit: 'basic', maps: ['flat', 'crossways', 'terraces', 'pond', 'bounce'], first: 2, secs: 150, friend: true, color: '#ef7b45', icon: 'blade',
+    name: 'Classic Duel', cost: 0, kit: 'basic', maps: ['flat', 'meadow', 'woods', 'canyon', 'shore', 'snowfield', 'crossways', 'terraces', 'bounce'], first: 2, secs: 150, friend: true, color: '#ef7b45', icon: 'blade',
     tag: 'Blade, bow, sunfruit', how: 'Win two rounds. Knock your rival down to zero health.',
     tips: ['Wait for the bar under your crosshair to fill before swinging.', 'Hit while falling for a critical.', 'Sprint into a hit for extra knockback.'],
   },
   ringout: {
-    name: 'Ring Out', cost: 80, kit: 'ring', maps: ['ring', 'stepstone', 'icering'], first: 3, secs: 90, friend: true, noDamage: true, color: '#e2778b', icon: 'paddle',
+    name: 'Ring Out', cost: 80, kit: 'ring', maps: ['ring', 'islet', 'stepstone', 'icering'], first: 3, secs: 90, friend: true, noDamage: true, color: '#e2778b', icon: 'paddle',
     tag: 'Shove them off the edge', how: 'Nobody loses health here. Knock your rival off the platform. First to three.',
     tips: ['Stay nearer the middle than your rival.', 'A gust orb at your own feet can save a bad fall.'],
   },
   longbow: {
-    name: 'Longbow', cost: 160, kit: 'longbow', maps: ['colonnade', 'crossways'], first: 2, secs: 150, friend: true, color: '#7d63b5', icon: 'bow',
+    name: 'Longbow', cost: 160, kit: 'longbow', maps: ['woods', 'canyon', 'colonnade', 'crossways'], first: 2, secs: 150, friend: true, color: '#7d63b5', icon: 'bow',
     tag: 'Bows only', how: 'Only bows. Use the cover. Win two rounds.',
     tips: ['Draw fully: a full shot hits more than twice as hard.', 'Aim a little above far targets.'],
   },
   bulwark: {
-    name: 'Bulwark', cost: 280, kit: 'bulwark', maps: ['flat', 'terraces'], first: 2, secs: 150, friend: true, color: '#2f8f8b', icon: 'shield',
-    tag: 'Axe, blade and shield', how: 'Hold Use to raise your shield. A charged axe swing disables theirs. Win two rounds.',
-    tips: ['Axe to open the shield, blade to finish.', 'You cannot swing while the shield is up.'],
+    name: 'Bulwark', cost: 280, kit: 'bulwark', maps: ['flat', 'meadow', 'canyon', 'terraces'], first: 2, secs: 150, friend: true, color: '#2f8f8b', icon: 'shield',
+    tag: 'Axe, blade and shield', how: 'Hold Use to raise your shield. A charged axe swing knocks theirs out of use for four seconds. Win two rounds.',
+    tips: ['Axe to open the shield, blade to finish.', 'You cannot swing while the shield is up.', 'A raised shield glows. The bar over your rival shows when a broken one is back.'],
   },
   skybridge: {
-    name: 'Skybridge', cost: 400, kit: 'bridge', maps: ['skybridge'], first: 3, secs: 300, friend: true, color: '#3f8cff', icon: 'block',
+    name: 'Skybridge', cost: 400, kit: 'bridge', maps: ['skybridge', 'skyhills'], first: 3, build: true, secs: 300, friend: true, color: '#3f8cff', icon: 'block',
     tag: 'Bridge the gap, jump in their goal', how: 'Build across to the other island and drop into the far goal. First to three. Falling only sends you home, and a knockout heals you fully.',
     tips: ['At an edge, look down and hold Use to build ahead. Hold C to sneak so you cannot fall.', 'The pick breaks placed blocks. The islands themselves cannot be broken.'],
   },
   alchemy: {
-    name: 'Alchemy', cost: 550, kit: 'alchemy', maps: ['flat', 'basin', 'pond'], first: 2, secs: 180, friend: true, color: '#c84f9b', icon: 'healflask',
+    name: 'Alchemy', cost: 550, kit: 'alchemy', maps: ['flat', 'shore', 'snowfield', 'basin'], first: 2, secs: 180, friend: true, color: '#c84f9b', icon: 'healflask',
     tag: 'Six heal flasks, one blade', how: 'Throw heal flasks at your feet to stay alive. Win two rounds.',
     tips: ['Look down and throw while running forward.', 'Splashes hit your rival too, if they are close.'],
   },
-  bombs: {
-    name: 'Bomb Bowl', cost: 700, kit: 'bombs', maps: ['basin', 'crossways', 'bounce'], first: 2, secs: 120, friend: true, color: '#e8564f', icon: 'bomb',
-    tag: 'Bombs that never run out', how: 'You get a new bomb every couple of seconds. Win two rounds.',
-    tips: ['Aim at the ground near their feet.', 'Jump with your own blast to fly. It only hurts a little.'],
+  lantern: {
+    name: 'Last Lantern', cost: 700, kit: 'lantern', maps: ['lanterns', 'lagoon'], first: 1, secs: 540, friend: true, build: true, lanterns: true, bots: 3, color: '#e8564f', icon: 'lantern',
+    tag: 'Guard your lantern, put out theirs', how: 'Four islands, four lanterns. You come back after a knockout for as long as your lantern burns. Collect sparks at home, buy gear at your stall with F, bridge across and put out the others. Last one standing wins.',
+    tips: ['Cover your lantern with blocks before you leave.', 'The middle island grows shards, which buy sharper blades and the best armor.', 'A knockout hands your sparks to whoever did it.', 'All lanterns go out when two minutes are left.'],
   },
   crumble: {
     name: 'Crumble', cost: 850, kit: 'crumble', maps: ['crumble'], first: 2, secs: 120, friend: true, noDamage: true, color: '#5fb9dc', icon: 'pebble',
@@ -77,17 +78,17 @@ export const MODES = {
     tips: ['Never stop moving.', 'Push rivals into gaps with pebbles.'],
   },
   mayhem: {
-    name: 'Mayhem', cost: 950, kit: 'mayhem', maps: ['flat', 'crossways', 'bounce'], first: 3, secs: 75, crates: 160, color: '#ff6fae', icon: 'star',
+    name: 'Mayhem', cost: 950, kit: 'mayhem', maps: ['flat', 'meadow', 'shore', 'crossways', 'bounce'], first: 3, secs: 75, crates: 160, color: '#ff6fae', icon: 'star',
     tag: 'A wild new rule every round', how: 'Each round has a surprise twist: moon gravity, bomb rain, giants, a hot bomb to pass on, and more. First to three.',
     tips: ['Read the twist before the countdown ends.', 'Crates drop in with power-ups. Just walk over them.'],
   },
   rumble: {
-    name: 'Rumble', cost: 1100, kit: 'rumble', maps: ['terraces', 'crossways', 'bounce'], first: 1, secs: 240, bots: 4, crates: 140, color: '#d68b1f', icon: 'axe',
+    name: 'Rumble', cost: 1100, kit: 'rumble', maps: ['woods', 'canyon', 'snowfield', 'terraces', 'crossways', 'bounce'], first: 1, secs: 240, bots: 4, crates: 140, color: '#d68b1f', icon: 'axe',
     tag: 'You and four bots, all against all', how: 'Five fighters, no teams. Be the last one standing.',
     tips: ['Let them fight each other first.', 'Each knockout gives you back some health.', 'Grab the crates that drop in.'],
   },
   gauntlet: {
-    name: 'Gauntlet', cost: 1400, kit: 'gauntlet', maps: ['colonnade', 'flat', 'terraces'], first: 1, secs: 420, waves: 5, color: '#8c3b5a', icon: 'sunfruit',
+    name: 'Gauntlet', cost: 1400, kit: 'gauntlet', maps: ['meadow', 'colonnade', 'flat', 'snowfield', 'terraces'], first: 1, secs: 420, waves: 5, color: '#8c3b5a', icon: 'sunfruit',
     tag: 'Five bots in a row, one life', how: 'Beat five bots one after another without falling. You heal a little between fights.',
     tips: ['Save sunfruit for the last two.', 'You carry a shield: hold Use with the blade out.'],
   },
@@ -100,6 +101,19 @@ export const MODES = {
 export const MODE_KEYS = Object.keys(MODES);
 export const RANKED_COST = 300;      // price of the ranked pass
 export const RANKED_NEEDS = 4;       // minigames you must own first (Classic counts)
+
+// Last Lantern: what the stall sells, in key order. cost is [sparks, shards] for each level.
+export const SHOP = [
+  { id: 'block', name: 'Blocks', n: 16, costs: [[4, 0]] },
+  { id: 'brick', name: 'Bricks', n: 8, costs: [[10, 0]] },
+  { id: 'sunfruit', name: 'Sunfruit', n: 1, costs: [[6, 0]] },
+  { id: 'bow', name: 'Bow, 8 arrows', n: 8, costs: [[14, 0]] },
+  { id: 'bomb', name: 'Bomb', n: 1, costs: [[8, 0]] },
+  { id: 'pick', name: 'Pick', once: true, costs: [[10, 0]] },
+  { id: 'armor', name: 'Armor', gear: true, icon: 'shield', costs: [[12, 0], [0, 4]] },
+  { id: 'sharp', name: 'Sharper blade', gear: true, icon: 'blade', costs: [[0, 3], [0, 6]] },
+];
+export const LANTERN = { sparkEvery: 15, sparkMax: 24, shardEvery: 190, shardMax: 4, armor: [0.15, 0.35, 0.5], sharp: [1, 1.22, 1.45], respawn: 70, darkAt: 120 * 20 };
 
 // Mayhem: one of these each round.
 export const TWISTS = {
@@ -134,25 +148,35 @@ export function pickBoss(skill, only = null, rng = Math.random, ease = null) {
   return { kind: 'bot', boss: k, type: 'ace', name: b.name, color: b.color, accent: b.accent, crest: b.crest, scale: b.scale, skill, baseHp: Math.round((62 + 78 * skill) * b.hp * (ease ? ease.boss : 1)), dmgMul: b.dmg ? b.dmg + 0.3 * skill : 1 };
 }
 
-// Types of bot. skill is mixed in separately, so any type can be weak or strong.
+// Types of bot. skill is mixed in separately, so any type can be weak or strong. Each type has its own names.
 export const BOT_TYPES = {
-  sprout: { name: 'Sprout', style: 'New to this. Slow to react.', color: '#8fc95a', accent: '#e8f7c8', max: 0.32, crest: 'leaf', dist: 2.4, strafe: 0.2, jump: 0.08, caution: 0.2 },
-  rusher: { name: 'Bolt', style: 'Runs straight at you and never lets up.', color: '#f2b632', accent: '#fff3c4', crest: 'fin', dist: 2.0, strafe: 0.6, jump: 0.35, rush: true, caution: 0.1 },
-  strafer: { name: 'Swivel', style: 'Circles around you while swinging.', color: '#39b7a5', accent: '#d7fff6', crest: 'ring', dist: 2.7, strafe: 1, jump: 0.12, caution: 0.35 },
-  turtle: { name: 'Bastion', style: 'Keeps back, blocks, and punishes misses.', color: '#6b8f4e', accent: '#e4efcf', crest: 'slab', dist: 3.0, strafe: 0.65, jump: 0.08, counter: true, caution: 0.8 },
-  sniper: { name: 'Longshot', style: 'Wants distance. Hits, then backs away.', color: '#7a6fd0', accent: '#e6e1ff', crest: 'scope', dist: 3.0, strafe: 0.6, jump: 0.15, kite: true, caution: 0.6 },
-  trickster: { name: 'Jester', style: 'Jumps, feints and goes for criticals.', color: '#d8549b', accent: '#ffd9ee', crest: 'horns2', dist: 2.6, strafe: 0.8, jump: 0.6, feint: true, caution: 0.3 },
-  berserk: { name: 'Fury', style: 'Gets sharper the more you hurt it.', color: '#d6402f', accent: '#ffd3c4', crest: 'horns', dist: 2.2, strafe: 0.5, jump: 0.3, rage: true, caution: 0 },
-  ace: { name: 'Ace', style: 'Good at everything.', color: '#2b3a67', accent: '#ffd86b', crest: 'halo', dist: 2.8, strafe: 0.9, jump: 0.3, min: 0.72, caution: 0.5 },
+  sprout: { name: 'Sprout', style: 'New to this. Slow to react.', color: '#8fc95a', accent: '#e8f7c8', max: 0.32, crest: 'leaf', dist: 2.4, strafe: 0.2, jump: 0.08, caution: 0.2,
+    names: ['Acorn', 'Tadpole', 'Dewdrop', 'Buttercup', 'Puddlejump', 'Crumpet', 'Sprig', 'Wobblefoot', 'Snowpea', 'Duckling', 'Pipsqueak', 'Mossy'] },
+  rusher: { name: 'Bolt', style: 'Runs straight at you and never lets up.', color: '#f2b632', accent: '#fff3c4', crest: 'fin', dist: 2.0, strafe: 0.6, jump: 0.35, rush: true, caution: 0.1,
+    names: ['Quickfuse', 'Redline', 'Slipstream', 'Hotfoot', 'Whipcrack', 'Jetstream', 'Wildfire', 'Razorwind', 'Skyrunner', 'Afterburn', 'Overdrive', 'Flashpoint'] },
+  strafer: { name: 'Swivel', style: 'Circles around you while swinging.', color: '#39b7a5', accent: '#d7fff6', crest: 'ring', dist: 2.7, strafe: 1, jump: 0.12, caution: 0.35,
+    names: ['Riptide', 'Sidewinder', 'Cyclone', 'Pinwheel', 'Switchback', 'Tailspin', 'Halfmoon', 'Undertow', 'Longorbit', 'Crosswind', 'Maelstrom', 'Turnstile'] },
+  turtle: { name: 'Bastion', style: 'Keeps back, blocks, and punishes misses.', color: '#6b8f4e', accent: '#e4efcf', crest: 'slab', dist: 3.0, strafe: 0.65, jump: 0.08, counter: true, caution: 0.8,
+    names: ['Ironbark', 'Stonewall', 'Oldgranite', 'Drawbridge', 'Keystone', 'Gatewarden', 'Boulderback', 'Anvilheart', 'Ridgeback', 'Monolith', 'Deeproot', 'Holdfast'] },
+  sniper: { name: 'Longshot', style: 'Wants distance. Hits, then backs away.', color: '#7a6fd0', accent: '#e6e1ff', crest: 'scope', dist: 3.0, strafe: 0.6, jump: 0.15, kite: true, caution: 0.6,
+    names: ['Nightjar', 'Farsight', 'Kestrel', 'Pinpoint', 'Coldstar', 'Longwatch', 'Moonshot', 'Osprey', 'Needlepoint', 'Skyline', 'Stillwater', 'Lastlight'] },
+  trickster: { name: 'Jester', style: 'Jumps, feints and goes for criticals.', color: '#d8549b', accent: '#ffd9ee', crest: 'horns2', dist: 2.6, strafe: 0.8, jump: 0.6, feint: true, caution: 0.3,
+    names: ['Mirage', 'Harlequin', 'Wildcard', 'Smokescreen', 'Foxglove', 'Loophole', 'Doubledare', 'Mischief', 'Sleight', 'Riddlemark', 'Hoodwink', 'Magpie'] },
+  berserk: { name: 'Fury', style: 'Gets sharper the more you hurt it.', color: '#d6402f', accent: '#ffd3c4', crest: 'horns', dist: 2.2, strafe: 0.5, jump: 0.3, rage: true, caution: 0,
+    names: ['Emberwolf', 'Cinderhide', 'Stormhowl', 'Rumbletusk', 'Firemane', 'Havoc', 'Redtusk', 'Thundermaw', 'Grudge', 'Brimstone', 'Warbristle', 'Ashfang'] },
+  ace: { name: 'Ace', style: 'Good at everything.', color: '#2b3a67', accent: '#ffd86b', crest: 'halo', dist: 2.8, strafe: 0.9, jump: 0.3, min: 0.72, caution: 0.5,
+    names: ['Sovereign', 'Vanguard', 'Paragon', 'Starfall', 'Meridian', 'Whitecrown', 'Zenith', 'Regent', 'Goldenhour', 'Highnoon', 'Laurel', 'Daybreak'] },
+  insane: { name: 'Insane', style: 'Sees everything, misses nothing. Only on the Insane level.', color: '#1b1426', accent: '#ff2d55', crest: 'crown', dist: 2.85, strafe: 1, jump: 0.34, min: 1, insane: true, caution: 0.7,
+    names: ['Oblivion', 'Nightmare', 'Omen', 'Ruin', 'Voidstep', 'Doomsday', 'Cataclysm', 'Blackout', 'Requiem', 'Endgame', 'Zero Hour', 'Sunbreaker'] },
 };
 export const BOT_KEYS = Object.keys(BOT_TYPES);
-const CALLSIGNS = ['Pip', 'Moss', 'Tango', 'Nova', 'Rook', 'Juno', 'Flint', 'Echo', 'Biscuit', 'Comet', 'Waffle', 'Onyx', 'Maple', 'Zigzag', 'Dash', 'Pepper', 'Quill', 'Socks', 'Ember', 'Turbo', 'Pixel', 'Noodle', 'Vector', 'Clover'];
+const ANY_BOT = BOT_KEYS.filter(k => !BOT_TYPES[k].insane);
+export const botName = (type, taken = [], rng = Math.random) => { const all = BOT_TYPES[type].names, free = all.filter(n => !taken.includes(n)), list = free.length ? free : all; return list[Math.floor(rng() * list.length)]; };
 
-export function pickBot(skill, rng = Math.random, only = null) {
-  const pool = only ? [only] : BOT_KEYS.filter(k => (BOT_TYPES[k].max ?? 1) >= skill - 0.04 && (BOT_TYPES[k].min ?? 0) <= skill + 0.06);
+export function pickBot(skill, rng = Math.random, only = null, taken = []) {
+  const pool = only ? [only] : ANY_BOT.filter(k => (BOT_TYPES[k].max ?? 1) >= skill - 0.04 && (BOT_TYPES[k].min ?? 0) <= skill + 0.06);
   const type = pool[Math.floor(rng() * pool.length)] || 'strafer';
-  const name = CALLSIGNS[Math.floor(rng() * CALLSIGNS.length)] + ' the ' + BOT_TYPES[type].name;
-  return { kind: 'bot', type, name, skill: Math.max(BOT_TYPES[type].min ?? 0, Math.min(BOT_TYPES[type].max ?? 1, skill)) };
+  return { kind: 'bot', type, name: botName(type, taken, rng), skill: Math.max(BOT_TYPES[type].min ?? 0, Math.min(BOT_TYPES[type].max ?? 1, skill)) };
 }
 
 // The help a player gets against bots. x = 0 is the most help, 1 is none, and a little below 0 is for a losing run.
@@ -171,21 +195,23 @@ export function easeAt(x) {
   };
 }
 export const DIFFICULTY = {
-  easy: { name: 'Easy', skill: [0, 0.12], ease: 0.06, mult: 0.7, note: 'Slow bots that hit softly. Your swings are easy to land.' },
-  normal: { name: 'Normal', skill: [0.08, 0.28], ease: 0.35, mult: 1, note: 'Bots put up a fight, with a little help for you.' },
-  hard: { name: 'Hard', skill: [0.35, 0.65], ease: 0.75, mult: 1.6, note: 'Quick bots that hit nearly as hard as you do.' },
+  easy: { name: 'Easy', skill: [0.05, 0.22], ease: 0.32, mult: 0.7, note: 'Slow bots that hit softly. Your swings are easy to land.' },
+  normal: { name: 'Normal', skill: [0.13, 0.4], ease: 0.46, mult: 1, note: 'Bots put up a fight, with a little help for you.' },
+  hard: { name: 'Hard', skill: [0.4, 0.68], ease: 0.8, mult: 1.6, note: 'Quick bots that hit nearly as hard as you do.' },
+  insane: { name: 'Insane', skill: [0.95, 1], ease: 1, mult: 2.5, type: 'insane', note: 'The Insane bot. It reads every swing and gets no slower when you lose. Good luck.' },
 };
-// Who you meet in a match. sk() gives the skill of each bot.
-export function lineup(k, sk, me, ease = null) {
-  const m = MODES[k];
+// Who you meet in a match. sk() gives the skill of each bot; top is a bot type that must be there (the Insane bot).
+export function lineup(k, sk, me, ease = null, top = null) {
+  const m = MODES[k], taken = [], bot = (skill, only = null) => { const b = pickBot(skill, Math.random, only, taken); taken.push(b.name); return b; };
   if (m.waves) {
-    const base = sk(), waveSpecs = Array.from({ length: m.waves }, (_, i) => pickBot(Math.max(0, Math.min(1, base * (0.5 + i * 0.11) - 0.06 + i * 0.015))));
+    const base = sk(), waveSpecs = Array.from({ length: m.waves }, (_, i) => bot(Math.max(0, Math.min(1, base * (0.5 + i * 0.11) - 0.06 + i * 0.015)), top && i === m.waves - 1 ? top : null));
     return { fighters: [me, waveSpecs[0]], waveSpecs, skill: base };
   }
   if (m.boss) { const b = pickBoss(sk(), null, Math.random, ease); return { fighters: [me, b], waveSpecs: null, skill: b.skill }; }
-  const n = m.bots || 1, bots = Array.from({ length: n }, () => pickBot(n > 1 ? sk() * 0.8 : sk()));
+  const n = m.bots || 1, bots = Array.from({ length: n }, (_, i) => bot(n > 1 ? sk() * 0.8 : sk(), i === 0 ? top : null));
   return { fighters: [me, ...bots], waveSpecs: null, skill: bots.reduce((s, b) => s + b.skill, 0) / n };
 }
+export const SHIELD_DOWN = 80; // ticks a shield is out of use after an axe hit
 export const BASE_WIN = 30;
 
 // ---------------------------------------------------------------- ranks
@@ -204,14 +230,14 @@ export const PRO_RP = 1800;
 export function rankOf(rp) {
   if (rp >= PRO_RP) return { tier: 6, div: 0, label: 'Pro', color: TIERS[6].color, dark: TIERS[6].dark, into: rp - PRO_RP, need: 0, index: 18 };
   const index = Math.max(0, Math.floor(rp / DIV_RP)), tier = Math.floor(index / 3), div = index % 3;
-  return { tier, div, label: `${TIERS[tier].name} ${['III', 'II', 'I'][div]}`, color: TIERS[tier].color, dark: TIERS[tier].dark, into: rp - index * DIV_RP, need: DIV_RP, index };
+  return { tier, div, label: `${TIERS[tier].name} ${['I', 'II', 'III'][div]}`, color: TIERS[tier].color, dark: TIERS[tier].dark, into: rp - index * DIV_RP, need: DIV_RP, index };
 }
 // Skill of the bots you meet at this rank.
-const rankedMid = t => 0.04 + 0.9 * Math.pow(t, 1.35);
+const rankedMid = t => 0.06 + 0.89 * Math.pow(t, 1.25);
 export function rankedSkill(rp, rng = Math.random) {
   return Math.max(0, Math.min(1, rankedMid(Math.min(1, rp / PRO_RP)) + (rng() - 0.5) * 0.14));
 }
-export const rankedEase = rp => easeAt(0.1 + 1.05 * rp / PRO_RP); // next to none left from Master up
+export const rankedEase = rp => easeAt(0.27 + 0.9 * rp / PRO_RP); // next to none left from Master up
 export function rankedDelta(rp, won, botSkill, streak) {
   const t = Math.min(1, rp / PRO_RP), diff = botSkill - rankedMid(t);
   if (won) return Math.round(32 - t * 10 + diff * 60 + (streak >= 3 ? 5 : 0));

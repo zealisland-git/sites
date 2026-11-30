@@ -10,6 +10,8 @@ import { FriendLink } from './net.js';
 import { LOCKER } from './rewards.js';
 import { Music } from './music.js';
 import { Chatter, Hype } from './chatter.js';
+import { Board } from './board.js';
+import { buy } from './lantern.js';
 import { MODES, DIFFICULTY, BOT_TYPES, TWISTS, pickBot, lineup, easeAt, rankedSkill, rankedEase } from './data.js';
 
 const TICK = 1 / 20;
@@ -24,6 +26,7 @@ class App {
     this.canvas = document.getElementById('view');
     this.view = new View(this.canvas, this.save.d.settings);
     this.hud = new Hud();
+    this.board = new Board(this);
     this.ui = new UI(this);
     this.match = null; this.run = null; this.friend = null;
     this.playing = false; this.paused = false; this.locked = false; this.noLock = false; this.lockFails = 0;
@@ -39,7 +42,7 @@ class App {
 
   // ---------------------------------------------------------------- matches
   attract() { // a still scene behind the menus
-    const map = pickOf(['flat', 'colonnade']), a = { ...this.me(), kind: 'bot', type: 'ace', skill: 0.5 }, r = this.save.d.rivals[0];
+    const map = pickOf(['meadow', 'shore', 'canyon', 'snowfield']), a = { ...this.me(), kind: 'bot', type: 'ace', skill: 0.5 }, r = this.save.d.rivals[0];
     const b = r && BOT_TYPES[r.type] ? { kind: 'bot', type: r.type, name: r.name, skill: r.skill } : pickBot(0.6); // a rival waits for you, if you have one
     this.music.play('menu');
     this.match = new Match({ mode: 'classic', map, attract: true, fighters: [a, b] });
@@ -74,11 +77,11 @@ class App {
   playCasual(k, want) {
     if (!this.save.owns(k)) return;
     if (!want) want = k === 'classic' ? 'flat' : 'any';
-    const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, off = 0.12 * this.save.d.slump; // a losing run makes the bots ease off
+    const diff = this.save.d.difficulty, [a, b] = DIFFICULTY[diff].skill, top = DIFFICULTY[diff].type || null, off = top ? 0 : 0.1 * this.save.d.slump; // a losing run makes the bots ease off
     const sk = () => (a + Math.random() * (b - a)) * (1 - off), ease = easeAt(DIFFICULTY[diff].ease - off);
-    const { fighters, waveSpecs, skill } = lineup(k, sk, this.me(), ease);
+    const { fighters, waveSpecs, skill } = lineup(k, sk, this.me(), ease, top);
     let rival = null;
-    if (!MODES[k].waves && !MODES[k].bots && !MODES[k].boss && this.save.d.rivals.length && Math.random() < 0.4) { // an old rival shows up
+    if (!top && !MODES[k].waves && !MODES[k].bots && !MODES[k].boss && this.save.d.rivals.length && Math.random() < 0.4) { // an old rival shows up
       rival = pickOf(this.save.d.rivals); fighters[1] = { kind: 'bot', type: BOT_TYPES[rival.type] ? rival.type : 'strafer', name: rival.name, skill: Math.max(a, Math.min(b, rival.skill)) * (1 - off) };
       this.ui.toast(`Your rival is back: ${rival.name}`);
     }
@@ -104,7 +107,7 @@ class App {
 
   // the match is over: hand out points and show the result
   finish() {
-    const m = this.match, run = this.run, won = m.winner === m.me, loseAnyway = ['gauntlet', 'rumble', 'titan'].includes(m.modeKey), draw = !m.winner && !loseAnyway;
+    const m = this.match, run = this.run, won = m.winner === m.me, loseAnyway = ['gauntlet', 'rumble', 'titan'].includes(m.modeKey) || (m.mode.lanterns && !m.net), draw = !m.winner && !loseAnyway;
     this.playing = false; this.last_ = run;
     this.unlock(); this.hud.stop();
     const other = m.fighters[1];
@@ -112,17 +115,18 @@ class App {
     const flawless = won && m.mode.first > 1 && m.scores[1 - m.idx(m.me)] === 0;
     if (run.kind === 'ranked') rank = this.save.rankedResult(run.mode, won, run.skill, draw);
     award = this.save.award({ mode: run.mode, won, draw, ranked: run.kind === 'ranked', friend: run.kind === 'friend', difficulty: run.diff || 'normal', flawless, botSkill: run.skill || 0, style: won ? this.hype.style : 0, revenge: won && !!run.rival });
-    const softer = run.kind === 'casual' && !won && !draw && this.save.d.slump < 4;
-    if (run.kind === 'casual' && !draw) this.save.ran(won);
+    const softer = run.kind === 'casual' && run.diff !== 'insane' && !won && !draw && this.save.d.slump < 4;
+    if (run.kind === 'casual' && run.diff !== 'insane' && !draw) this.save.ran(won);
     const duel = run.kind !== 'friend' && m.fighters.filter(f => !f.minion).length === 2 && !m.boss && m.modeKey !== 'gauntlet', st = m.me.stats;
     if (duel && won && run.rival) this.save.dropRival(run.rival);
     if (duel && !won && !draw) this.save.addRival(other);
-    const got = this.save.progress({ mode: run.mode, won, draw, flawless, ranked: run.kind === 'ranked', difficulty: run.diff, kos: st.kos, crits: st.crits, bestCombo: st.bestCombo, shotHits: st.shotHits, crates: st.crates || 0, style: this.hype.style, calls: this.hype.count, revenge: won && !!run.rival, botType: duel ? other.type : null, boss: won && m.boss ? m.boss.boss : null });
+    const got = this.save.progress({ mode: run.mode, won, draw, flawless, ranked: run.kind === 'ranked', difficulty: run.diff, kos: st.kos, crits: st.crits, bestCombo: st.bestCombo, shotHits: st.shotHits, crates: st.crates || 0, style: this.hype.style, calls: this.hype.count, revenge: won && !!run.rival, botType: duel ? other.type : null, lamps: m.me.lampsOut || 0, boss: won && m.boss ? m.boss.boss : null });
     for (const g of got) { award.lines.push(g); award.total += g[1]; }
     if (got.length) this.sound.ui('unlock');
     if (rank && rank.to.index > rank.from.index) this.sound.ui('rankup');
-    const who = m.boss ? `Against ${m.boss.name}` : m.modeKey === 'rumble' ? 'Against four bots' : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
+    const who = m.boss ? `Against ${m.boss.name}` : m.modeKey === 'rumble' ? 'Against four bots' : m.mode.lanterns ? `${m.me.lampsOut || 0} ${m.me.lampsOut === 1 ? 'lantern' : 'lanterns'} put out${m.net ? ' against ' + other.name : ''}` : m.modeKey === 'gauntlet' ? `${m.wave} of ${m.mode.waves} bots beaten` : `${m.scores[m.idx(m.me)]} to ${m.scores[1 - m.idx(m.me)]} against ${other.name}`;
     this.ui.show('result', { won, draw, award, rank, stats: m.me.stats, style: this.hype.summary(), softer, title: `${m.mode.name}: ${who}`, friend: run.kind === 'friend' });
+    if (run.kind !== 'training') this.board.post();
     const keep = this.match; setTimeout(() => { if (this.match === keep && !this.playing) this.attract(); }, 250);
   }
   leave() {
@@ -257,7 +261,9 @@ class App {
       if (e.repeat) return;
       if (e.code === 'KeyW') { const now = performance.now(); if (now - this.tapW < 260) this.dblSprint = true; this.tapW = now; }
       this.keys.add(e.code);
-      const d = /^Digit([1-9])$/.exec(e.code); if (d) this.selReq = +d[1] - 1;
+      const d = /^Digit([1-9])$/.exec(e.code);
+      if (d && this.hud.shopOpen) { const no = buy(this.match, this.match.me, +d[1] - 1); if (no) { this.sound.ui('deny'); this.hud.sub(no, 1.6); } } else if (d) this.selReq = +d[1] - 1;
+      if (e.code === 'KeyF') this.hud.toggleShop();
     });
     window.addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code === 'KeyW') this.dblSprint = false; });
     window.addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; if (this.playing && this.match.state !== 'over' && this.ui.el.hidden) this.pause(); });

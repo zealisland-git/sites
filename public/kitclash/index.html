@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Kitclash</title>
-  <meta name="description" content="First-person block arena duels: a dozen minigames, boss fights, training and ranked.">
+  <meta name="description" content="First-person block arena duels: a dozen minigames, boss fights, training, ranked and a leaderboard.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 2h24v2h2v24h-2v2H4v-2H2V4h2z' fill='%23ff7a45'/%3E%3Cpath d='M6 12h20v10H6z' fill='%2323264a'/%3E%3Cpath d='M10 14h4v6h-4zM18 14h4v6h-4z' fill='%23fff8d8'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@
     <div id="hurt"></div>
     <div id="cross"><i class="h"></i><i class="v"></i><span class="mark"><i></i><i></i><i></i><i></i></span></div>
     <div id="charge" hidden><i></i></div>
+    <div id="guard" hidden><span></span><div class="bar"><i></i></div></div>
     <div id="pops"></div>
     <div id="top">
       <div class="side left"><b id="nameA"></b><span id="pipsA" class="pips"></span></div>
@@ -34,8 +35,12 @@
     <div id="twist" hidden></div>
     <div id="sub"></div>
     <div id="trainer" hidden></div>
+    <div id="lamps" hidden></div>
+    <div id="shop" hidden></div>
+    <div id="hint" hidden></div>
     <div id="bottom">
       <div id="status"></div>
+      <div id="purse" hidden></div>
       <div id="hp"><div class="bar"><i class="fill"></i><i class="gold"></i></div><b id="hpn"></b></div>
       <div id="hotbar"></div>
     </div>

@@ -8,6 +8,7 @@ const L = {
   sniper: { start: ['Smile for the scope.', 'Stay right there.'], hit: ['Bullseye.', 'Called it.', 'Too easy from here.'], low: ['Too close! Too close!', 'Personal space, please.'], win: ['One shot, one champ.', 'Never saw me coming.'], lose: ['The wind moved.', 'My scope was foggy.'] },
   trickster: { start: ['Knock knock!', 'Watch closely...', 'Pick a card!'], hit: ['Ta-da!', 'Made you look!', 'Surprise!'], low: ['This is part of the trick.', 'Nothing up my sleeve...'], win: ['And for my next trick!', 'Abracadabra!'], lose: ['You saw through it.', 'Joke is on me.'] },
   berserk: { start: ['GRRRR!', 'I have had no breakfast!', 'SMASH TIME!'], hit: ['RAAAH!', 'MORE!', 'SMASH!'], low: ['NOW I AM MAD!', 'YOU WILL REGRET THAT!'], win: ['SMASHED!', 'NOBODY BEATS FURY!'], lose: ['I need a nap.', 'grr... good fight.'] },
+  insane: { start: ['I have already seen how this ends.', 'You came. Good.', 'Try to last a minute.'], hit: ['Predictable.', 'Too slow.', 'Again.'], low: ['Interesting.', 'So you can fight.', 'Do not get used to it.'], win: ['As expected.', 'Next.', 'You blinked.'], lose: ['Impossible.', 'Recalculating...', 'Remember this day. I will.'] },
   ace: { start: ['Show me what you have got.', 'I have been waiting for this.'], hit: ['Too predictable.', 'Textbook.', 'Better.'], low: ['Impressive.', 'Now it gets interesting.'], win: ['Well fought.', 'Train harder.'], lose: ['You earned that.', 'A new champion...'] },
 };
 const BOSS = {
@@ -37,6 +38,7 @@ export class Chatter {
         if (e.target !== me && e.target.hp < e.target.maxHp * 0.3 && !this.low.has(e.target)) { this.low.add(e.target); this.talk(e.target, 'low', 0.7); }
         break;
       case 'enrage': this.talk(e.f, 'low'); break;
+      case 'lampOut': if (e.by && e.by !== me) this.talk(e.by, 'hit', 0.8); else if (e.by === me && e.f) this.talk(e.f, 'low', 0.9); break;
       case 'death': if (e.f === me && e.by) this.talk(e.by, 'win', 0.8); else if (e.f !== me) this.talk(e.f, 'lose', e.f.boss ? 1 : 0.6); break;
     }
   }
@@ -77,6 +79,8 @@ export class Hype {
           this.lastKo = m.tick_;
         }
         break;
+      case 'lampOut': if (e.by === me) this.call('Lights out!', 5); break;
+      case 'out': if (e.by === me && m.fighters.length > 2) this.call('Final knockout!', 4); break;
       case 'shieldBreak': if (e.src === me) this.call('Shield cracked!', 2); break;
       case 'bossStun': this.call('Dizzy boss!', 3); break;
       case 'goal': if (e.f === me) this.call('What a goal!', 3); break;

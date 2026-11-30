@@ -58,6 +58,7 @@ function solid(g, m = mats()) { const o = new THREE.Mesh(g, m); o.castShadow = t
 
 // ------------------------------------------------------------------ items
 // Grip at the origin, pointing up (+Y).
+export const TEAM_COLORS = ['#ff7a45', '#3f8cff', '#3fb56b', '#c95bd6'];
 const WOOD = '#8a5a3b', WOOD_D = '#6b4229', STEEL = '#cfd9e8', STEEL_D = '#9aa9c0', EDGE = '#ffffff', GOLD = '#f2bd2e', GOLD_D = '#c08a14', INK = '#2f3048';
 
 function itemVox(id, opt = 0) {
@@ -110,7 +111,10 @@ function itemVox(id, opt = 0) {
       break;
     case 'pebble': v.ball(0, 1, 0, 2.3, 1.8, 2.3, '#cfd8e3'); v.set(-1, 2, -1, '#ffffff').set(1, 0, 2, '#9fb0c4').set(2, 1, 0, '#aebccc'); break;
     case 'gust': v.ball(0, 2, 0, 2.2, 2.2, 2.2, '#e7fbff').ring(2, 4, '#9fe4ff'); v.set(0, 4, 0, '#ffffff').set(0, 6, 0, '#9fe4ff').set(0, -2, 0, '#9fe4ff'); break;
-    case 'block': { const c = opt ? '#3f8cff' : '#ff7a45'; v.box(-2, 0, -2, 2, 4, 2, c).box(-2, 4, -2, 2, 4, 2, tint(c, 1.2)).box(-1, 4, -1, 1, 4, 1, c); break; }
+    case 'block': { const c = TEAM_COLORS[opt] || TEAM_COLORS[0]; v.box(-2, 0, -2, 2, 4, 2, c).box(-2, 4, -2, 2, 4, 2, tint(c, 1.2)).box(-1, 4, -1, 1, 4, 1, c); break; }
+    case 'brick': for (let y = 0; y <= 4; y++) for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) v.set(x, y, z, y % 2 === 0 && y < 4 ? ((x + z + y) % 3 ? '#8d8fa3' : '#7b7d92') : y === 4 ? '#a9abbd' : '#5f6176'); break;
+    case 'spark': v.box(0, -2, 0, 0, 2, 0, '#ffe45c').box(-1, -1, 0, 1, 1, 0, '#ffd23d').box(0, -1, -1, 0, 1, 1, '#ffd23d').set(0, 0, 0, '#ffffff').set(0, 3, 0, '#fff6b0').set(0, -3, 0, '#f2b632'); break;
+    case 'shard': v.box(-1, -2, -1, 1, 3, 1, '#6fe3ff').box(0, 4, 0, 0, 5, 0, '#c9f6ff').box(0, -4, 0, 0, -3, 0, '#2a9fd0').box(1, -1, 0, 1, 2, 0, '#2a9fd0').box(-1, 0, 0, -1, 3, 0, '#c9f6ff'); break;
     case 'shield':
       for (let y = -6; y <= 7; y++) {
         const w = y >= -1 ? 5 : Math.round(5 - (-1 - y) * 0.95);
@@ -146,6 +150,41 @@ export function crateModel() {
   })));
   return g;
 }
+// A big standing lantern: a stone foot, four posts, glowing glass and a roof with a ring.
+export function lanternModel(color, lit) {
+  const g = new THREE.Group(), dark = '#3a3550', glass = lit ? '#ffe9a0' : '#55546a', core = lit ? '#ffffff' : '#3f3e52', glow = lit ? tint(color, 1.15) : '#4a4960';
+  const body = new THREE.Mesh(cached('lan' + color + lit, () => {
+    const v = new Vox().box(-5, 0, -5, 5, 1, 5, dark).box(-4, 2, -4, 4, 2, 4, '#57516f').box(-3, 3, -3, 3, 11, 3, glass).box(-1, 5, -1, 1, 9, 1, core);
+    for (const x of [-4, 4]) for (const z of [-4, 4]) v.box(x, 3, z, x, 11, z, dark);
+    for (let y = 4; y <= 10; y++) for (const k of [-2, 0, 2]) for (const s of [-3, 3]) { if ((y + k) % 3 === 0) { v.set(k, y, s, glow); v.set(s, y, k, glow); } }
+    v.box(-5, 12, -5, 5, 12, 5, color).box(-4, 13, -4, 4, 13, 4, tint(color, 0.8)).box(-2, 14, -2, 2, 15, 2, dark).box(-1, 16, 0, 1, 16, 0, '#f2bd2e').box(-1, 18, 0, 1, 18, 0, '#f2bd2e').box(-2, 17, 0, -2, 17, 0, '#f2bd2e').box(2, 17, 0, 2, 17, 0, '#f2bd2e');
+    return v.geometry(0.085);
+  }), lit ? new THREE.MeshBasicMaterial({ vertexColors: true }) : mats());
+  body.castShadow = true; g.add(body);
+  return g;
+}
+// Small plants and stones on natural maps, tinted to match the land.
+export function plantGeometry(kind, colors) {
+  const green = colors[33], leaf = colors[39];
+  return cached('plant' + kind + green + leaf, () => {
+    const v = new Vox(), stem = tint(green, 0.82), lite = tint(green, 1.14);
+    if (kind === 'tuft') { for (const [x, z, t, c] of [[0, 0, 5, lite], [2, 1, 3, stem], [-2, 1, 4, green], [1, -2, 3, green], [-1, -2, 4, lite], [3, -1, 2, stem]]) v.box(x, 0, z, x, t, z, c); }
+    else if (kind === 'fern') { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i < 5; i++) { v.set(dx * i, Math.min(4, 1 + i) - (i > 3 ? 1 : 0), dz * i, i % 2 ? leaf : lite); if (i > 1) { v.set(dx * i + dz, 2, dz * i + dx, leaf); v.set(dx * i - dz, 2, dz * i - dx, leaf); } } }
+    else if (kind === 'daisy' || kind === 'poppy' || kind === 'bell') {
+      const c = { daisy: '#ffffff', poppy: '#ff5a5f', bell: '#8f9bff' }[kind];
+      v.box(0, 0, 0, 0, 5, 0, stem).set(1, 2, 0, green);
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) v.set(x, 6, z, c);
+      v.set(0, 6, 0, kind === 'daisy' ? '#ffd23d' : tint(c, 0.8)).set(0, 7, 0, kind === 'bell' ? c : kind === 'poppy' ? c : '#ffd23d');
+    } else if (kind === 'twig') { v.box(0, 0, 0, 0, 5, 0, '#8a6a4a').set(1, 3, 0, '#8a6a4a').set(2, 4, 0, '#8a6a4a').set(-1, 4, 0, '#7a5a3c').set(-2, 5, 0, '#7a5a3c'); }
+    else if (kind === 'shell') v.box(-1, 0, 0, 1, 0, 1, '#fff1e0').set(0, 1, 0, '#ffc9b0');
+    else if (kind === 'reed') { for (const [x, z, t] of [[0, 0, 8], [2, 1, 6], [-2, -1, 7]]) { v.box(x, 0, z, x, t, z, '#8fb05a'); v.box(x, t - 2, z, x, t, z, '#9a6f45'); } }
+    else if (kind === 'bush') { v.ball(0, 2, 0, 3, 2, 3, '#a9964a'); for (const k of [...v.m.keys()]) { const [x, y, z] = k.split(',').map(Number); if ((x * 3 + y * 5 + z * 7) % 4 === 0) v.set(x, y, z, '#8a7a3a'); } }
+    else if (kind === 'shroom' || kind === 'shroom2') { const c = kind === 'shroom' ? '#e4484b' : '#b5793f'; v.box(0, 0, 0, 0, 2, 0, '#fff1dc').box(-2, 3, -1, 2, 3, 1, c).box(-1, 3, -2, 1, 3, 2, c).box(-1, 4, -1, 1, 4, 1, c); if (kind === 'shroom') v.set(-1, 4, 0, '#ffffff').set(1, 3, 2, '#ffffff').set(1, 4, 1, '#ffffff'); v.box(4, 0, 2, 4, 1, 2, '#fff1dc').box(3, 2, 1, 5, 2, 3, c); }
+    else if (kind === 'drift') v.box(-3, 0, -2, 3, 0, 2, '#ffffff').box(-1, 1, -1, 1, 1, 1, '#ffffff').box(-4, 0, -1, 4, 0, 1, '#ffffff');
+    return v.geometry(0.07);
+  });
+}
+export const plantMaterial = () => mats();
 export function handModel(main, accent) {
   const g = new THREE.Group();
   g.add(solid(cached('hand' + main + accent, () => {
@@ -216,7 +255,12 @@ export function fighterModel(color, accent, kind) {
   });
   const grip = new THREE.Group(); hands[1].add(grip); grip.position.set(0, 0.02, -0.06);
   const offGrip = new THREE.Group(); hands[0].add(offGrip); offGrip.position.set(0, 0, -0.16);
-  return { root, body, head, hands, boots, grip, offGrip, mat: m, heldId: null, offId: null };
+  // the glowing pane in front of a raised shield
+  const guard = new THREE.Group();
+  guard.add(new THREE.Mesh(cached('pane', () => new Vox().box(-5, -6, 0, 5, 6, 0, '#ffffff').geometry(0.1, 0)), new THREE.MeshBasicMaterial({ color: '#6ff0ff', transparent: true, opacity: 0.3, depthWrite: false })));
+  guard.add(new THREE.Mesh(cached('paneRim', () => { const v = new Vox(); for (let y = -7; y <= 7; y++) for (let x = -6; x <= 6; x++) if (Math.abs(x) === 6 || Math.abs(y) === 7) { if (!(Math.abs(x) === 6 && Math.abs(y) === 7)) v.set(x, y, 0, '#ffffff'); } return v.geometry(0.1, 0); }), new THREE.MeshBasicMaterial({ color: '#d8fdff' })));
+  guard.position.set(0, 1.02, -0.72); guard.visible = false; root.add(guard);
+  return { root, body, head, hands, boots, grip, offGrip, guard, mat: m, heldId: null, offId: null };
 }
 
 export function setHeld(view, id, opt = 0) {
@@ -253,7 +297,10 @@ export function poseFighter(view, f) {
     if (f.pose === 'slam') { R.position.set(0.5, 1.75, -0.1); L.position.set(-0.5, 1.75, -0.1); } else if (f.pose === 'charge') { R.position.set(0.34, 0.8, -0.6); L.position.set(-0.34, 0.8, -0.6); body.rotation.x = -0.35; } else if (f.pose === 'throw') { R.position.set(0.5, 1.4, 0.25); L.position.set(-0.4, 1.0, -0.45); } else if (f.pose === 'stun') { body.rotation.x = 0.3; R.position.set(0.5, 0.45, 0); L.position.set(-0.5, 0.45, 0); head.rotation.z = 0.35; }
     if (f.pose !== 'stun') head.rotation.z = 0;
   }
-  if (f.useKind === 'bow') { R.position.set(0.1, 1.08, -0.5); L.position.set(0.12, 1.06, -0.2); R.rotation.x = f.pitch; } else if (f.useKind === 'food') { R.position.set(0.1, 1.12, -0.42); R.rotation.x = 0.6; } else if (f.useKind === 'shield') { L.position.set(-0.12, 0.86, -0.46); }
+  if (f.useKind === 'bow') { R.position.set(0.1, 1.08, -0.5); L.position.set(0.12, 1.06, -0.2); R.rotation.x = f.pitch; } else if (f.useKind === 'food') { R.position.set(0.1, 1.12, -0.42); R.rotation.x = 0.6; } else if (f.useKind === 'shield') { L.position.set(-0.02, 0.92, -0.5); }
+  // a raised shield is held big and square in front; one that was knocked away is gone until it is back
+  view.guard.visible = f.blocking; view.offGrip.scale.setScalar(f.useKind === 'shield' ? 1.5 : 1); view.offGrip.visible = !(f.offhand === 'shield' && f.shieldCd > 0);
+  if (f.offhand === 'shield' && f.shieldCd > 0) { L.position.set(-0.46, 0.5, 0.05); }
   const hurt = f.hurtT > 6 ? 0.5 : 0;
   if (hurt) view.mat.emissive.setRGB(hurt, hurt * 0.1, hurt * 0.08);
   else if (f.boss && f.guarded) view.mat.emissive.setRGB(0.05, 0.16, 0.3);

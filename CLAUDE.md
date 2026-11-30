@@ -67,10 +67,13 @@ Do not touch other sites' folders unless asked.
   alone, slower as the day's `pingsPerDay` budget runs down, because every site shares 100,000 requests a day). Houses have a
   fixed lot number per player (`tt_homes`), so the lots in `js/land.js` (`PLAYER_LOTS`, 16 = `STREET` in the Worker) must not
   be reordered. Rooms in the walk-in buildings are drawn from a small plan that `js/building.js` scales up (`k` floor, `f` furniture).
-  Kitclash uses `/api/kitclash/` and table `kc_rooms` (code in `worker/kitclash.js`) only to pass connection details
+  Kitclash uses `/api/kitclash/`. Table `kc_rooms` (code in `worker/kitclash.js`) only passes connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
-  six minutes. Progress is kept in the browser (`localStorage`). Its game rules (`world.js`, `physics.js`, `data.js`,
-  `match.js`, `bots.js`) have no drawing code, so they can be run outside a browser to test bots and balance.
+  six minutes. The leaderboard (`worker/kitclash-board.js`, tables `kc_players`, `kc_ranks`) is opt-in, has no typed text
+  (a name is two positions in the lists in `public/kitclash/js/board.js`, 24 words each, do not reorder them) and caps how
+  fast scores can grow. Its list of minigames must match `MODES` in `public/kitclash/js/data.js`. Progress is kept in the
+  browser (`localStorage`). The game rules (`world.js`, `terrain.js`, `physics.js`, `data.js`, `match.js`, `lantern.js`,
+  `bots.js`, `tactics.js`) have no drawing code, so they can be run outside a browser to test bots and balance.
 - Pages call the API with relative URLs, e.g. `new URL('../api/ascii-art/', location.href)`
   (the AMC 8 site, on another origin, uses the full URL).
 - API responses must send `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`

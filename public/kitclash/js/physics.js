@@ -130,6 +130,7 @@ export function tickMovement(world, f, phys = {}) {
   const slip = f.onGround ? (under === B.ICE ? 0.95 : 0.6) : 1, drag = slip * 0.91;
   let speed = 0.1 * (f.speedMul || 1) * (phys.speed || 1);
   if (f.sprinting) speed *= 1.3;
+  if (world.get(Math.floor(f.pos.x), Math.floor(f.pos.y + 0.2), Math.floor(f.pos.z)) === B.WATER) speed *= 0.72; // wading
   const accel = f.onGround ? speed * (0.21600002 / (slip * slip * slip)) : (f.sprinting ? 0.026 : 0.02) * (f.speedMul > 1 ? 1.1 : 1) * (phys.speed || 1);
   let m = fwd * fwd + side * side;
   if (m > 1e-5) {

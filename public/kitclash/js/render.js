@@ -1,11 +1,12 @@
 // Draws a Match with three.js at low resolution, so everything comes out in chunky pixels.
 
 import * as THREE from 'three';
-import { meshChunk, B, isPlaced } from './world.js';
+import { meshChunk, B, isPlaced, isLantern } from './world.js';
 import { lookDir } from './physics.js';
+import { BOT_TYPES, SHIELD_DOWN } from './data.js';
 import { blockMaterials } from './textures.js';
 import { SPARK_COLORS } from './rewards.js';
-import { itemModel, crateModel, fighterModel, handModel, flashModel, cubeGeometry, setHeld, setOffhand, poseFighter, bowStage } from './models.js';
+import { TEAM_COLORS, lanternModel, plantGeometry, plantMaterial, itemModel, crateModel, fighterModel, handModel, flashModel, cubeGeometry, setHeld, setOffhand, poseFighter, bowStage } from './models.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,7 +53,7 @@ export class View {
     this.pMesh = new THREE.InstancedMesh(cubeGeometry(), new THREE.MeshBasicMaterial({ color: '#ffffff' }), MAX_P);
     this.pMesh.frustumCulled = false; this.pMesh.count = 0; this.pMesh.setColorAt(0, new THREE.Color('#fff'));
     this.scene.add(this.pMesh); this.parts = []; this.flashes = [];
-    this.crateViews = new Map();
+    this.crateViews = new Map(); this.lampViews = []; this.pileViews = []; this.plants = new THREE.Group(); this.scene.add(this.plants);
     this.ringMesh = new THREE.InstancedMesh(cubeGeometry(), new THREE.MeshBasicMaterial({ color: '#ffe08a' }), 220); this.ringMesh.frustumCulled = false; this.ringMesh.count = 0; this.scene.add(this.ringMesh);
     this.potato = itemModel('bomb'); this.potato.visible = false; this.scene.add(this.potato);
     // outline for the block you are about to place
@@ -126,6 +127,32 @@ export class View {
     this.sky.position.set(c[0], c[1], c[2]); this.clouds.position.set(c[0], c[1], c[2]);
     for (let i = 0; i < match.world.cw * match.world.cd; i++) this.buildChunk(i);
     match.world.dirty.clear();
+    this.buildPlants(); this.lampViews.length = 0; this.pileViews.length = 0;
+  }
+  buildPlants() { // grass, flowers and so on: one batch per kind
+    for (const c of this.plants.children) c.dispose();
+    this.plants.clear();
+    const kinds = {}, o = this._o, d = this.match.map.decor; this.plantKey = {};
+    for (const p of d) (kinds[p.k] = kinds[p.k] || []).push(p);
+    for (const [k, list] of Object.entries(kinds)) {
+      const m = new THREE.InstancedMesh(plantGeometry(k, this.match.map.theme.colors), plantMaterial(), list.length);
+      list.forEach((p, i) => { o.position.set(p.x + (p.r - 1.5) * 0.08, p.y, p.z + ((p.r * 2) % 3 - 1) * 0.1); o.rotation.set(0, p.r * Math.PI / 2, 0); o.scale.setScalar(1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+      m.receiveShadow = true; m.frustumCulled = false; this.plants.add(m);
+    }
+    o.rotation.set(0, 0, 0);
+  }
+  drawLanterns() { // Last Lantern: the four lanterns and the piles to collect
+    const m = this.match; if (!m.lamps) return;
+    m.lamps.forEach((l, i) => {
+      let v = this.lampViews[i];
+      if (!v || v.lit !== l.lit) { if (v) this.actors.remove(v.g); const g = lanternModel(TEAM_COLORS[i], l.lit); g.position.set(l.x + 0.5, l.y, l.z + 0.5); this.actors.add(g); this.lampViews[i] = v = { g, lit: l.lit }; }
+      v.g.visible = l.used;
+    });
+    m.piles.forEach((p, i) => {
+      const n = Math.min(6, Math.ceil(p.n / (p.kind === 'spark' ? 4 : 1)));
+      let v = this.pileViews[i]; if (!v) v = this.pileViews[i] = { g: new THREE.Group(), n: -1 }, this.actors.add(v.g), v.g.position.set(p.x, p.y, p.z);
+      if (v.n !== n) { v.n = n; v.g.clear(); for (let k = 0; k < n; k++) { const it = itemModel(p.kind); it.scale.setScalar(p.kind === 'spark' ? 1.5 : 1.7); it.position.set(Math.cos(k * 2.4) * (k ? 0.35 : 0), 0.3 + (k % 2) * 0.12, Math.sin(k * 2.4) * (k ? 0.35 : 0)); it.rotation.y = k * 0.8; v.g.add(it); } }
+    });
   }
   buildChunk(i) {
     const old = this.chunks.get(i);
@@ -148,7 +175,7 @@ export class View {
     if (v && v.look !== (f.look || 0)) { this.actors.remove(v.m.root); v.tag.remove(); this.views.delete(f); v = null; }
     if (!v) {
       const m = fighterModel(f.color, f.accent, f.crest), tag = document.createElement('div');
-      tag.className = 'tag'; tag.hidden = true; tag.innerHTML = '<p hidden></p><b></b><div class="bar"><i></i></div>';
+      tag.className = 'tag'; tag.hidden = true; tag.innerHTML = '<p hidden></p><b></b><small></small><div class="bar"><i></i></div><div class="sh" hidden><em></em><i></i></div>';
       tag.children[1].textContent = f.name; this.tags.append(tag);
       v = { m, look: f.look || 0, tag, key: '' };
       this.actors.add(m.root); this.views.set(f, v);
@@ -168,10 +195,14 @@ export class View {
     }
     if (v.tag.hidden === show) v.tag.hidden = !show;
     if (!show) return;
-    const key = f.name + Math.ceil(f.hp * 2) + this.match.mode.noDamage;
+    // shield: up, knocked away (with the time left), or just carried
+    const sh = f.offhand === 'shield' ? (f.shieldCd > 0 ? 'down' + Math.ceil(f.shieldCd / 2) : f.blocking ? 'up' : '') : '';
+    const key = f.name + Math.ceil(f.hp * 2) + this.match.mode.noDamage + sh + f.type;
     if (key === v.key) return;
-    v.key = key; v.tag.children[1].textContent = f.name;
-    const bar = v.tag.lastChild; bar.hidden = !!this.match.mode.noDamage || !!f.boss; bar.firstChild.style.width = clamp(Math.ceil(f.hp / f.maxHp * 20) * 5, 0, 100) + '%';
+    v.key = key; v.tag.children[1].textContent = f.name; v.tag.children[2].textContent = f.kind === 'bot' && f.type && !f.boss && !f.minion && BOT_TYPES[f.type] ? BOT_TYPES[f.type].name : '';
+    const s = v.tag.children[4]; s.hidden = !sh;
+    if (sh) { s.className = 'sh ' + (sh === 'up' ? 'up' : 'down'); s.firstChild.textContent = sh === 'up' ? 'Shield up' : `No shield ${(f.shieldCd / 20).toFixed(1)}`; s.lastChild.style.width = sh === 'up' ? '100%' : (1 - f.shieldCd / SHIELD_DOWN) * 100 + '%'; }
+    const bar = v.tag.children[3]; bar.hidden = !!this.match.mode.noDamage || !!f.boss; bar.firstChild.style.width = clamp(Math.ceil(f.hp / f.maxHp * 20) * 5, 0, 100) + '%';
   }
 
   say(f, text) { // a line of speech above a bot
@@ -213,7 +244,7 @@ export class View {
     }
     for (const [f, v] of this.views) if (!m.fighters.includes(f)) { this.actors.remove(v.m.root); v.tag.remove(); this.views.delete(f); }
     this.drawProjectiles(a);
-    this.drawExtras(a);
+    this.drawExtras(a); this.drawLanterns();
     this.drawParticles(dt);
     this.drawGhost(me, first);
     this.r.autoClear = true;
@@ -305,15 +336,15 @@ export class View {
   }
   drawGhost(me, first) {
     this.ghost.visible = false;
-    if (!first || this.match.modeKey !== 'skybridge') return;
+    if (!first || !this.match.mode.build) return;
     const h = me.held();
-    if (h && h.id === 'block') {
+    if (h && h.n > 0 && (h.id === 'block' || h.id === 'brick')) {
       const t = this.match.placeTarget(me);
       if (t) { this.ghost.visible = true; this.ghost.scale.setScalar(1); this.ghost.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); this.ghost.material.color.set('#ffffff'); }
       return;
     }
     const o = this.cam.position, d = lookDir(me.yaw, me.pitch), r = this.match.world.raycast(o.x, o.y, o.z, d.x, d.y, d.z, 4.5, true);
-    if (r && isPlaced(r.id)) { this.ghost.visible = true; this.ghost.position.set(r.x + 0.5, r.y + 0.5, r.z + 0.5); this.ghost.material.color.set('#1f2442'); this.ghost.scale.setScalar(me.breakKey ? 1 - me.breakT * 0.01 : 1); }
+    if (r && (isPlaced(r.id) || (isLantern(r.id) && this.match.canBreak(me, r.id)))) { this.ghost.visible = true; this.ghost.position.set(r.x + 0.5, r.y + 0.5, r.z + 0.5); this.ghost.material.color.set('#1f2442'); this.ghost.scale.setScalar(me.breakKey ? 1 - me.breakT * 0.01 : 1); }
   }
 
   // ---------------------------------------------------------------- hands
@@ -366,11 +397,13 @@ export class View {
       case 'splash': { const c = { healflask: '#ff7aa5', swiftflask: '#6fd6ff', venomflask: '#a6e84a' }[e.kind], p = e.pos; this.burst(p.x, p.y + 0.2, p.z, 14, c, { speed: 3.5, size: 0.14, up: 2 }); break; }
       case 'healed': case 'ate': { const p = e.f.pos; this.burst(p.x, p.y + 1, p.z, 4, e.t === 'ate' ? '#ffd86b' : '#ff9dbd', { speed: 0.8, up: 1.5, g: 0, spread: 0.7 }); break; }
       case 'dig': this.burst(e.pos.x + 0.5, e.pos.y + 0.5, e.pos.z + 0.5, 2, '#ffffff', { speed: 1.5, size: 0.09, spread: 0.9 }); break;
-      case 'break': this.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 7, e.id === B.TEAM_A ? '#ff7a45' : '#3f8cff', { speed: 2, size: 0.16, spread: 0.8 }); break;
+      case 'break': this.burst(e.x + 0.5, e.y + 0.5, e.z + 0.5, 7, ({ [B.TEAM_A]: '#ff7a45', [B.TEAM_B]: '#3f8cff', [B.TEAM_C]: '#3fb56b', [B.TEAM_D]: '#c95bd6' })[e.id] || '#8d8fa3', { speed: 2, size: 0.16, spread: 0.8 }); break;
       case 'crumble': this.burst(e.x + 0.5, e.y + 0.4, e.z + 0.5, 3, ['#ff6a3d', '#7fd0e8'], { speed: 0.8, up: -1, size: 0.2, spread: 0.8 }); break;
       case 'crate': this.burst(e.pos.x, e.pos.y + 0.5, e.pos.z, 10, ['#9a80d4', '#39b7a5', '#ffffff'], { speed: 3, size: 0.14, up: 2.5 }); break;
       case 'slam': this.burst(e.pos.x, e.pos.y + 0.2, e.pos.z, 10, '#c9957a', { speed: 4, size: 0.2, up: 2, spread: 2 }); break;
       case 'guarded': { const p = e.f.pos; this.burst(p.x, p.y + 1.6, p.z, 3, '#8fd8ff', { speed: 2, size: 0.14, spread: 2 }); break; }
+      case 'lampOut': { const p = { x: e.x + 0.5, y: e.y + 0.7, z: e.z + 0.5 }; this.flash(p, '#ffe9a0', 0.9); this.burst(p.x, p.y, p.z, 26, ['#ffe9a0', '#ffffff', TEAM_COLORS[e.i]], { speed: 5, size: 0.2, life: 0.8, up: 3 }); break; }
+      case 'gathered': this.burst(e.f.pos.x, e.f.pos.y + 1, e.f.pos.z, 4, e.kind === 'spark' ? '#ffe45c' : '#6fe3ff', { speed: 1.5, size: 0.08, up: 2, g: 2 }); break;
       case 'puff': this.burst(e.pos.x, e.pos.y, e.pos.z, 3, e.color, { speed: 1.2, size: 0.08 }); break;
     }
   }

@@ -7,6 +7,9 @@
 //   - GET  /rooms/<code>/answer?key= -> { answer|null } (host only; the room is deleted once it is read)
 // Rooms expire after six minutes. Codes and host keys are only stored as SHA-256 hashes.
 // No names or accounts. Table: kc_rooms.
+// /api/kitclash/board* is the leaderboard: see kitclash-board.js.
+
+import { board } from './kitclash-board.js';
 
 const HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -108,6 +111,7 @@ async function route(request, env, path) {
 
 export async function kitclash(request, env, path) {
   try {
+    if (path === 'board' || path.startsWith('board/')) return await board(request, env, path);
     return await route(request, env, path);
   } catch (err) {
     console.error('kitclash api error', err && err.stack || err);

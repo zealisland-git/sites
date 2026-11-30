@@ -2,7 +2,7 @@
 
 import { lookDir, rayFighter, solvePitch } from './physics.js';
 import { ITEMS, BOT_TYPES } from './data.js';
-import { isTile, isPlaced } from './world.js';
+import { crumble, bridge, lantern } from './tactics.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,7 +19,7 @@ export class BotBrain {
     this.hist = []; this.path = null; this.pathT = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = 20;
     this.noise = { x: 0, y: 0, tx: 0, ty: 0, t: 0 }; this.hold = 0; this.wtap = 0; this.back = 0; this.bowT = 0; this.eatT = 0;
     this.blockT = 0; this.feintT = 0; this.throwCd = 20; this.dir = Math.random() * 6.28; this.dirT = 0; this.target = null; this.stuckT = 0; this.flaskT = 0; this.bridgeCd = 0;
-    this.rest = 0; this.swapCd = 0; this.bowCd = 10 + Math.random() * 40; this.lastPos = null;
+    this.rest = 0; this.guardCd = 0; this.step = null; this.stepT = 0; this.route = undefined; this.myTime = undefined; this.theirs = null; this.myLane = undefined; this.job = undefined; this.safe = null; this.avoid = null; this.coverDone = 0; this.homeOk = undefined; this.routeKey = -1; this.giveUp = null; this.swapCd = 0; this.bowCd = 10 + Math.random() * 40; this.lastPos = null;
   }
   get s() { // current skill, 0..1
     let s = this.f.skill;
@@ -37,7 +37,7 @@ export class BotBrain {
     const tg = this.target;
     if (!tg) { f.yaw += 0.02; f.pitch *= 0.9; return; }
     // what the bot "sees": where the target was a few ticks ago, carried forward
-    const s = this.s, delay = Math.round(lerp(9, 2, s) + 2 * Math.min(1, this.slow));
+    const s = this.s, delay = this.p.insane ? 1 : Math.round(lerp(9, 2, s) + 2 * Math.min(1, this.slow));
     this.hist.push({ x: tg.pos.x, y: tg.pos.y, z: tg.pos.z, vx: tg.pos.x - tg.prev.x, vy: tg.pos.y - tg.prev.y, vz: tg.pos.z - tg.prev.z, id: tg.id });
     if (this.hist.length > 12) this.hist.shift();
     const h = this.hist[Math.max(0, this.hist.length - 1 - delay)], k = delay * lerp(0.35, 0.95, s);
@@ -50,13 +50,14 @@ export class BotBrain {
     if (this.rest > 0) { this.rest--; this.aim(seen.x, seen.y + 1.2 * tg.scale, seen.z, 0.4); return; }
     if (this.slow && f.onGround && m.modeKey !== 'crumble' && Math.random() < 0.014 * this.slow) this.rest = 8 + Math.random() * 12;
     if (m.training) { this.training(seen, tg); return; }
-    if (m.modeKey === 'crumble') { this.crumble(seen, tg); return; }
-    if (m.modeKey === 'skybridge') { this.bridge(seen, tg); return; }
+    if (m.modeKey === 'crumble') { crumble(this, seen, tg); return; }
+    if (m.modeKey === 'skybridge') { bridge(this, seen, tg); return; }
+    if (m.mode.lanterns) { lantern(this, seen, tg); return; }
     this.fight(seen, tg);
   }
   pickTarget() {
     const f = this.f, en = this.m.enemies(f);
-    if (!en.length) { this.target = null; return; }
+    if (!en.length) { this.target = this.m.mode.build ? this.m.fighters.find(o => o !== f && !o.out) || null : null; return; } // with everybody knocked out there is still a goal to reach
     if (this.target && (this.target.dead || this.t % 25 === 0)) this.target = null;
     if (!this.target) {
       let best = null, bs = 1e9;
@@ -71,7 +72,7 @@ export class BotBrain {
   }
   tickNoise(s) {
     const n = this.noise;
-    if (--n.t <= 0) { n.t = 4 + Math.random() * 10; const e = (lerp(0.3, 0.02, s) + 0.06 * this.slow) * (this.target && this.target.sprinting ? 1.2 : 1); n.tx = (Math.random() - 0.5) * 2 * e; n.ty = (Math.random() - 0.5) * 1.4 * e; }
+    if (--n.t <= 0) { n.t = 4 + Math.random() * 10; const e = (this.p.insane ? 0.01 : lerp(0.3, 0.02, s) + 0.06 * this.slow) * (this.target && this.target.sprinting ? 1.2 : 1); n.tx = (Math.random() - 0.5) * 2 * e; n.ty = (Math.random() - 0.5) * 1.4 * e; }
     n.x += (n.tx - n.x) * 0.3; n.y += (n.ty - n.y) * 0.3;
   }
 
@@ -80,7 +81,7 @@ export class BotBrain {
     const f = this.f, e = f.eye();
     const dx = x - e.x, dy = y - e.y, dz = z - e.z, h = Math.hypot(dx, dz);
     const ty = Math.atan2(-dx, -dz) + this.noise.x, tp = (pitchOverride ?? Math.atan2(dy, h)) + this.noise.y * (pitchOverride != null ? 0.35 : 1);
-    const max = lerp(0.16, 0.75, this.s) * speedMul;
+    const max = (this.p.insane ? 1 : lerp(0.16, 0.75, this.s)) * speedMul;
     f.yaw += clamp(wrap(ty - f.yaw) * 0.65, -max, max);
     f.pitch = clamp(f.pitch + clamp((tp - f.pitch) * 0.65, -max, max), -1.55, 1.55);
     return Math.abs(wrap(ty - f.yaw)) + Math.abs(tp - f.pitch);
@@ -145,10 +146,10 @@ export class BotBrain {
   toward(x, y, z) {
     const f = this.f, w = this.m.world;
     if (this.pathT > 0) this.pathT--;
-    if (Math.hypot(x - f.pos.x, z - f.pos.z) < 1.2 || w.walkable(f.pos.x, f.pos.y, f.pos.z, x, z)) { this.path = null; return [x - f.pos.x, z - f.pos.z]; }
+    if (Math.hypot(x - f.pos.x, z - f.pos.z) < 1.2 || (w.walkable(f.pos.x, f.pos.y, f.pos.z, x, z) && !this.crosses(x, z))) { this.path = null; return [x - f.pos.x, z - f.pos.z]; }
     const goal = Math.floor(x) + ',' + Math.floor(z);
     if (!this.path || this.pathT <= 0 || (this.pathGoal !== goal && this.pathT < 8)) {
-      this.path = w.path(f.pos.x, f.pos.y, f.pos.z, x, y, z); this.pathT = 14; this.pathGoal = goal;
+      this.path = w.path(f.pos.x, f.pos.y, f.pos.z, x, y, z, this.m.mode.build ? 4500 : 1600, this.avoid); this.pathT = 14; this.pathGoal = goal;
     }
     const p = this.path;
     if (!p || !p.length) return [x - f.pos.x, z - f.pos.z];
@@ -158,6 +159,14 @@ export class BotBrain {
     if (p.length > 2 && w.walkable(f.pos.x, f.pos.y, f.pos.z, p[1].x, p[1].z)) p.shift();
     return [p[0].x - f.pos.x, p[0].z - f.pos.z];
   }
+
+  crosses(x, z) { // would a straight line run over ground it must keep off?
+    if (!this.avoid) return false;
+    const f = this.f, n = Math.ceil(Math.hypot(x - f.pos.x, z - f.pos.z) / 0.5);
+    for (let i = 1; i <= n; i++) if (this.avoid(Math.floor(f.pos.x + (x - f.pos.x) * i / n), Math.floor(f.pos.z + (z - f.pos.z) * i / n))) return true;
+    return false;
+  }
+  solve(kind, dist, dy) { return solvePitch(...PROJ_SPEED[kind], dist, dy); }
 
   // ---------------------------------------------------------- items
   select(id) {
@@ -187,7 +196,7 @@ export class BotBrain {
   // ---------------------------------------------------------- training arena
   training(seen, tg) {
     const f = this.f, b = this.m.training.behavior;
-    f.skill = this.m.training.skill;
+    f.skill = b === 'insane' ? 1 : this.m.training.skill; this.p = b === 'insane' ? BOT_TYPES.insane : BOT_TYPES[f.type] || BOT_TYPES.strafer;
     if (b === 'still') { this.aim(seen.x, seen.y + 1.4, seen.z, 0.4); return; }
     if (b === 'walk') {
       this.aim(seen.x, seen.y + 1.4, seen.z, 0.5);
@@ -245,7 +254,6 @@ export class BotBrain {
       else { if (this.select('swiftflask') && f.pitch < -1) { inp.use = true; this.wantSwift = false; } this.aim(f.pos.x + ux * 0.2, f.pos.y, f.pos.z + uz * 0.2); this.go(ux, uz); return; }
     }
     // --- ranged
-    if (f.has('bomb')) { this.bombFight(seen, tg, dist, dy, ux, uz, see); return; }
     const onlyBow = f.has('bow') && !this.meleeId();
     if (onlyBow || (f.has('bow') && see && (this.bowT > 0 || (this.bowCd <= 0 && dist > (p.kite ? 6 : 10) && dist < 34 && !p.rush)))) {
       if (onlyBow || dist > 4.5) { this.bow(seen, tg, dist, dy, ux, uz, see, onlyBow); return; }
@@ -316,7 +324,7 @@ export class BotBrain {
       if (f.hitWall) this.strafe = -this.strafe;
     } else if (f.hitWall && this.t % 7 === 0) { wx += -uz * this.strafe; wz += ux * this.strafe; }
     if (p.feint && --this.feintT <= 0 && dist < 5) { this.feintT = 25 + Math.random() * 40; if (Math.random() < 0.5) this.back = 6; this.strafe = -this.strafe; }
-    if (p.counter && tg.atkT > cd * 0.8 && dist < 3.6 && tg.sprinting) this.back = Math.max(this.back, 2);
+    if ((p.counter || p.insane) && tg.atkT > cd * 0.8 && dist < 3.6 && tg.sprinting && (p.counter || charge < 0.9)) this.back = Math.max(this.back, 2);
 
     // Ring Out: stay on the inside
     if (m.modeKey === 'ringout') {
@@ -335,18 +343,24 @@ export class BotBrain {
     else if (f.onGround && dist > 7 && s > 0.35 && !edgy && Math.random() < 0.12) inp.jump = true; // sprint jumping to close in
     if (f.fallDist > 0 && !f.onGround && s > 0.5 && p.jump > 0.1 && charge > 0.8) inp.sprint = false;
 
-    // shield
+    // shield: up when a swing or an arrow is coming, down to answer once they have swung
     if (f.offhand === 'shield' && f.shieldCd === 0) {
-      const threat = dist < 3.8 && tg.atkT > 8 && !tg.usingItem();
-      const arrow = m.projectiles.some(q => q.owner !== f && q.kind === 'arrow' && !q.stuck && Math.hypot(q.pos.x - f.pos.x, q.pos.z - f.pos.z) < 8);
-      const ready = charge > 0.92 && dist < 3.2 && !p.counter;
-      if (this.blockT > 0) this.blockT--;
-      else if ((threat && !ready && Math.random() < lerp(0.03, 0.22, s) * (p.counter ? 2 : 1)) || (arrow && Math.random() < s * 0.5)) this.blockT = 8 + Math.random() * 14;
-      if (this.blockT > 0) { inp.use = true; if (charge >= 1 && dist < 3 && Math.random() < lerp(0.04, 0.16, s)) this.blockT = 0; return; }
-    }
+      const th = tg.heldInfo(), tc = th && th.kind === 'melee' ? Math.min(1, tg.atkT / th.cd) : 0, facing = -Math.sin(tg.yaw) * -ux + -Math.cos(tg.yaw) * -uz;
+      const threat = dist < 4.4 && tc > 0.5 && facing > 0.6 && !tg.usingItem();
+      const arrow = (tg.useKind === 'bow' && facing > 0.8) || m.projectiles.some(q => q.owner !== f && q.kind === 'arrow' && !q.stuck && Math.hypot(q.pos.x - f.pos.x, q.pos.z - f.pos.z) < 9);
+      const axe = th && th.breaksShield && tc > 0.75 && dist < 3.8; // an axe goes straight through
+      const opening = dist < 3.1 && tg.atkT < 5 + 4 * s && charge > 0.85; // they have just swung
+      if (this.guardCd > 0) this.guardCd--;
+      if (this.blockT > 0) {
+        this.blockT--;
+        if ((opening && Math.random() < lerp(0.12, 0.8, s)) || (axe && Math.random() < lerp(0, 0.3, s))) this.blockT = 0;
+        if (this.blockT <= 0) { this.blockT = 0; this.guardCd = Math.round(lerp(18, 7, s) + Math.random() * lerp(24, 12, s)); }
+      } else if (this.guardCd <= 0 && !opening && !(axe && s > 0.5) && ((threat && Math.random() < lerp(m.modeKey === 'bulwark' ? 0.24 : 0.1, 0.45, s) * (p.counter ? 1.6 : 1)) || (arrow && Math.random() < lerp(0.05, 0.6, s)))) this.blockT = Math.round(14 + Math.random() * 16);
+      if (this.blockT > 0) { inp.use = true; return; }
+    } else this.blockT = 0;
 
     // swinging
-    const reach = lerp(2.5, 3.08, s) * (0.55 + 0.45 * f.scale);
+    const reach = (p.insane ? 3.1 : lerp(2.5, 3.08, s)) * (0.55 + 0.45 * f.scale);
     if (this.hold > 0) this.hold--;
     if (this.hold <= 0 && see && this.onTarget(reach, tg)) {
       const falling = f.fallDist > 0 && !f.onGround;
@@ -356,7 +370,8 @@ export class BotBrain {
       if (charge >= need && !(goingUp && !falling && Math.random() < 0.7)) {
         inp.attack = 1;
         this.hold = Math.floor(Math.random() * lerp(12, 2, s) + this.slow * (5 + Math.random() * 11));
-        if (s > 0.4 && Math.random() < s) this.wtap = 2 + Math.floor(Math.random() * 2);
+        if (p.insane) this.hold = 0;
+        if (s > 0.4 && (p.insane || Math.random() < s)) this.wtap = 2 + Math.floor(Math.random() * 2);
         if (p.kite && Math.random() < 0.7) this.back = 12 + Math.random() * 8;
         if (Math.random() < 0.25) this.strafe = -this.strafe;
       }
@@ -400,19 +415,6 @@ export class BotBrain {
     const err = this.aim(ax, seen.y, az, 1, pi);
     if (err < lerp(0.3, 0.1, this.s) && f.useCd === 0 && d2 > 2.5) { f.input.use = true; this.throwCd = Math.round((lerp(44, 12, this.s) + Math.random() * 16) * (1 + this.slow)); }
   }
-  bombFight(seen, tg, dist, dy, ux, uz, see) {
-    const f = this.f, s = this.s, inp = f.input;
-    this.select('bomb');
-    let wx = 0, wz = 0;
-    const want = this.p.rush ? 6 : this.p.kite ? 13 : 9;
-    if (!see || dist > want + 2) { const [a, b] = this.toward(seen.x, seen.y, seen.z); const l = Math.hypot(a, b) || 1; wx += a / l; wz += b / l; } else if (dist < want - 2) { wx -= ux; wz -= uz; }
-    wx += -uz * this.strafe * lerp(0.5, 1.2, s); wz += ux * this.strafe * lerp(0.5, 1.2, s);
-    if (f.hitWall && this.t % 5 === 0) this.strafe = -this.strafe;
-    if (see && this.throwCd <= 4) this.throwBomb(seen, dist, dy, see); else this.aim(seen.x, seen.y + 1, seen.z);
-    const [gx, gz] = this.steer(wx, wz);
-    this.go(gx, gz);
-    if (f.onGround && Math.random() < 0.03) inp.jump = true;
-  }
   ringGust(seen, tg, dist, dy, see) {
     const f = this.f, c = this.m.map.center, r = Math.hypot(f.pos.x - c[0], f.pos.z - c[2]), tr = Math.hypot(tg.pos.x - c[0], tg.pos.z - c[2]);
     // save itself: falling over the edge, blast back toward the platform
@@ -430,124 +432,14 @@ export class BotBrain {
     return true;
   }
 
-  // ---------------------------------------------------------- Crumble
-  crumble(seen, tg) {
-    const f = this.f, inp = f.input, w = this.m.world, s = this.s;
-    if (this.throwCd > 0) this.throwCd--;
-    // pick the neighbouring tile that leaves the most floor to run on
-    if (--this.dirT <= 0 || !this.safeAhead(this.dir, 1.0)) {
-      this.dirT = 3 + Math.random() * lerp(16, 3, s);
-      const y = Math.floor(f.pos.y - 0.05), open = (x, z) => { const id = w.get(x, y, z); return isTile(id) && id !== 32; };
-      const area = (x0, z0) => { // size of the connected floor from here, up to 50 tiles
-        const seenSet = new Set([x0 + z0 * 100]), q = [[x0, z0]];
-        for (let i = 0; i < q.length && q.length < 50; i++) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const x = q[i][0] + ox, z = q[i][1] + oz, k = x + z * 100;
-          if (!seenSet.has(k) && open(x, z)) { seenSet.add(k); q.push([x, z]); }
-        }
-        return q.length;
-      };
-      let best = -1e9, ba = this.dir;
-      for (let i = 0; i < 16; i++) {
-        const a = i * Math.PI / 8, at = r => [Math.floor(f.pos.x + Math.sin(a) * r), Math.floor(f.pos.z + Math.cos(a) * r)];
-        let sc = (Math.random() - 0.5) * lerp(26, 0.5, s);
-        const c1 = at(1.05), c2 = at(2.1), c3 = at(3.1);
-        if (open(...c1)) sc += area(...c1) * lerp(0, 0.3, s) + (open(...c2) ? 3 : 0) + (open(...c3) ? 1.2 : 0);
-        else if (open(...c2)) sc += area(...c2) * lerp(0, 0.3, s) - 4;
-        else if (open(...c3)) sc += area(...c3) * lerp(0, 0.3, s) - 8;
-        else sc -= 30;
-        for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (open(c1[0] + ox, c1[1] + oz)) sc += 0.4;
-        sc += Math.cos(a - this.dir) * 0.8;
-        if (sc > best) { best = sc; ba = a; }
-      }
-      this.dir = ba;
-    }
-    const dx = seen.x - f.pos.x, dz = seen.z - f.pos.z, dist = Math.hypot(dx, dz);
-    const see = w.canSee(f.pos.x, f.eyeY, f.pos.z, tg.pos.x, tg.pos.y + 1, tg.pos.z);
-    const shoot = see && dist < 14 && dist > 1.5 && f.has('pebble') && this.throwCd <= 0 && s > 0.1;
-    if (shoot) {
-      this.select('pebble');
-      const fl = dist / 1.4, ax = seen.x + seen.vx * fl * s, az = seen.z + seen.vz * fl * s;
-      const pi = solvePitch(...PROJ_SPEED.pebble, Math.hypot(ax - f.pos.x, az - f.pos.z), seen.y + 0.9 - f.eyeY);
-      const err = this.aim(ax, seen.y + 1, az, 1, pi ?? 0);
-      if (err < lerp(0.3, 0.08, s) && pi != null && f.useCd === 0) { inp.use = true; this.throwCd = Math.round(lerp(50, 10, s) * (1 + this.slow)); }
-    } else {
-      f.yaw += clamp(wrap(this.dir + Math.PI - f.yaw), -0.5, 0.5); f.pitch *= 0.8;
-    }
-    const gap = !this.safeAhead(this.dir, 0.8);
-    this.go(Math.sin(this.dir), Math.cos(this.dir), gap || s < 0.3); // skilled bots walk, which uses up less floor
-    if (f.onGround && gap) inp.jump = true;
-  }
-  safeAhead(a, r) {
-    const f = this.f, x = Math.floor(f.pos.x + Math.sin(a) * r), z = Math.floor(f.pos.z + Math.cos(a) * r), y = Math.floor(f.pos.y - 0.05), id = this.m.world.get(x, y, z);
-    return isTile(id) && id !== 32;
-  }
-
-  // ---------------------------------------------------------- Skybridge
-  bridge(seen, tg) {
-    const f = this.f, inp = f.input, m = this.m, w = m.world, s = this.s, lane = m.map.lane;
-    const side = m.spawnIndex(m.idx(f)), sign = side === 0 ? 1 : -1;
-    const goal = m.map.goals[1 - side], mine = m.map.goals[side];
-    const dx = seen.x - f.pos.x, dy = seen.y - f.pos.y, dz = seen.z - f.pos.z, dist = Math.hypot(dx, dz) || 0.01, ux = dx / dist, uz = dz / dist;
-    if (--this.strafeT <= 0) { this.strafeT = 25 + Math.random() * 20; this.strafe = -this.strafe; }
-    if (this.bridgeCd > 0) this.bridgeCd--;
-    const toGoal = Math.hypot(goal.cx - f.pos.x, goal.cz - f.pos.z);
-    const theyNear = Math.hypot(mine.cx - tg.pos.x, mine.cz - tg.pos.z), iNear = toGoal;
-    const see = !tg.dead && w.canSee(f.pos.x, f.eyeY, f.pos.z, tg.pos.x, tg.pos.y + 1.2, tg.pos.z);
-    const overlap = f.onGround ? f.pos.y : f.pos.y + 1;
-
-    // fight when somebody is close, unless it is nearly at the goal
-    const close = !tg.dead && dist < (this.p.rush ? 3.4 : 5) && Math.abs(dy) < 2.2 && see;
-    const dash = toGoal < 13 && toGoal < theyNear * 0.7; // nearly there: run for it
-    if (close && !(toGoal < 4 && dist > 1.2) && !(dash && this.s > 0.25 && this.t % 60 < 40)) {
-      const narrow = !w.groundBelow(f.pos.x, f.pos.y, f.pos.z + 1.6, 2) || !w.groundBelow(f.pos.x, f.pos.y, f.pos.z - 1.6, 2);
-      const keep = this.p;
-      if (narrow) this.p = { ...keep, strafe: 0, jump: keep.jump * 0.4, dist: 1.8 };
-      this.melee(seen, tg, dist, dy, ux, uz, see);
-      this.p = keep;
-      return;
-    }
-    // go home to defend when they are much closer to scoring
-    if (!tg.dead && theyNear < 16 && iNear > 18 && s > 0.3 && !close) {
-      const pth = w.walkable(f.pos.x, f.pos.y, f.pos.z, seen.x, seen.z) || w.path(f.pos.x, f.pos.y, f.pos.z, seen.x, seen.y, seen.z);
-      if (pth) { this.walkTo(seen.x, seen.y, seen.z, seen); return; }
-    }
-    if (f.hp < 8 && f.has('sunfruit') && dist > 7) { if (this.select('sunfruit')) inp.use = true; this.aim(seen.x, seen.y + 1, seen.z); return; }
-
-    // already a way across?
-    if (this.t % 10 === 0 || this.routeOk === undefined) this.routeOk = !!w.path(f.pos.x, f.pos.y, f.pos.z, goal.cx, goal.y, goal.cz, 2600);
-    if (this.routeOk) { this.walkTo(goal.cx, goal.y, goal.cz, null); return; }
-
-    // otherwise build along the lane
-    if (this.myLane === undefined) this.myLane = lane.z + Math.floor(Math.random() * 5) - 2;
-    const z = this.myLane + 0.5, edge = side === 0 ? lane.edgeA + 1 : lane.edgeB;
-    const past = (f.pos.x - edge) * sign; // how far beyond the island edge
-    if (past < -0.95) { this.walkTo(edge - sign * 0.6, lane.y + 1, z, null); return; }
-    if (!f.has('block')) { if (see && dist < 20 && f.has('bow')) this.bow(seen, tg, dist, dy, ux, uz, see, false); return; }
-    this.select('block');
-    const fx = Math.floor(f.pos.x), lead = f.pos.x + sign * 0.75, bx = Math.floor(lead);
-    f.yaw += clamp(wrap((sign > 0 ? -Math.PI / 2 : Math.PI / 2) - f.yaw), -0.5, 0.5);
-    f.pitch += clamp(-1.05 - f.pitch, -0.3, 0.3);
-    const ahead = w.get(bx, lane.y, this.myLane), y = lane.y;
-    const onLane = Math.abs(f.pos.z - z) < 0.35;
-    if (!ahead && bx !== fx) {
-      inp.sneak = true;
-      if (this.bridgeCd <= 0 && w.get(bx - sign, y, this.myLane)) { if (m.placeAt(f, bx, y, this.myLane)) this.bridgeCd = Math.round(lerp(16, 5, s) + Math.random() * 3 + 8 * this.slow); }
-      this.go(sign * 0.5, clamp(z - f.pos.z, -0.5, 0.5), false);
-      if (!w.get(bx, y, this.myLane)) { inp.f = 0; inp.s = 0; }
-    } else {
-      inp.sneak = !ahead;
-      this.go(sign, onLane ? 0 : (z - f.pos.z) * 2, false);
-    }
-    if (f.hitWall && f.onGround) inp.jump = true;
-    if (f.pos.y < lane.y + 0.5) { this.myLane = undefined; }
-  }
+  // ---------------------------------------------------------- walking on purpose, edges and all
   walkTo(x, y, z, look) {
     const f = this.f;
     const [ax, az] = this.toward(x, y, z);
     const l = Math.hypot(ax, az) || 1;
     if (look) this.aim(look.x, look.y + 1.2, look.z);
     else { f.yaw += clamp(wrap(Math.atan2(-ax, -az) - f.yaw), -0.45, 0.45); f.pitch *= 0.8; }
-    const goingDown = Math.hypot(x - f.pos.x, z - f.pos.z) < 3; // dropping into the goal on purpose
+    const goingDown = this.m.modeKey === 'skybridge' && Math.hypot(x - f.pos.x, z - f.pos.z) < 3; // dropping into the goal on purpose
     const narrow = !this.m.world.groundBelow(f.pos.x, f.pos.y, f.pos.z + 1.2, 2) || !this.m.world.groundBelow(f.pos.x, f.pos.y, f.pos.z - 1.2, 2);
     if (goingDown) this.go(ax / l, az / l);
     else if (narrow) { if (f.onGround && this.needsJump(ax / l, az / l)) f.input.jump = true; this.go(ax / l, az / l, this.s > 0.5); if (f.onGround && !this.m.world.groundBelow(f.pos.x + ax / l * 0.5, f.pos.y, f.pos.z + az / l * 0.5, 3)) f.input.sneak = true; } else { const [gx, gz] = this.steer(ax / l, az / l); this.go(gx, gz); }

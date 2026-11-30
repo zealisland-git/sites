@@ -1,9 +1,10 @@
 // Menus and result screens. Each screen is a function that returns HTML; clicks go through data-do attributes.
 
-import { MODES, MODE_KEYS, ITEMS, KITS, DIFFICULTY, BOT_TYPES, BOT_KEYS, RANKED_COST, RANKED_NEEDS, TIERS, DIV_RP, PRO_RP, rankOf } from './data.js';
+import { MODES, MODE_KEYS, ITEMS, KITS, SHOP, DIFFICULTY, BOT_TYPES, BOT_KEYS, RANKED_COST, RANKED_NEEDS, TIERS, DIV_RP, PRO_RP, rankOf } from './data.js';
 import { MAPS as MAP_INFO } from './world.js';
 import { COLORS } from './save.js';
 import { LOCKER, TROPHIES, challengeText, challengeReward } from './rewards.js';
+import { BOARDS, NAME_A, NAME_B, nameOf, randomName, botRows } from './board.js';
 import { icon, badge } from './icons.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +16,7 @@ export class UI {
     this.app = app; this.save = app.save;
     this.el = document.getElementById('ui');
     this.screen = 'home'; this.pick = null; this.arg = null;
-    this.mapPick = {};
+    this.mapPick = {}; this.bd = { by: 'points', mode: 'classic', data: null, err: null, name: null, edit: false };
     this.el.addEventListener('click', e => {
       const b = e.target.closest('[data-do]');
       if (!b || b.disabled) return;
@@ -24,6 +25,7 @@ export class UI {
       this.act(act, arg, b);
     });
     this.el.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.set; if (k) this.setting(k, e.target); });
+    this.el.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.name; if (k) { this.bd.name[k] = +e.target.value; } });
     this.el.addEventListener('submit', e => { e.preventDefault(); const c = e.target.querySelector('input'); if (c) this.app.joinFriend(c.value); });
   }
   show(screen, arg = null) {
@@ -45,13 +47,13 @@ export class UI {
   act(a, arg) {
     const s = this.save, snd = this.app.sound;
     switch (a) {
-      case 'go': snd.ui(arg === 'home' ? 'back' : 'click'); this.pick = null; this.show(arg); break;
+      case 'go': snd.ui(arg === 'home' ? 'back' : 'click'); this.pick = null; this.show(arg); if (arg === 'board') this.loadBoard(); break;
       case 'mode': snd.ui('click'); this.show('mode', arg); break;
       case 'unlock':
         if (s.unlock(arg)) { snd.ui('unlock'); this.toast(MODES[arg].name + ' unlocked'); this.refresh(); } else { snd.ui('deny'); this.toast(`You need ${n(MODES[arg].cost - s.d.points)} more points for ${MODES[arg].name}.`); }
         break;
       case 'buyranked':
-        if (s.buyRanked()) { snd.ui('rankup'); this.toast('Ranked unlocked. Every minigame starts at Bronze III.'); this.refresh(); } else snd.ui('deny');
+        if (s.buyRanked()) { snd.ui('rankup'); this.toast('Ranked unlocked. Every minigame starts at Bronze I.'); this.refresh(); } else snd.ui('deny');
         break;
       case 'diff': s.d.difficulty = arg; s.write(); snd.ui('click'); this.refresh(); break;
       case 'map': this.mapPick[this.arg] = arg; snd.ui('click'); this.refresh(); break;
@@ -69,6 +71,13 @@ export class UI {
       case 'px': s.d.settings.px = +arg; s.write(); this.app.view.resize(); this.app.redraw(); snd.ui('click'); this.refresh(); break;
       case 'shadows': s.d.settings.quality = s.d.settings.quality === 'low' ? 'medium' : 'low'; s.write(); this.app.view.applyQuality(); this.app.redraw(); this.refresh(); break;
       case 'toggle': s.d.settings[arg] = !s.d.settings[arg]; s.write(); this.refresh(); break;
+      case 'board': this.bd.by = arg; snd.ui('click'); this.loadBoard(); break;
+      case 'bmode': this.bd.mode = arg; snd.ui('click'); this.loadBoard(); break;
+      case 'bbots': s.d.board.bots = !s.d.board.bots; s.write(); snd.ui('click'); this.refresh(); break;
+      case 'bedit': this.bd.edit = !this.bd.edit; this.bd.name = null; snd.ui('click'); this.refresh(); break;
+      case 'bdice': this.bd.name = randomName(); snd.ui('click'); this.refresh(); break;
+      case 'bjoin': this.joinBoard(); break;
+      case 'bleave': snd.ui('back'); this.app.board.leave().then(() => { this.toast('You left the leaderboard.'); this.bd.edit = false; this.loadBoard(); }, e => this.toast(e.message)); break;
       case 'reset': this.show('reset'); break;
       case 'resetyes': s.reset(); snd.ui('back'); this.show('home'); this.toast('Progress erased.'); break;
       case 'host': snd.ui('click'); this.app.hostFriend(); break;
@@ -114,8 +123,8 @@ export class UI {
         <button class="btn big" data-do="go:ranked">${best ? badge(rankOf(d.ranks[best].rp)) : icon(d.ranked ? 'trophy' : 'lock')}<span>Ranked<small>${d.ranked ? (best ? 'Best: ' + rankOf(d.ranks[best].rp).label : 'No matches yet') : 'Locked'}</small></span></button>
         <button class="btn big" data-do="go:training">${icon('target')}<span>Training<small>Basic kit, practice bot</small></span></button>
         <button class="btn big" data-do="go:friend">${icon('friend')}<span>Friend duel<small>Play another person</small></span></button>
-        <div class="row"><button class="btn" data-do="go:locker">${icon('hat')}Locker</button><button class="btn" data-do="go:trophies">${icon('star')}Trophies</button></div>
-        <div class="row"><button class="btn" data-do="go:settings">${icon('gear')}Settings</button><button class="btn" data-do="go:help">${icon('help')}How to play</button></div>
+        <div class="row"><button class="btn" data-do="go:board">${icon('board')}Leaderboard</button><button class="btn" data-do="go:trophies">${icon('star')}Trophies</button></div>
+        <div class="row three"><button class="btn" data-do="go:locker">${icon('hat')}Locker</button><button class="btn" data-do="go:settings">${icon('gear')}Settings</button><button class="btn" data-do="go:help">${icon('help')}Help</button></div>
       </nav>
       <aside class="chal"><h3>Challenges</h3><ul>${this.chals()}</ul></aside>
       <div class="tally">${pts(d.points)}<span>${n(d.lifetime)} earned in total</span>${d.streak > 1 ? `<span>Win streak ${d.streak}</span>` : ''}${goal}</div>
@@ -129,6 +138,38 @@ export class UI {
     return `<div class="panel wide">${this.head('Trophies')}<div class="scroll"><h3>Challenges</h3><ul class="chals">${this.chals()}</ul>
       ${d.rivals.length ? `<h3>Rivals</h3><p>These bots beat you. They may turn up again: beat them for revenge points. ${d.rivals.map(r => `<b>${esc(r.name)}</b>${r.n > 1 ? ` (${r.n} times)` : ''}`).join(', ')}.</p>` : ''}
       <h3>Trophies, ${got} of ${all}</h3><div class="trophies">${Object.entries(TROPHIES).map(([k, t]) => `<div class="${d.trophies.includes(k) ? '' : 'no'}">${icon(t.icon)}<b>${t.name}</b><span>+${t.reward}</span><p>${t.text}</p></div>`).join('')}</div></div></div>`;
+  }
+  // ---------------------------------------------------------------- leaderboard
+  async loadBoard() {
+    const b = this.bd, want = b.by + b.mode; b.err = null; b.data = null;
+    if (this.screen === 'board') this.refresh();
+    try { const d = await this.app.board.load(b.by, b.mode); if (b.by + b.mode === want) b.data = d; } catch { if (b.by + b.mode === want) b.err = 'The online board cannot be reached right now, so this shows only you and the bots.'; }
+    if (this.screen === 'board') this.refresh();
+  }
+  async joinBoard() {
+    const b = this.bd, nm = b.name || this.save.d.board, first = !this.save.d.board.on;
+    try { await this.app.board.join(nm.a, nm.b); this.app.sound.ui('unlock'); b.edit = false; b.name = null; this.toast(first ? `You are on the leaderboard as ${nameOf(nm.a, nm.b)}.` : `You are now ${nameOf(nm.a, nm.b)}.`); this.loadBoard(); } catch (e) { this.app.sound.ui('deny'); this.toast(e.status ? e.message : 'The leaderboard cannot be reached. Try again in a moment.'); }
+  }
+  s_board() {
+    const b = this.bd, d = this.save.d, on = d.board.on, mine = this.app.board.local(b.by, b.mode), rk = b.by === 'mode';
+    const rows = [];
+    if (b.data) for (const r of b.data.top) rows.push({ name: nameOf(r.a, r.b), tag: r.id, color: (COLORS[r.c] || COLORS[0])[0], accent: (COLORS[r.c] || COLORS[0])[1], v: r.v, me: r.me });
+    if (!rows.some(r => r.me) && mine > 0 && !(on && b.data && b.data.you)) rows.push({ name: on ? nameOf(d.board.a, d.board.b) : 'You', color: COLORS[d.color][0], accent: COLORS[d.color][1], v: mine, me: true, here: !on });
+    if (d.board.bots) rows.push(...botRows(b.by, b.mode));
+    rows.sort((x, y) => y.v - x.v || (x.me ? -1 : y.me ? 1 : 0));
+    const val = v => (rk ? `${badge(rankOf(v))}<span>${rankOf(v).label}<small>${n(v)} points</small></span>` : n(v));
+    const line = (r, i) => `<li class="${r.me ? 'me' : ''} ${r.bot ? 'npc' : ''}"><span class="place">${i}</span><i class="face" style="--c:${r.color};--b:${r.accent}"></i><span class="who">${esc(r.name)}${r.tag ? `<small>#${r.tag}</small>` : ''}${r.bot ? '<small class="tagged">Bot</small>' : ''}${r.me ? `<small class="tagged you">You${r.here ? ', this computer only' : ''}</small>` : ''}</span><span class="val">${val(r.v)}</span></li>`;
+    const shown = rows.slice(0, 40), far = on && b.data && b.data.you && !rows.some(r => r.me);
+    const nm = b.name || (b.name = { a: d.board.a, b: d.board.b }), sel = (k, list) => `<select data-name="${k}" aria-label="Part ${k === 'a' ? 'one' : 'two'} of your name">${list.map((x, i) => `<option value="${i}" ${i === nm[k] ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+    const form = `<div class="joinrow">${sel('a', NAME_A)}${sel('b', NAME_B)}<button class="btn small" data-do="bdice">Surprise me</button><button class="btn primary" data-do="bjoin">${on ? 'Save name' : 'Join'}</button>${on ? '<button class="btn small" data-do="bedit">Cancel</button>' : ''}</div>`;
+    return `<div class="panel wide">${this.head('Leaderboard')}<div class="scroll">
+      <div class="seg">${Object.entries(BOARDS).map(([k, l]) => `<button class="${k === b.by ? 'on' : ''}" data-do="board:${k}">${l}</button>`).join('')}</div>
+      ${rk ? `<div class="seg modes">${MODE_KEYS.map(k => `<button class="${k === b.mode ? 'on' : ''}" data-do="bmode:${k}" title="${MODES[k].name}" aria-label="${MODES[k].name}">${icon(MODES[k].icon)}</button>`).join('')}</div><p><b>${MODES[b.mode].name}</b></p>` : ''}
+      <div class="joinbox">${on && !b.edit ? `<p>You are <b>${nameOf(d.board.a, d.board.b)}</b>.${b.data && b.data.you ? ` Place ${n(b.data.you.place)} of ${n(b.data.total)} players here.` : ''}</p><div class="joinrow"><button class="btn small" data-do="bedit">Change name</button><button class="btn small" data-do="bleave">Leave the leaderboard</button></div>` : on ? form : `<p><b>Join the online leaderboard.</b> Pick a name. Everybody who plays can see that name, your fighter's look and your scores, and nothing else.</p>${form}`}</div>
+      ${b.err ? `<p class="error">${b.err}</p>` : !b.data ? '<p class="note">Loading…</p>' : ''}
+      <ol class="board">${shown.map((r, i) => line(r, i + 1)).join('')}${far ? `<li class="me gap"><span class="place">${n(b.data.you.place)}</span><i class="face" style="--c:${COLORS[d.color][0]};--b:${COLORS[d.color][1]}"></i><span class="who">${nameOf(d.board.a, d.board.b)}<small class="tagged you">You</small></span><span class="val">${val(b.data.you.v)}</span></li>` : ''}</ol>
+      <button class="toggle ${d.board.bots ? 'on' : ''}" data-do="bbots" role="switch" aria-checked="${d.board.bots}"><span>Show bots to chase</span><i></i></button>
+      <p class="note">Scores come from each player's own browser.</p></div></div>`;
   }
   s_locker() {
     const d = this.save.d, look = this.app.look || (this.app.look = { ...d.wear }), want = Object.keys(LOCKER).find(g => !d.owned[g].includes(look[g]));
@@ -156,6 +197,7 @@ export class UI {
     return `<div class="panel">${this.head(m.name, 'modes')}<div class="scroll modepage" style="--c:${m.color}">
       <p class="lead">${m.how}</p>
       <h3>Your kit</h3>${this.kitRow(m.kit)}
+      ${m.lanterns ? `<h3>The stall sells</h3><ul class="kit">${SHOP.map(i => `<li title="${esc(ITEMS[i.id] ? ITEMS[i.id].desc : '')}">${icon(i.icon || i.id)}<span>${i.name}</span></li>`).join('')}</ul>` : ''}
       ${m.maps.length > 1 ? `<h3>Map</h3><div class="seg">${['any', ...m.maps].map(x => `<button class="${x === map ? 'on' : ''}" data-do="map:${x}">${x === 'any' ? 'Random' : MAP_INFO[x].name}</button>`).join('')}</div>` : `<h3>Map</h3><p>${MAP_INFO[m.maps[0]].name}: ${MAP_INFO[m.maps[0]].blurb.toLowerCase()}.</p>`}
       <h3>Bots</h3><div class="seg">${Object.entries(DIFFICULTY).map(([x, o]) => `<button class="${x === d ? 'on' : ''}" data-do="diff:${x}">${o.name}<small>${o.mult === 1 ? 'normal points' : '×' + o.mult + ' points'}</small></button>`).join('')}</div>
       <p class="note">${DIFFICULTY[d].note}</p>
@@ -169,7 +211,7 @@ export class UI {
       const a = d.unlocked.length, ok1 = a >= RANKED_NEEDS, ok2 = d.points >= RANKED_COST;
       return `<div class="panel">${this.head('Ranked')}<div class="scroll center">
         <div class="ladder">${TIERS.map((t, i) => badge({ tier: i, div: 0, color: t.color, dark: t.dark, label: t.name })).join('')}</div>
-        <p class="lead">Every minigame has its own rank, from Bronze III to Pro. Wins raise your ranked points, losses lower them, and the bots get tougher as you climb.</p>
+        <p class="lead">Every minigame has its own rank, from Bronze I up to Pro. Wins raise your ranked points, losses lower them, and the bots get tougher as you climb.</p>
         <ul class="reqs"><li class="${ok1 ? 'ok' : ''}"><b>${Math.min(a, RANKED_NEEDS)} / ${RANKED_NEEDS}</b> minigames owned</li><li class="${ok2 ? 'ok' : ''}"><b>${n(Math.min(d.points, RANKED_COST))} / ${RANKED_COST}</b> points</li></ul>
         <button class="btn big gold" data-do="buyranked" ${s.canBuyRanked() ? '' : 'disabled'}>Unlock ranked for ${RANKED_COST}</button>
       </div></div>`;
@@ -185,8 +227,8 @@ export class UI {
   }
   trainControls() {
     const t = this.save.d.training;
-    return `<h3>The bot</h3><div class="seg">${[['still', 'Stands still'], ['walk', 'Moves only'], ['fight', 'Fights back']].map(([k, l]) => `<button class="${t.behavior === k ? 'on' : ''}" data-do="behavior:${k}">${l}</button>`).join('')}</div>
-      <label class="slider"><span>Bot skill</span><input type="range" min="0" max="1" step="0.05" value="${t.skill}" data-set="tskill"><output>${this.fmt('tskill', t.skill)}</output></label>`;
+    return `<h3>The bot</h3><div class="seg">${[['still', 'Stands still'], ['walk', 'Moves only'], ['fight', 'Fights back'], ['insane', 'Insane']].map(([k, l]) => `<button class="${t.behavior === k ? 'on' : ''}" data-do="behavior:${k}">${l}</button>`).join('')}</div>
+      ${t.behavior === 'insane' ? '<p class="note">The Insane bot always plays at full strength.</p>' : ''}<label class="slider" ${t.behavior === 'insane' ? 'hidden' : ''}><span>Bot skill</span><input type="range" min="0" max="1" step="0.05" value="${t.skill}" data-set="tskill"><output>${this.fmt('tskill', t.skill)}</output></label>`;
   }
   s_training() {
     return `<div class="panel">${this.head('Training arena')}<div class="scroll">
@@ -222,11 +264,11 @@ export class UI {
   }
   s_settings() {
     return `<div class="panel">${this.head('Settings')}<div class="scroll">${this.settingsBody()}
-      <h3>Progress</h3><p>Points, unlocks and ranks are saved in this browser only.</p><button class="btn" data-do="reset">Erase all progress</button></div></div>`;
+      <h3>Progress</h3><p>Points, unlocks and ranks are saved in this browser only.${this.save.d.board.on ? ' Your leaderboard scores are also kept online.' : ''}</p><button class="btn" data-do="reset">Erase all progress</button></div></div>`;
   }
   s_reset() { return `<div class="panel narrow">${this.head('Erase progress', 'settings')}<div class="scroll center"><p class="lead">This erases your points, unlocked minigames and every rank. It cannot be undone.</p><div class="actions"><button class="btn big" data-do="go:settings" data-focus>Keep my progress</button><button class="btn big danger" data-do="resetyes">Erase everything</button></div></div></div>`; }
   controlsTable() {
-    const rows = [['W A S D', 'Walk'], ['Mouse or arrow keys', 'Look around'], ['Left click', 'Attack. Hold to break placed blocks'], ['Right click or E', 'Use: shoot, eat, throw, block, place'], ['Space', 'Jump'], ['Shift, or W twice', 'Sprint'], ['C', 'Sneak (stops you falling off edges)'], ['1 to 6, or scroll', 'Switch item'], ['Esc', 'Pause']];
+    const rows = [['W A S D', 'Walk'], ['Mouse or arrow keys', 'Look around'], ['Left click', 'Attack. Hold to break placed blocks'], ['Right click or E', 'Use: shoot, eat, throw, block, place'], ['Space', 'Jump'], ['Shift, or W twice', 'Sprint'], ['C', 'Sneak (stops you falling off edges)'], ['1 to 9, or scroll', 'Switch item'], ['F', 'Open your stall in Last Lantern'], ['Esc', 'Pause']];
     return `<table class="keys">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
   }
   s_help() {

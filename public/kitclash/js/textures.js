@@ -30,6 +30,20 @@ const DRAW = {
   ice(x, y) { const k = (x * 2 + y * 3) % 17; if (k === 0) return 1; if (k === 1) return 0.84; if (x === 0 || y === 0) return 0.98; return 0.92 * speck(x, y, 10, 0.04); },
   // trampoline: rings with a light middle
   bounce(x, y) { const d = Math.floor(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5))); return d === 7 ? 0.6 : d === 6 ? 0.8 : d % 2 ? 1 : 0.84; },
+  // land
+  grass(x, y) { const a = rnd(x, Math.floor(y / 2), 21), b = rnd(x, y, 22); return a > 0.82 ? 1 : a < 0.16 ? 0.78 : 0.87 + Math.floor(b * 3) / 2 * 0.07; },
+  dirt(x, y) { const a = rnd(Math.floor(x / 2), Math.floor(y / 2), 23), b = rnd(x, y, 24); return 0.8 + Math.floor(a * 4) / 3 * 0.14 + (b > 0.93 ? 0.06 : b < 0.07 ? -0.16 : 0); },
+  stone(x, y) { const a = rnd(Math.floor((x + Math.floor(y / 3) * 2) / 5), Math.floor(y / 3), 25), crack = (x * 3 + y * 5 + Math.floor(rnd(0, Math.floor(y / 3), 26) * 9)) % 23 === 0; return crack ? 0.66 : 0.82 + Math.floor(a * 4) / 3 * 0.15; },
+  sand(x, y) { const wave = Math.sin(x * 0.4 + Math.sin(y * 0.5) * 1.5 + y * 0.9); return wave > 0.82 ? 0.88 : 0.95 * speck(x, y, 27, 0.07); },
+  water(x, y) { const k = (x + Math.floor(Math.sin(y * 0.8) * 2) + 32) % 9; return k === 0 && y % 3 ? 1 : y % 5 === 0 && x % 7 < 4 ? 0.97 : 0.86; },
+  bark(x, y) { const u = (x + Math.floor(rnd(0, Math.floor(y / 5), 28) * 3)) % 4; return u === 0 ? 0.7 : u === 2 ? 1 : 0.88 * speck(x, y, 29, 0.1); },
+  leaf(x, y) { const a = rnd(Math.floor(x / 2), Math.floor(y / 2), 30), b = rnd(x, y, 31); return a < 0.22 ? 0.66 : b > 0.85 ? 1 : 0.82 + Math.floor(a * 3) / 2 * 0.1; },
+  snow(x, y) { return rnd(x, y, 32) > 0.94 ? 0.9 : 0.98; },
+  strata(x, y) { const row = Math.floor(y / 2), a = rnd(0, row, 33); return (y % 5 === 0 ? 0.76 : 0.84 + a * 0.14) * speck(x, y, 34, 0.06); },
+  gravel(x, y) { const a = rnd(Math.floor((x + Math.floor(y / 2)) / 2), Math.floor(y / 2), 35), b = rnd(x, y, 39); return a > 0.8 ? 1 : a < 0.2 ? 0.74 : 0.84 + Math.floor(b * 3) / 2 * 0.1; },
+  moss(x, y) { const a = rnd(Math.floor(x / 4), Math.floor(y / 3), 36), b = rnd(x, y, 37); return a > 0.55 ? (b > 0.5 ? 1 : 0.9) : 0.74 + Math.floor(b * 3) / 2 * 0.1; },
+  // player bricks
+  brick(x, y) { const row = Math.floor(y / 4), v = y % 4, u = (x + (row % 2) * 4) % 8; if (v === 3 || u === 7) return 0.6; return (v === 0 ? 1 : 0.9) * speck(x, y, 38, 0.06); },
   warn(x, y) { const c = Math.abs(((x * 3 + y * 2) % 11) - 5) < 1 || Math.abs(((x - y * 2 + 40) % 9) - 4) < 1; if (x === 0 || y === 0 || x === 15 || y === 15) return 0.62; return c ? 0.5 : 0.98; },
 };
 
