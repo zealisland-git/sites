@@ -34,6 +34,9 @@ const SCHEMA = [
      PRIMARY KEY (mode, pid)) WITHOUT ROWID`,
   'CREATE INDEX IF NOT EXISTS kc_ranks_rp ON kc_ranks (mode, rp)',
   'CREATE INDEX IF NOT EXISTS kc_ranks_pid ON kc_ranks (pid)',
+  // one time only: the entry left behind by the test after publishing
+  `DELETE FROM kc_ranks WHERE pid = 'VEC6C6XZDC'`,
+  `DELETE FROM kc_players WHERE id = 'VEC6C6XZDC'`,
 ];
 let schemaReady = null;
 function ensureSchema(db) {
