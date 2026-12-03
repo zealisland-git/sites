@@ -16,7 +16,7 @@ const blank = () => ({
   furn: ['mat', 'bucket'], placed: { bed: 'mat', tub: 'bucket' }, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, owned: { paint: [''], paper: [''], floor: [''], trim: [''], out: [''] }, dye: {}, outfits: [], scents: [], ver: 0, sg: '', sgAt: 0, tut: { done: {}, paid: {}, n: 0 }, tips: {}, gl: 2, lessons: {},
   stats: {}, goal: 0, skills: { speed: { lv: 1, xp: 0 }, smarts: { lv: 1, xp: 0 }, focus: { lv: 1, xp: 0 } },
   jobs: {}, seen: {}, breeds: {}, egg: null, calm: 0, team: [], slots: 2, npc: { day: 0, n: 0, done: [] }, held: [],
-  boost: 0, sfx: true, music: true, seed: Math.floor(Math.random() * 1e6), waves: {},
+  boost: 0, sfx: true, music: true, seed: Math.floor(Math.random() * 1e6), waves: {}, run: { n: 0, d: 0, got: 0, fin: 0 },
   online: { joined: false, key: '', a: 0, b: 0, friends: [], claimed: [], patted: {}, me: '', settled: [] }, t: Date.now(),
 });
 const num = (v, d, lo = -1e15, hi = 1e15) => (Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, lo, hi) : d);
@@ -95,6 +95,7 @@ function load() {
   const eg = obj(r.egg); if (has(EGGS, eg.type) && has(SPECIES, eg.sp)) s.egg = { type: eg.type, sp: eg.sp, rad: !!eg.rad, warm: num(eg.warm, 0, 0, 100) };
   s.calm = num(r.calm, 0, 0, Date.now() + 300000);
   s.boost = num(r.boost, 0); s.sfx = r.sfx !== false; s.music = r.music !== false; s.seed = num(r.seed, s.seed); s.waves = obj(r.waves);
+  { const rn = obj(r.run); s.run = { n: Math.floor(num(rn.n, 0, 0, 1e5)), d: num(rn.d, 0, 0, 1e7), got: Math.floor(num(rn.got, 0, 0, 5)), fin: Math.floor(num(rn.fin, 0, 0, 1e5)) }; }
   const o = obj(r.online);
   if (old) { const at = s.goal; s.goal = 0; s.fresh = true; s.oldGoal = at; }
   s.online = { hide: !!o.hide, joined: !!o.joined, key: typeof o.key === 'string' ? o.key : '', a: num(o.a, 0, 0, 19), b: num(o.b, 0, 0, 19), friends: arr(o.friends).filter(x => typeof x === 'string').slice(0, 20), claimed: arr(o.claimed).slice(-120), patted: obj(o.patted), me: typeof o.me === 'string' ? o.me : '', settled: arr(o.settled).filter(x => typeof x === 'string').slice(-80) };

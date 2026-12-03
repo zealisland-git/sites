@@ -1,6 +1,20 @@
 {
   "updates": [
     {
+      "v": 3,
+      "date": "December 2, 2026",
+      "title": "The Pet Marathon, walk-in shops and a public suggestion board",
+      "notes": [
+        "The Pet Marathon is here! Run 500 pawmiles in three weeks. The bar at the top shows how far your pet has got, and finishers win the Marathon medal.",
+        "Every animal now walks and runs the way it really does.",
+        "Fixed the pizza job: after the dough you can add toppings and bake again.",
+        "Everyone can read the suggestions and complaints on the board and say “me too”. The developer answers and comments on them.",
+        "The Supermarket and the Pizza Shop are walk-in now, with different sections: fruit and veg, a cold counter, aisles, bath and care, a storeroom, a kitchen and a topping pantry.",
+        "Every shop is as big outside as it is inside, so the town island is bigger.",
+        "A Credits page lists the free tools the game is built with. Find it under Help."
+      ]
+    },
+    {
       "v": 2,
       "date": "November 30, 2026",
       "title": "Better trades, a tutorial and a suggestion box",

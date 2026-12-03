@@ -21,7 +21,7 @@ function make(n) {
   const a = mine.length > 1 ? pickOf(R, mine) : pickOf(R, kinds.filter(k => tier(k) < 2)), b = pickOf(R, kinds.filter(k => k !== a && tier(k) <= 3));
   out.push({ who: who[0][0], face: who[0][1], want: { k: 'pet', species: a }, give: { k: 'pet', species: swap(a, R() < 0.4 ? 1 : 0) } });
   out.push({ who: who[1][0], face: who[1][1], want: { k: 'pet', species: b }, give: R() < 0.5 ? { k: 'coins', n: [80, 160, 300, 600, 1200][tier(b)], per: 1 } : { k: 'pet', species: swap(b, 0) } });
-  const ws = Object.keys(WEAR), have = S.wear, w1 = have.length ? pickOf(R, have) : pickOf(R, ws.filter(k => WEAR[k].price < 80)), better = ws.filter(k => k !== w1 && !have.includes(k) && WEAR[k].price >= WEAR[w1].price * 0.8 && WEAR[k].price <= WEAR[w1].price * 2.2);
+  const ws = Object.keys(WEAR).filter(k => !WEAR[k].prize), have = S.wear.filter(k => !WEAR[k].prize), w1 = have.length ? pickOf(R, have) : pickOf(R, ws.filter(k => WEAR[k].price < 80)), better = ws.filter(k => k !== w1 && !have.includes(k) && WEAR[k].price >= WEAR[w1].price * 0.8 && WEAR[k].price <= WEAR[w1].price * 2.2);
   out.push({ who: who[2][0], face: who[2][1], want: { k: 'wear', id: w1 }, give: better.length ? { k: 'wear', id: pickOf(R, better) } : { k: 'coins', n: 100 } });
   const f = pickOf(R, Object.keys(FOODS).filter(k => k !== 'slice')), nn = 2 + Math.floor(R() * 3); out.push({ who: who[3][0], face: who[3][1], want: { k: 'food', id: f, n: nn }, give: { k: 'coins', n: FOODS[f].price * nn * 2 > 75 ? 100 : 50 } });
   return out;

@@ -6,7 +6,7 @@ import { PLACES, NEEDS, LEVELS, BUILDS, EGGS, HOMES, FOLK } from './data.js';
 import { Pet, cleanPet, freshLook } from './pet.js';
 import { Fx } from './fx.js';
 import { makeTown } from './town.js';
-import { makeShop, makeHome, makeChooser } from './rooms.js';
+import { makeHome, makeChooser } from './rooms.js';
 import { clamp, damp, dispose } from './build.js';
 import { ui, ICON, hud, frame as uiFrame, openTab, closePanel, insets, say, results, actBar, gameHud, choose, drawChoose, walkerMenu, render, bootHelp } from './ui.js';
 import { sync, person } from './net.js';
@@ -17,6 +17,9 @@ import { U, Sky, Post, roomEnv, phone } from './gfx.js';
 import { makeSchool } from './school.js';
 import { makeCafe } from './cafe.js';
 import { makeStore } from './store.js';
+import { makeMarket } from './market.js';
+import { ran, tickRace } from './marathon.js';
+import { makePizzeria } from './pizzeria.js';
 import { makeBoutique } from './boutique.js';
 import { makeSpa } from './spa.js';
 import { updateOthers, otherHit, yardRoots, others, whereIs } from './others.js';
@@ -57,7 +60,7 @@ app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key
 app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}A mystery revealed` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
-const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa }; let homePlace = null, guestPlace = null;
+const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa, market: makeMarket, pizza: makePizzeria }; let homePlace = null, guestPlace = null;
 function setPlace(pl) {
   app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
 }
@@ -79,7 +82,7 @@ app.goTo = (id, room) => {
       setPlace(app.town); const d = stall ? app.town.spots.trade : fromLot ? Object.values(app.town.spots).find(s => s.owner && s.owner.id === fromLot) : PLACES[from] && app.town.spots[PLACES[from].inside || from];
       if (d) { p.root.position.set(d.door.x + Math.sin(d.yaw) * 1.4, 0, d.door.z + Math.cos(d.yaw) * 1.4); p.face(d.yaw); if (d.owner) view.yaw = view.cy = d.yaw; } else { p.root.position.copy(app.town.spawn); p.face(0); }
     } else {
-      const pl = id === 'home' ? freshHome() : id === 'visit' ? freshGuest(room) : (shops[id] = shops[id] || (WALKIN[id] ? WALKIN[id]() : makeShop(id))); if (pl.setEgg) pl.setEgg(); setPlace(pl);
+      const pl = id === 'home' ? freshHome() : id === 'visit' ? freshGuest(room) : (shops[id] = shops[id] || WALKIN[id]()); if (pl.setEgg) pl.setEgg(); setPlace(pl);
       p.root.position.copy(room && pl.at && typeof room === 'string' ? pl.at(room) : pl.stand); p.face(pl.building ? Math.PI : 0); app.target = null; app.path = null; app.pet.root.position.y = 0; if (pl.keeper) pl.keeper.joy = 1.6; sfx('door');
     }
     app.place.update(0.016); updateTeam(0.016); hud(); $('#fade').classList.remove('on'); app.frozen = false; moving = null;
@@ -179,7 +182,7 @@ addEventListener('keyup', e => { if (TURN[e.code]) app.keys[TURN[e.code]] = fals
 addEventListener('blur', () => { app.keys = {}; });
 
 // ---- walking -----------------------------------------------------------------------
-const before = new T.Vector3(); let stuck = 0;
+const before = new T.Vector3(); let stuck = 0, held = 0;
 function walk(dt) {
   const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1);
   if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
@@ -189,11 +192,12 @@ function walk(dt) {
   const l = Math.hypot(dx, dz);
   if (l > 0.01) {
     if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; }
+    held += dt; sp = Math.min(sp, 1.9 + held * held * 5 + held * 2.5); // set off at a walk, then trot and run
     before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) keepOnLand(pos, 6); else { app.place.assist && app.place.assist(pos, dx / l, dz / l, dt); app.place.collide(pos); }
-    const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
+    const went = before.distanceTo(pos); ran(went); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
     p.speed = damp(p.speed, sp, 6, dt);
-  } else p.speed = damp(p.speed, 0, 7, dt);
+  } else { p.speed = damp(p.speed, 0, 7, dt); held = 0; }
 }
 function prompts() {
   const el = $('#prompt'); let text = '', fn = null;
@@ -241,7 +245,7 @@ function loop(now) {
 function tick(real, dt) {
   app.time += dt; U.time.value = app.time;
   if (S.pets.length && app.pet) {
-    sky(dt); tickNeeds(Math.min(1, real), { place: app.place.key, rain: app.rain > 0.4, busy: app.busy }); walk(dt);
+    sky(dt); tickNeeds(Math.min(1, real), { place: app.place.key, rain: app.rain > 0.4, busy: app.busy }); walk(dt); tickRace(dt);
     if (app.act) app.act.update(dt);
     app.pet.update(dt); updatePowers(dt); updateTeam(dt); updateOthers(dt); scentTrail(dt); prompts(); thought(); uiFrame(dt);
   }

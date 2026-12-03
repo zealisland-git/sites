@@ -253,7 +253,7 @@ body.cine::before, body.cine::after { content: ''; position: fixed; left: 0; rig
 #jobhud .work { position: absolute; left: 50%; bottom: calc(18px + var(--sb)); transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); padding: 12px; display: grid; gap: 10px; }
 .jrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 8px; } .jp { margin: 0; font-weight: 500; text-align: center; }
 .jt { background: var(--lift); border: 1px solid var(--line); border-radius: 12px; padding: 4px 4px 7px; font: 600 12.5px/1.1 var(--body); color: var(--ink); min-width: 0; } .jt img { width: 60px; height: 60px; object-fit: contain; display: block; margin: 0 auto 2px; pointer-events: none; } .jt[aria-pressed=true] { border-color: var(--amber); background: rgba(230, 174, 95, .22); }
-.jbtns { display: grid; grid-template-columns: 1fr 2fr; }
+.jbtns { display: grid; grid-template-columns: 1fr 2fr; } .ptops { display: grid; gap: 10px; }
 .gauge { display: grid; gap: 10px; } .gauge p { margin: 0; text-align: center; font-weight: 500; }
 .gbar { position: relative; height: 26px; border-radius: 13px; background: linear-gradient(90deg, #35506b, #4a6a4a 45%, #8c5a2a 80%, #7a2a1c); overflow: hidden; } .gbar em { position: absolute; top: 0; bottom: 0; background: linear-gradient(#ffd98a, #e0a03a); opacity: .95; border-radius: 4px; } .gbar i { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: #fff; border-radius: 3px; box-shadow: 0 0 10px #fff; z-index: 2; } .gbar .fillbar { left: 0; top: 0; bottom: 0; width: 0; margin: 0; border-radius: 0; box-shadow: none; opacity: .92; z-index: 0; } .gbar em + .fillbar { mix-blend-mode: normal; } .gbar:has(.fillbar) { background: rgba(0, 0, 0, .35); } .gbar:has(.fillbar) em { z-index: 1; background: none; border: 2px solid #ffd98a; border-radius: 6px; }
 .cheer { position: absolute; left: 50%; top: 32%; transform: translate(-50%, 10px); opacity: 0; font: 400 38px/1.1 var(--head); color: #ffe2a0; text-shadow: 0 0 24px rgba(255, 190, 90, .8), 0 2px 10px #000; transition: opacity .25s, transform .25s; white-space: nowrap; } .cheer.on { opacity: 1; transform: translate(-50%, 0); } .cheer.bad { color: #f0b0a6; }
@@ -394,3 +394,36 @@ textarea.field { width: 100%; resize: vertical; min-height: 92px; font: 500 15.5
 body.tutoring #looktip { display: none; }
 @media (min-width: 900px) { #tut, #tut.beside { left: auto; right: calc(18px + var(--sr)); transform: none; width: 400px; } #tut.up { top: calc(150px + var(--st)); } body.tutoring #recenter { bottom: calc(330px + var(--sb)); } body.tutoring #powers { bottom: calc(390px + var(--sb)); } }
 @media (max-width: 760px) { #tut { bottom: calc(150px + var(--sb)); } #tut.up { top: calc(112px + var(--st)); } #tut h3 { font-size: 20px; } #tut p { font-size: 14.5px; } }
+/* the suggestion board */
+.devsays { display: block; margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--amber); background: rgba(230, 174, 95, .12); border-radius: 0 10px 10px 0; font-size: 14.5px; overflow-wrap: anywhere; } .devsays b { display: block; color: var(--amber); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; } .item.sgrow .devsays { margin-bottom: 2px; }
+.sgcard p { margin: 6px 0; } .sgbtns { gap: 8px; } .sgbtns .btn[aria-pressed=true] { border-color: var(--leaf); background: rgba(163, 181, 107, .22); } .btn.ghost { opacity: .7; } textarea.field.small { min-height: 58px; margin: 4px 0 8px; font-size: 14.5px; }
+/* the Pet Marathon bar along the top, and its panel */
+#run { position: absolute; left: 50%; top: calc(14px + var(--st)); transform: translateX(-50%); width: clamp(230px, calc(100vw - 660px), 380px); display: grid; gap: 7px; padding: 9px 14px 11px; background: var(--glass); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-align: left; font: 500 13px/1.1 var(--body); cursor: pointer; }
+#run:hover { border-color: rgba(230, 174, 95, .5); }
+#run .rt { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+#run .rt b { color: var(--amber); font-weight: 700; }
+#run .rn { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+#run small { color: var(--ink2); font-size: 11.5px; font-weight: 500; }
+.rbar { position: relative; display: block; height: 8px; border-radius: 99px; background: rgba(255, 236, 205, .1); overflow: hidden; }
+.rbar i, .rbar u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; transition: width .4s; }
+.rbar u { background: rgba(230, 174, 95, .2); }
+.rbar i { background: linear-gradient(90deg, #c9773f, var(--amber)); }
+#run.full .rbar i, .runhead.full .rbar i { background: linear-gradient(90deg, #d4a04c, #fae3ae); }
+#run.off { width: auto; } #run.off .rt { gap: 12px; }
+body.racing #newver { top: calc(72px + var(--st)); }
+.runhead { display: grid; gap: 8px; background: var(--lift); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 13px; margin-bottom: 12px; }
+.runhead > small { color: var(--ink2); } .runhead > b { font: 400 30px/1 var(--head); } .runhead > b small { font: 500 14px var(--body); color: var(--ink2); } .runhead .rbar { height: 12px; }
+.runmiles { display: grid; gap: 6px; }
+.runmiles div { display: grid; grid-template-columns: 56px 1fr 22px; align-items: center; gap: 10px; background: var(--lift); border-radius: 10px; padding: 8px 12px; }
+.runmiles b { font-variant-numeric: tabular-nums; } .runmiles span { color: var(--ink2); } .runmiles i { color: var(--leaf); font-style: normal; font-weight: 700; }
+.runmiles .got { background: rgba(163, 181, 107, .14); } .runmiles .got span { color: var(--ink); }
+.runmedal { display: flex; gap: 12px; align-items: center; background: var(--lift); border-radius: 12px; padding: 8px 12px 8px 8px; }
+.runmedal img { width: 64px; height: 64px; flex: none; } .runmedal span { display: grid; gap: 3px; } .runmedal small { color: var(--ink2); font-size: 13px; line-height: 1.35; }
+a.btn { text-decoration: none; }
+.credits { margin-top: 16px; color: var(--ink2); font-size: 13.5px; } .credits a { color: var(--amber); }
+@media (max-width: 760px) {
+  body.racing:not(.acting):not(.choosing) { --st: calc(env(safe-area-inset-top, 0px) + 24px); }
+  #run { top: env(safe-area-inset-top, 0px); left: 0; right: 0; width: auto; transform: none; display: flex; align-items: center; gap: 10px; height: 24px; padding: 0 12px; border-radius: 0; border-width: 0 0 1px; font-size: 12px; }
+  #run .rt { display: contents; } #run .rt b { order: 0; } #run .rbar { order: 1; flex: 1; height: 6px; } #run .rn { order: 2; margin: 0; } #run .rn small, #run .rl { display: none; }
+  #run.off { width: auto; } #run.off .rl { display: inline; order: 1; margin-left: auto; }
+}

@@ -320,6 +320,7 @@ export const WEAR = {
   ruff: wr('Fancy ruff', 'neck', 120, 'uncommon'),
   spikes: wr('Spiky collar', 'neck', 130, 'uncommon'),
   medal: wr('Gold medal', 'neck', 140, 'uncommon'),
+  runmedal: wr('Marathon medal', 'neck', 260, 'epic', { prize: 1 }), // only for finishing a Pet Marathon
   locket: wr('Heart locket', 'neck', 150, 'uncommon'),
   pearls: wr('Pearl string', 'neck', 160, 'uncommon'),
   camera: wr('Camera', 'neck', 160, 'uncommon'),
@@ -567,15 +568,15 @@ export const EXTRAS = { cream: 'Cream', choc: 'Chocolate', cherry: 'Cherry', min
 
 // ---- places, west to east along the bay -----------------------------------
 export const PLACES = {
-  school:  { name: 'School & Nursery', short: 'School',    ang: -108, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: '' },
-  market:  { name: 'Supermarket',      short: 'Market',    ang: -76,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
-  pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: -45,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
-  acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: -15, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: '' },
-  salon:   { name: 'Salon & Spa',      short: 'Spa', ang: 15, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
-  cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 45,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
-  furn:    { name: 'House & Furniture', short: 'Furniture', ang: 76,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
+  school:  { name: 'School & Nursery', short: 'School',    ang: -38, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: '' },
+  market:  { name: 'Supermarket',      short: 'Market',    ang: 17,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
+  pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: 62,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
+  acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: -93, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: '' },
+  salon:   { name: 'Salon & Spa',      short: 'Spa', ang: -139, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
+  cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 180,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
+  furn:    { name: 'House & Furniture', short: 'Furniture', ang: 135,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
   hatchery: { name: 'Hatchery',        short: 'Hatchery',  inside: 'school', color: '#a98bff', keeper: ['turtle', { face: 'glasses' }], hello: 'Every egg is warm and waiting. Choose one.' },
-  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-12, -20], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
+  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-27, -12.5], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
   home:    { name: 'Home',             short: 'Home',      hood: 1, color: '#4f86c6' },
 };
 
@@ -617,6 +618,19 @@ export const BUILDS = {
     wardrobe: { name: 'Wardrobe',   color: '#5c9c4c', line: 'Clothes, capes, packs and wings.' },
     studio: { name: 'Style studio', color: '#cf5f9a', line: 'Dye your accessories and save whole outfits.' },
     runway: { name: 'Runway',       color: '#4f86c6', line: 'Show off a look, or work as a stylist.' },
+  },
+  market: {
+    hall:    { name: 'Checkouts',    color: '#5c9c4c', line: 'Pay here, try a free cracker, and see what your pet is craving.' },
+    produce: { name: 'Fruit & veg',  color: '#7fae3c', line: 'Crates of fruit and veggies, fresh this morning.' },
+    fresh:   { name: 'Cold counter', color: '#3f8fb0', line: 'Fish, meat, eggs, milk and cheese, and a jar of bugs.' },
+    pantry:  { name: 'Aisles',       color: '#c98a3a', line: 'Long shelves of crunchy things, sweets and ready meals.' },
+    care:    { name: 'Bath & care',  color: '#b77ac4', line: 'Soap and bubble bombs for bath time.' },
+    store:   { name: 'Storeroom',    color: '#8a6a48', line: 'Where the deliveries come in. Work here sorting them.' },
+  },
+  pizza: {
+    hall:    { name: 'Dining room',    color: '#e0643a', line: 'Order at the counter, take a box home, or work a shift.' },
+    kitchen: { name: 'Kitchen',        color: '#d98a2b', line: 'The big oven. Build your own pizza here.' },
+    pantry:  { name: 'Topping pantry', color: '#6f9a4a', line: 'Every topping, and a clue to your pet’s favorite.' },
   },
 };
 // ---- goals that lead a new player through the town --------------------------

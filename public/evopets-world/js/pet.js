@@ -6,6 +6,7 @@ import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, r
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
 import { moreWear, dyeModel } from './wearables.js';
+import { rig, step as gaitStep, style as gaitStyle } from './gait.js';
 import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor, furAura } from './evo.js';
 
 const SIZE = [0.72, 0.84, 0.95, 1.04, 1.13, 1.18];
@@ -204,6 +205,7 @@ export function wearThumb(id, dye) {
   return rot(grp(g), slot === 'neck' ? 0.35 : 0.12, slot === 'back' ? Math.PI + 0.5 : slot === 'tail' ? Math.PI + 0.35 : -0.5, 0);
 }
 
+const fr2 = x => x - Math.floor(x);
 export class Pet {
   constructor(d, lod = 0, o = {}) {
     this.root = new T.Group(); this.lod = lod; this.thumb = !!o.thumb; this.plain = !!o.plain; this.fit = this.fitTo = 1; this.surge = 0; this.burn = 0;
@@ -237,7 +239,7 @@ export class Pet {
     this.u.uRuff.value = ev.ruff + (S.mane ? [0, 0.1, 0.5, 1.1, 1.8, 2.1, 2.2][st - 1] : 0); this.u.uTip.value = ev.tip; this.u.uGal.value = ev.gal;
     this.aura = this.plain ? null : buildAura(this, b, A, d, evo, bind);
     if (this.light) { this.light.color.copy(auC); this.light.intensity = this.lightK = LIGHT_K[st - 1]; this.light.position.set(0, A.hd[1] * 0.8, A.cz + 0.3); this.light.distance = st >= 7 ? 13 : 7; }
-    this.rs = this.bulk * S.k * 0.98; this.root.scale.setScalar(this.rs * this.fit);
+    this.g = rig(this); this.rs = this.bulk * S.k * 0.98; this.root.scale.setScalar(this.rs * this.fit);
   }
   bare() { this.body.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.visible = false; }); }
 
@@ -334,37 +336,38 @@ export class Pet {
   headPos(v = new T.Vector3()) { return this.head.getWorldPosition(v); }
 
   update(dt) {
-    const t = this.t += dt, S = this.S, A = this.A, B = this.bones, mv = Math.min(1, this.speed / 5), run = Math.min(1, Math.max(0, (this.speed - 2.5) / 4)), bun = S.gait === 'bound', pace = S.gait === 'pace', hoof = !!S.hoof;
+    const t = this.t += dt, S = this.S, A = this.A, B = this.bones, run = Math.min(1, Math.max(0, (this.speed - 2.5) / 4)), hoof = !!S.hoof;
     this.sit = damp(this.sit, this.pose === 'sit' && !hoof ? 1 : 0, 4.5, dt); this.lie = damp(this.lie, this.pose === 'lie' || (this.pose === 'sit' && hoof) ? 1 : 0, 2.6, dt);
     for (const k of ['joy', 'chew', 'shake', 'roar', 'paw', 'bow']) this[k] = Math.max(0, this[k] - dt); this.pawK = damp(this.pawK, this.paw > 0 ? 1 : 0, 9, dt); this.bowK = damp(this.bowK, this.bow > 0 ? 1 : 0, 6, dt); this.hop = Math.max(0, this.hop - dt * 2.2); if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0) this.pose = 'stand'; } this.fit = damp(this.fit, this.fitTo, 3, dt);
-    const sit = this.sit * (1 - this.lie), lie = this.lie, legL = A.leg * this.rs, freq = Math.min(S.gait === 'scurry' ? 24 : 19, bun ? 8.2 : (5.2 + this.speed * 1.25) / Math.sqrt(Math.max(0.3, legL * 1.7)) * (S.gait === 'plod' ? 0.8 : 1)); this.ph += dt * freq * (mv > 0.02 ? 1 : 0);
-    const ph = this.ph, st = mv * (1 - lie) * (1 - sit), amp = (0.3 + run * 0.42) * st * (S.gait === 'plod' ? 0.7 : 1), jumpY = Math.sin(Math.min(1, this.hop) * Math.PI) * 0.22, hopY = bun ? Math.max(0, Math.sin(ph)) * 0.16 * st : Math.abs(Math.sin(ph)) * 0.018 * st;
+    const sit = this.sit * (1 - this.lie), lie = this.lie, g = gaitStep(this, dt), w = (1 - lie) * (1 - sit), gw = g.w, st = gw * w, P = g.ph, jumpY = Math.sin(Math.min(1, this.hop) * Math.PI) * 0.22;
     const breathe = Math.sin(t * (1.5 + lie * -0.4)), bl = breathe * (0.008 + lie * 0.008), tailK = S.tail && S.tail.L > 0.15;
     // gentle wandering attention
     if (Math.random() < dt * 0.32) { this.lookTo = (Math.random() - 0.5) * 1.1; this.nodTo = (Math.random() - 0.5) * 0.25; } if (Math.random() < dt * 0.25) this.earT = 0.35; this.earT = Math.max(0, this.earT - dt);
     const calm = this.speed > 0.4 || this.joy > 0 || this.pose === 'lie' && lie > 0.3; this.look = damp(this.look, calm ? 0 : this.lookTo, 2.2, dt); this.nod = damp(this.nod, calm ? 0 : this.nodTo, 2.2, dt); this.lean = damp(this.lean, this.joy > 0 ? 1 : 0, 3, dt);
     const R = (n, x, y = 0, z = 0) => B[n].rotation.set(x, y, z), rest = n => B[n].userData.rest, sitA = S.shell ? 0.25 : S.trunk ? 0.4 : 0.62, shk = this.shake > 0 ? Math.sin(t * 34) * Math.min(1, this.shake * 2) : 0, roar = Math.min(1, this.roar * 2);
-    this.bob.position.y = hopY + jumpY; if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt * 0.9); const k = 1 - this.spin; this.bob.rotation.y = k * k * (3 - 2 * k) * Math.PI * 2; } else this.bob.rotation.y = 0;
-    const chew = this.chew > 0 ? 0.75 + Math.sin(t * 9) * 0.06 : 0, cow = this.sad * 0.3;
-    if (A.bird) { // upright waddle; belly-down to rest or slide
-      const w = Math.sin(ph * 0.5) * st, flat = lie; this.bob.rotation.z = w * 0.16 + shk * 0.08; this.bob.rotation.x = flat * 1.35 + run * 0.2 * st; this.bob.position.y += flat * A.cr * 0.75 - sit * A.leg * 0.35 + Math.abs(Math.sin(ph * 0.5)) * 0.02 * st; this.bob.position.z = -flat * A.cy * 0.7; B.body.position.copy(rest('body')); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1 + bl); R('body', 0.04 * sit + chew * 0.35); R('spine', -0.03, 0, w * -0.1); R('hips', 0); R('neck', chew * 0.6 + cow - flat * 0.5 - roar * 0.2, this.look * 0.5, -w * 0.12 + this.lean * 0.08); R('head', chew * 0.2 + this.nod - flat * 0.5 - roar * 0.2, this.look * 0.5, this.lean * 0.12 * Math.sin(t));
-      for (const [s, q] of [[-1, 'L'], [1, 'R']]) { const fl = (this.joy > 0 ? 0.55 + Math.sin(t * 11) * 0.35 : 0.06 + Math.sin(t * 1.4) * 0.03) + run * 0.5 + jumpY * 2 + flat * 0.5; R('fu' + q, run * 0.3 * Math.sin(ph * 0.5), 0, s * fl); R('fl' + q, 0, 0, s * fl * 0.25); R('fp' + q, 0); const f = Math.sin(ph * 0.5 + (s < 0 ? 0 : Math.PI)); R('hu' + q, -f * 0.5 * st - sit * 0.3 + flat * 0.4); R('hl' + q, 0); R('hk' + q, Math.max(0, f) * 0.3 * st + sit * 0.2 + flat * 0.5); } R('t1', -0.1, Math.sin(t * 3) * 0.1 * (this.joy > 0 ? 3 : 1));
+    this.bob.position.set(0, jumpY, g.z * w); if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt * 0.9); const k = 1 - this.spin; this.bob.rotation.y = k * k * (3 - 2 * k) * Math.PI * 2; } else this.bob.rotation.y = 0;
+    const chew = this.chew > 0 ? 0.75 + Math.sin(t * 9) * 0.06 : 0, cow = this.sad * 0.3, legs = this.g.legs, ik = (l, x0, x1, x2, k = 1) => { const [a, b, c] = l.n; R(a, x0 + l.r[0] * w * k, 0, l.s * l.out * w); R(b, x1 + l.r[1] * w * k); R(c, x2 + l.r[2] * w * k); };
+    if (A.bird) { // upright: step, waddle or hop; belly-down to rest
+      const flat = lie, sy = gaitStyle(this.d.species), q = fr2(P * 2), thrust = sy.bobHead ? sy.bobHead * (q < 0.78 ? -q / 0.78 : -1 + (q - 0.78) / 0.22) * 2 + sy.bobHead : 0;
+      this.bob.rotation.z = g.bz * w + shk * 0.08; this.bob.rotation.x = flat * 1.35 + g.lean * w; this.bob.position.y += flat * A.cr * 0.75 - sit * A.leg * 0.35; this.bob.position.z += -flat * A.cy * 0.7; B.body.position.set(0, rest('body').y + g.y * w, rest('body').z); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1 + bl); R('body', 0.04 * sit + chew * 0.35 + g.bx * w, g.by * w); R('spine', -0.03, g.sy * w, 0); R('hips', 0, g.hy * w); R('neck', chew * 0.6 + cow - flat * 0.5 - roar * 0.2 + (g.nk + thrust * gw) * w, this.look * 0.5 + g.ny * w, this.lean * 0.08); R('head', chew * 0.2 + this.nod - flat * 0.5 - roar * 0.2 - (thrust * 0.7 + g.nk * 0.6) * gw * w, this.look * 0.5, this.lean * 0.12 * Math.sin(t));
+      for (const [s, q2] of [[-1, 'L'], [1, 'R']]) { const fl = (this.joy > 0 ? 0.55 + Math.sin(t * 11) * 0.35 : 0.06 + Math.sin(t * 1.4) * 0.03) + g.wing * w + g.flap * (0.5 + 0.5 * Math.sin(t * 15)) * w + jumpY * 2 + flat * 0.5; R('fu' + q2, g.wing * 0.6 * w, 0, s * fl); R('fl' + q2, 0, 0, s * fl * 0.25); R('fp' + q2, 0); }
+      for (const l of legs) ik(l, -sit * 0.3 + flat * 0.4, 0, sit * 0.2 + flat * 0.5); R('t1', -0.1, Math.sin(t * 3) * 0.1 * (this.joy > 0 ? 3 : 1) + (sy.tailWag || 0) * Math.sin(P * Math.PI * 4) * st);
     } else {
     // trunk
-    const drop = lie * (A.leg * 0.66) + sit * A.leg * 0.02, und = S.gait === 'bound2' ? Math.sin(ph) * st : 0; R('body', this.bowK * 0.42 - this.pawK * 0.12 - sitA * sit + (bun ? -Math.sin(ph + 0.6) * 0.2 * st : Math.sin(ph * 2) * 0.02 * st) + und * 0.16 - jumpY * 0.5 - roar * 0.12, 0, shk * 0.1 + (pace ? Math.sin(ph) * 0.05 * st : 0)); B.body.position.set(0, rest('body').y - drop + bl * 0.6 + und * 0.02 - this.bowK * A.leg * 0.4, rest('body').z); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1);
-    R('spine', -0.1 * sit + (bun ? 0.1 * lie : 0) + (bun ? Math.sin(ph + 0.6) * 0.12 * st : 0) - und * 0.3, Math.sin(ph) * 0.05 * st, shk * 0.16); R('hips', 0.06 * lie - 0.1 * sit + und * 0.2 + roar * 0.06, Math.sin(ph) * 0.04 * st, shk * 0.2);
+    const drop = lie * (A.leg * 0.66) + sit * A.leg * 0.02; R('body', this.bowK * 0.42 - this.pawK * 0.12 - sitA * sit - jumpY * 0.5 - roar * 0.12 + g.bx * w, g.by * w, shk * 0.1 + g.bz * w); B.body.position.set(0, rest('body').y - drop + bl * 0.6 - this.bowK * A.leg * 0.4 + g.y * w, rest('body').z); B.body.scale.set(1 + bl, 1 + bl * 0.6, 1);
+    R('spine', -0.1 * sit + (S.gait === 'bound' ? 0.1 * lie : 0) + g.sx * w, g.sy * w, shk * 0.16); R('hips', 0.06 * lie - 0.1 * sit + roar * 0.06 + g.hx * w, g.hy * w, shk * 0.2);
     // head
-    const gz = hoof && S.neck > 0.3 ? 1.5 : 1; R('neck', sitA * sit * 0.62 + (this.pose === 'lie' ? lie * 0.52 : lie * 0.05) + chew * 0.8 * gz + cow + run * 0.12 + (bun ? 0 : Math.sin(ph * 2 + 1) * (hoof ? 0.05 : 0.025) * st) - roar * 0.25, this.look * 0.5, shk * 0.3 + this.lean * 0.1); R('head', sitA * sit * 0.4 + lie * 0.05 + chew * 0.2 + this.nod - run * 0.06 - this.lean * 0.1 - roar * 0.35 + Math.sin(t * 1.5) * 0.012, this.look * 0.5, this.look * 0.1 + this.lean * 0.16 * Math.sin(t * 0.9));
-    // legs: front pair then hind pair, diagonal trot (or a bound, or a camel's same-side pace)
-    for (const [s, q] of [[-1, 'L'], [1, 'R']]) {
-      const pf = bun ? ph + Math.PI * 0.75 + s * 0.12 : und ? ph + Math.PI * 0.6 + s * 0.35 : ph + (s < 0 ? 0 : Math.PI), pb = bun ? ph : und ? ph + s * 0.3 : ph + ((s < 0) !== pace ? Math.PI : 0), sf = Math.sin(pf), lf = Math.max(0, Math.cos(pf)), sb = Math.sin(pb), lb = Math.max(0, Math.cos(pb)), air = jumpY * 2.2;
-      const pw = s > 0 ? this.pawK : 0, bo = this.bowK; R('fu' + q, -sf * amp + sitA * sit * 1.0 + lie * 0.75 - air * 0.5 - pw * 1.35 - bo * 0.95, 0, s * 0.03 * lie); R('fl' + q, -lf * amp * 1.5 - lie * 2.1 + 0.05 * sit - air * 0.9 - pw * 0.5 + bo * 0.35, 0, 0); R('fp' + q, lf * amp * 1.7 + lie * 1.3 - 0.05 * sit + air, 0, 0);
-      const k = S.haunch ? 0.8 : S.shell || S.trunk ? 0.5 : 1; R('hu' + q, -sb * amp * 1.1 * (bun ? 1.2 : 1) - sit * 0.72 * k - lie * 1.0 * k + air * 0.6, s * -0.12 * (sit + lie), s * 0.2 * (sit + lie)); R('hl' + q, lb * amp * 1.3 + sit * 1.12 * k + lie * 1.38 * k + air * 0.3, 0, 0); R('hk' + q, -lb * amp * 1.5 + sb * amp * 0.35 + sit * 0.24 * k - lie * 0.42 * k, 0, 0);
+    const gz = hoof && S.neck > 0.3 ? 1.5 : 1; R('neck', sitA * sit * 0.62 + (this.pose === 'lie' ? lie * 0.52 : lie * 0.05) + chew * 0.8 * gz + cow + g.nk * w - roar * 0.25, this.look * 0.5 + g.ny * w, shk * 0.3 + this.lean * 0.1); R('head', sitA * sit * 0.4 + lie * 0.05 + chew * 0.2 + this.nod - g.nk * 0.55 * w - this.lean * 0.1 - roar * 0.35 + Math.sin(t * 1.5) * 0.012, this.look * 0.5, this.look * 0.1 + this.lean * 0.16 * Math.sin(t * 0.9));
+    // legs: every foot is placed by the gait; sitting, lying, begging and bowing are added on top
+    const air = jumpY * 2.2, pw = this.pawK, bo = this.bowK, kk = S.haunch ? 0.8 : S.shell || S.trunk ? 0.5 : 1, tk = g.tuck * w;
+    for (const l of legs) {
+      if (l.f) { const p2 = l.s > 0 ? pw : 0, k = 1 - tk; ik(l, sitA * sit * 1.0 + lie * 0.75 - air * 0.5 - p2 * 1.35 - bo * 0.95 + tk * 0.5, -lie * 2.1 + 0.05 * sit - air * 0.9 - p2 * 0.5 + bo * 0.35 - tk * 1.9, lie * 1.3 - 0.05 * sit + air + tk * 1.2, k); B[l.n[0]].rotation.z += l.s * 0.03 * lie; B[l.n[0]].position.set(rest(l.n[0]).x, rest(l.n[0]).y + l.sy * w * k, rest(l.n[0]).z + l.sz * w * k); }
+      else { ik(l, -sit * 0.72 * kk - lie * 1.0 * kk + air * 0.6, sit * 1.12 * kk + lie * 1.38 * kk + air * 0.3, sit * 0.24 * kk - lie * 0.42 * kk); B[l.n[0]].rotation.y = l.s * -0.12 * (sit + lie); B[l.n[0]].rotation.z += l.s * 0.2 * (sit + lie); }
     }
     // tail, trunk and ears
-    const wag = this.joy > 0 ? 9 : 2.2, long = ['slit', 'bar'].includes(A.iris) || S.tail && S.tail.L > 0.7, wa = (this.joy > 0 ? 0.34 : 0.1) * (1 - lie * 0.8) * (1 - this.sad * 0.7) * (S.iris === 'slit' ? 0.7 : 1) * (S.tails > 1 ? 0.5 : 1); for (let x = 0; x < (tailK ? S.tails : S.tail ? 1 : 0); x++) for (let i = 1; i <= 4; i++) { const n = (x ? `x${x}_` : 't') + i; if (B[n]) R(n, (i === 1 ? lie * 0.5 + sit * (long ? -0.35 : 0.1) + this.sad * -0.5 : 0) + Math.sin(t * 1.1 + i + x * 1.3) * (S.tails > 1 ? 0.07 : 0.04) + lie * 0.06, Math.sin(t * wag - i * 0.7 + x * 0.9) * wa + lie * 0.3 * (S.tails > 1 ? 0 : 1), 0); }
+    const wag = this.joy > 0 ? 9 : 2.2, long = ['slit', 'bar'].includes(A.iris) || S.tail && S.tail.L > 0.7, wa = (this.joy > 0 ? 0.34 : 0.1) * (1 - lie * 0.8) * (1 - this.sad * 0.7) * (S.iris === 'slit' ? 0.7 : 1) * (S.tails > 1 ? 0.5 : 1); for (let x = 0; x < (tailK ? S.tails : S.tail ? 1 : 0); x++) for (let i = 1; i <= 4; i++) { const n = (x ? `x${x}_` : 't') + i; if (B[n]) R(n, (i === 1 ? lie * 0.5 + sit * (long ? -0.35 : 0.1) + this.sad * -0.5 + g.tx * w : g.tx * w * 0.25) + Math.sin(t * 1.1 + i + x * 1.3) * (S.tails > 1 ? 0.07 : 0.04) + lie * 0.06, Math.sin(t * wag - i * 0.7 + x * 0.9) * wa * (1 - st * 0.6) + lie * 0.3 * (S.tails > 1 ? 0 : 1) + Math.sin(P * Math.PI * 2 - i * 0.8 - 1.2) * g.ty * w, 0); }
     if (S.trunk) for (let i = 1; i <= 5; i++) R('r' + i, Math.sin(t * 0.9 - i * 0.6) * 0.07 + chew * 0.2 - roar * (i < 3 ? 0.5 : 0.35) - this.lean * 0.14, 0, Math.sin(t * 0.7 - i * 0.5) * 0.06);
-    const flap = S.ear && S.ear.t === 'flap'; for (const [s, q] of [[-1, 'L'], [1, 'R']]) if (B['e' + q]) R('e' + q, (S.ear.t === 'long' ? -0.15 - run * 0.5 - lie * 0.7 : -run * 0.12 - lie * 0.12) - this.sad * 0.35 + Math.sin(t * 1.3 + s) * 0.02 - jumpY, flap ? s * (Math.sin(t * 1.1) * 0.16 - 0.1) : (this.earT > 0 && s > 0 ? Math.sin(this.earT * 20) * 0.22 : 0), s * -(this.sad * 0.22 + lie * 0.12) + s * (S.ear.t === 'long' ? Math.sin(t * 0.7) * 0.04 : 0));
+    const flap = S.ear && S.ear.t === 'flap'; for (const [s, q] of [[-1, 'L'], [1, 'R']]) if (B['e' + q]) R('e' + q, (S.ear.t === 'long' ? -0.15 - run * 0.5 - lie * 0.7 : -run * 0.12 - lie * 0.12) - g.ear * w - this.sad * 0.35 + Math.sin(t * 1.3 + s) * 0.02 - jumpY, flap ? s * (Math.sin(t * 1.1) * 0.16 - 0.1) : (this.earT > 0 && s > 0 ? Math.sin(this.earT * 20) * 0.22 : 0), s * -(this.sad * 0.22 + lie * 0.12) + s * (S.ear.t === 'long' ? Math.sin(t * 0.7) * 0.04 : 0));
     }
     // eyelids
     this.blink -= dt; if (this.blink < -0.16) this.blink = 2 + Math.random() * 4.5; const asleep = this.pose === 'lie' && lie > 0.75 ? 1 : 0; this.drowsy = damp(this.drowsy, asleep ? 1 : this.pose === 'lie' && lie > 0.2 ? 0.6 : this.joy > 0.2 ? 0.42 : this.sad * 0.25, 3.2, dt); const bk = this.blink < 0 ? Math.sin(-this.blink / 0.16 * Math.PI) : 0, shut = Math.max(bk, this.drowsy);

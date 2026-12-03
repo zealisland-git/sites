@@ -8,7 +8,7 @@ import { call, net, nick, person, sync } from './net.js';
 import { Pet, cleanPet } from './pet.js';
 import { dispose, damp, clamp } from './build.js';
 import { phone } from './gfx.js';
-import { heightAt } from './land.js';
+import { heightAt, islandOf, oldPos, GEO } from './land.js';
 import { tagSprite, dropTag, fitTag } from './tags.js';
 
 const map = new Map(), looks = new Map(), V = new T.Vector3(), GREEN = '#7fd06a', SHOWN = phone ? 5 : 12;
@@ -26,7 +26,7 @@ const WORDS = { class: 'class', chimes: 'class', job: 'job', trick: 'trick', bat
 // "in town", "at the Cafe (Kitchen)", "at home"
 export function whereIs(o) {
   if (!o) return ''; const D = o.doing && DOING[o.doing] ? `, ${DOING[o.doing]}` : '';
-  if (o.at === 'town') return (o.pos && o.pos.x > 90 ? 'In the neighborhood' : 'In town') + D;
+  if (o.at === 'town') return (o.pos && islandOf(o.pos) === 'hood' ? 'In the neighborhood' : 'In town') + D;
   if (o.at === 'home') return 'At home' + D;
   if (o.at === 'visit') { const h = o.rm === S.online.me ? 'your house' : `${(FOLK.find(f => f.id === o.rm) || person(o.rm) || { name: 'someone' }).name}’s house`; return `Visiting ${h}`; }
   const P = PLACES[o.at], B = BUILDS[o.at] && BUILDS[o.at][o.rm]; return P ? `At the ${P.name}${B && o.rm !== 'hall' ? ` (${B.name.toLowerCase()})` : ''}${D}` : '';
@@ -37,7 +37,7 @@ let syncAt = -1e9, trail = [], last = null, next = 0, busy = false, sampleT = 0,
 const hash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h >>> 1; };
 function sample(dt) {
   const k = app.place.key, p = app.pet.root; if (k === 'game' || k === 'choose') return;
-  const at = k, rm = k === 'visit' ? app.place.own.id : app.place.building ? app.place.room : ''; if (at !== spot.at) { trail = []; last = null; next = Math.min(next, now() + 700); }
+  const at = k, rm = k === 'visit' ? app.place.own.id : app.place.building ? app.place.room : k === 'town' ? GEO : ''; if (at !== spot.at) { trail = []; last = null; next = Math.min(next, now() + 700); }
   spot = { at, rm, x: p.position.x, z: p.position.z, yaw: p.rotation.y }; sampleT -= dt; if (sampleT > 0) return; sampleT = 0.3;
   if (!last || Math.hypot(last[0] - spot.x, last[1] - spot.z) > 0.12) { last = [spot.x, spot.z]; trail.push([now(), spot.x, spot.z]); if (trail.length > 40) trail.shift(); idle = 0; } else idle += 0.3;
 }
@@ -59,9 +59,9 @@ function take(list, t) {
     let o = map.get(id); if (!o) { o = { id, buf: [], n: -1, pos: new T.Vector3(), first: true }; map.set(id, o); tell(); }
     const moved = o.at !== r.at || (r.at === 'visit' && o.rm !== r.rm); Object.assign(o, { name: nick(r.a, r.b), at: r.at, rm: r.rm, doing: r.doing, age: r.age, look: looks.get(id)?.look || o.look });
     if (r.n !== o.n) {
-      o.n = r.n; const base = t - r.age, P = r.p, lastT = o.buf.length ? o.buf[o.buf.length - 1].t : -1e9; if (moved) o.buf.length = 0;
-      for (const [a, x, z] of r.tr || []) if (base - a > lastT || moved) o.buf.push({ t: base - a, x: x / 10, z: z / 10 });
-      o.buf.push({ t: base, x: P[0] / 10, z: P[1] / 10 }); o.buf.sort((a, b) => a.t - b.t); if (o.buf.length > 60) o.buf.splice(0, o.buf.length - 60); o.yaw = P[2] / 100; if (moved || o.first) { o.pos.set(P[0] / 10, 0, P[1] / 10); o.first = false; }
+      o.n = r.n; const base = t - r.age, old = r.at === 'town' && r.rm !== GEO, M = (x, z) => (old ? oldPos(x / 10, z / 10) : [x / 10, z / 10]), P = r.p, lastT = o.buf.length ? o.buf[o.buf.length - 1].t : -1e9; if (moved) o.buf.length = 0;
+      for (const [a, x, z] of r.tr || []) if (base - a > lastT || moved) { const [X, Z] = M(x, z); o.buf.push({ t: base - a, x: X, z: Z }); }
+      const [PX, PZ] = M(P[0], P[1]); o.buf.push({ t: base, x: PX, z: PZ }); o.buf.sort((a, b) => a.t - b.t); if (o.buf.length > 60) o.buf.splice(0, o.buf.length - 60); o.yaw = P[2] / 100; if (moved || o.first) { o.pos.set(PX, 0, PZ); o.first = false; }
     }
   }
   for (const [id, o] of map) if (!seen.has(id)) { drop(o); map.delete(id); tell(); }
@@ -89,7 +89,7 @@ const yard = new Map(); let yardT = 0;
 function yards(dt) {
   if (app.place !== app.town) return; const me = app.pet.root.position; yardT -= dt;
   if (yardT < 0) {
-    yardT = 0.7; const want = []; if (me.x > 90) for (const h of app.town.houses.values()) { const o = h.o; if (o.folk || o.mine || !o.look || map.has(o.id)) continue; const s = app.town.spots[h.spot]; if (!s) continue; const x = s.x + Math.sin(s.yaw) * 5.2 - Math.cos(s.yaw) * 2.6, z = s.z + Math.cos(s.yaw) * 5.2 + Math.sin(s.yaw) * 2.6, d = Math.hypot(x - me.x, z - me.z); if (d < 34) want.push({ o, x, z, d, yaw: s.yaw }); }
+    yardT = 0.7; const want = []; if (islandOf(me) === 'hood') for (const h of app.town.houses.values()) { const o = h.o; if (o.folk || o.mine || !o.look || map.has(o.id)) continue; const s = app.town.spots[h.spot]; if (!s) continue; const x = s.x + Math.sin(s.yaw) * 5.2 - Math.cos(s.yaw) * 2.6, z = s.z + Math.cos(s.yaw) * 5.2 + Math.sin(s.yaw) * 2.6, d = Math.hypot(x - me.x, z - me.z); if (d < 34) want.push({ o, x, z, d, yaw: s.yaw }); }
     want.sort((a, b) => a.d - b.d).splice(phone ? 2 : 5); for (const [id, y] of yard) if (!want.some(w => w.o.id === id)) { y.p.root.removeFromParent(); dispose(y.p.root); dropTag(y.tag); yard.delete(id); }
     const w = want.find(q => !yard.has(q.o.id)); if (w) { const p = new Pet(cleanPet(w.o.look), 1); p.fit = p.fitTo = 1; p.pose = w.o.id.charCodeAt(0) % 2 ? 'lie' : 'sit'; p.root.position.set(w.x, 0, w.z); p.root.rotation.y = w.yaw; const tag = tagSprite(`${w.o.name} (away)`, false, null, 0.28, p.d.stage); tag.position.set(w.x, 1.3 * p.size + 0.3, w.z); app.town.scene.add(p.root, tag); p.root.userData.walker = { p, info: { ...w.o, away: true }, hold: 0 }; yard.set(w.o.id, { p, tag }); }
   }

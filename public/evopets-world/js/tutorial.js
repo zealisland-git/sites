@@ -13,7 +13,7 @@ import { BRIDGE, HOOD } from './land.js';
 import { sfx } from './audio.js';
 import { esc } from './thumbs.js';
 
-export const COVERS = 2;
+export const COVERS = 3;
 const $ = s => document.querySelector(s), num = o => Object.keys(o).length, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), low = s => s[0].toLowerCase() + s.slice(1);
 const town = async (x, z, yaw = 0) => { if (app.place !== app.town) await app.goTo('town'); const p = app.pet.root.position; p.set(x, 0, z); app.town.collide(p); app.target = null; app.path = null; app.pet.face(yaw + Math.PI); app.view.yaw = app.view.cy = yaw; app.snapView(); }, at = id => async () => { const s = app.town.spots[id]; if (s) await town(s.door.x + Math.sin(s.yaw) * 2, s.door.z + Math.cos(s.yaw) * 2, s.owner ? s.yaw : 0); }, inside = (k, room) => async () => { await app.goTo(k, room); };
 const T = (id, t, x, o = {}) => ({ id, t, x, ...o }), tab = (id, name, t, x, o) => T(id, t, x, { tab: name, ...o });
@@ -29,6 +29,7 @@ export const chapters = () => [
     tab('needs2', 'needs', 'Fill them up', 'Fill a need to earn coins. The lower it was, the more you earn.', { at: '#pBody .need' }),
     T('cuddle', 'Cuddles', 'Cuddles fill Love. Use the Cuddle button, then stroke your pet with your finger or mouse.', { close: 1, at: '#actions [data-do=cuddle]', base: () => S.stats.cuddles || 0, done: b => (S.stats.cuddles || 0) > b }),
     T('goal', 'Goals', 'Your next goal is always up here. Goals pay coins, and lead you through the game.', { close: 1, at: '#goal' }),
+    T('run', 'The Pet Marathon', 'Every few weeks there is a Pet Marathon. This bar shows how many pawmiles your pet has run. Every step counts, and finishers win a medal. Tap it to see more.', { close: 1, at: '#run' }),
     T('coins', 'Coins', 'Your coins. You earn them by caring, learning, working, showing tricks and trading.', { close: 1, at: '#purse' }),
     T('save', 'Saving', 'The game saves by itself in this browser. An account keeps it safe, and opens it on other devices.', { close: 1, at: '#me' }),
   ]],
@@ -46,7 +47,7 @@ export const chapters = () => [
     T('hood:' + FOLK.length, 'The neighborhood', `You, ${FOLK.length} townsfolk and other players live here. Walk up to any door to visit.`, { go: () => town(BRIDGE.b + 9, HOOD.z, -Math.PI / 2) }),
     T('myhome', 'Your house', 'This one is yours. Go inside to see your furniture and your other pets.', { go: at('home') }),
     T('posttrade', 'The Trading Post', 'Swap pets, outfits, food, furniture and coins here.', { go: at('trade') }),
-    T('box', 'The suggestion box', 'Leave a suggestion or a complaint here. The developer answers yes or no, and checks once every week on Sunday.', { go: at('suggest') }),
+    T('box2', 'The suggestion box', 'Leave a suggestion or a complaint here. Everyone can read them on the board and say “me too”, and the developer answers and comments. You can also send one only the developer sees.', { go: at('suggest') }),
   ]],
   ['money', 'Earning coins', [
     T('jobs:' + Object.keys(JOBS).join(), 'Jobs', `There are ${num(JOBS)} jobs, and each one plays differently: ${list(Object.values(JOBS).map(j => low(j.name)))}. You move up in rank as you work.`, { go: at('cafe') }),

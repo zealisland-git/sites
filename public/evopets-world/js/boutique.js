@@ -12,7 +12,7 @@ import { Pet, cleanPet, freshLook, WEAR_MODEL } from './pet.js';
 import { sfx } from './audio.js';
 
 // what is on the rare stands right now (the same for every player, and new every ten minutes)
-export function standStock(now = Date.now()) { const k = Math.floor(now / STAND_MS), R = rng(k * 7919 + 5), w = { rare: 10, epic: 5, legendary: 1.6 }, all = Object.keys(WEAR).filter(i => WEAR[i].rot), out = []; while (out.length < STAND_N) { const pool = all.filter(i => !out.includes(i)); let r = R() * pool.reduce((a, i) => a + w[WEAR[i].rar], 0); for (const i of pool) { r -= w[WEAR[i].rar]; if (r <= 0) { out.push(i); break; } } } return out; }
+export function standStock(now = Date.now()) { const k = Math.floor(now / STAND_MS), R = rng(k * 7919 + 5), w = { rare: 10, epic: 5, legendary: 1.6 }, all = Object.keys(WEAR).filter(i => WEAR[i].rot && !WEAR[i].prize), out = []; while (out.length < STAND_N) { const pool = all.filter(i => !out.includes(i)); let r = R() * pool.reduce((a, i) => a + w[WEAR[i].rar], 0); for (const i of pool) { r -= w[WEAR[i].rar]; if (r <= 0) { out.push(i); break; } } } return out; }
 export const standLeft = () => STAND_MS - Date.now() % STAND_MS;
 export const onSale = id => !WEAR[id].rot || standStock().includes(id);
 

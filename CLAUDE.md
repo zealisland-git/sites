@@ -66,14 +66,23 @@ Do not touch other sites' folders unless asked.
   **Also keep the tutorial up to date** (`js/tutorial.js`): most steps are made from the lists in `data.js`, so new rooms, jobs,
   foods and so on turn into new steps by themselves. For anything else, add a step and raise `COVERS` to the new version number;
   notes of newer versions become steps by themselves until then.
-  Suggestions (`worker/evopets-suggest.js`, tables `tt_suggest`, `tt_dev`) are typed text, the only kind in the game: only the
-  writer and the developer may ever see it. The developer is one account, matched on the server by a hash and then by its number.
+  Suggestions (`worker/evopets-suggest.js`, tables `tt_suggest`, `tt_dev`, `tt_svote`) are typed text, the only kind in the game.
+  A writer chooses: on the public board (every player reads it, without the writer's name, and can say "me too" or report it) or
+  private (only the writer and the developer). Public text is checked for links, emails, phone numbers and rude words; three
+  reports hide one until the developer looks. Suggestions sent before the board existed stay private. Only the developer answers
+  (yes, no and a comment), hides or shows. The developer is one account, matched on the server by a hash and then by its number.
   Never put the user name, and never any password, in this repo. Trades can hold up to six things a side (`{k:'set', l:[…]}`),
   and `tt_ideas` / `tt_talk` hold players' other ideas and ready-made comments (`TALK` in `data.js`, 10 = `TALKS` in the Worker).
   Live positions (`/here`, table `tt_here`) are polled, not streamed: the server sets how often (2.5 s with others around, 14 s
   alone, slower as the day's `pingsPerDay` budget runs down, because every site shares 100,000 requests a day). Houses have a
   fixed lot number per player (`tt_homes`), so the lots in `js/land.js` (`PLAYER_LOTS`, 16 = `STREET` in the Worker) must not
-  be reordered. Rooms in the walk-in buildings are drawn from a small plan that `js/building.js` scales up (`k` floor, `f` furniture).
+  be reordered. The town island grew in December 2026: players send `rm: GEO` (`'g2'`) with town positions, and positions from
+  older games are moved with `oldPos`. Every shop is walk-in, and its outside is sized to fit the rooms inside. Rooms are drawn
+  from a small plan that `js/building.js` scales up (`k` floor, `f` furniture); the Supermarket (`js/market.js`) and Pizza Shop
+  (`js/pizzeria.js`) have their own files, and their rooms are listed in `BUILDS` in `data.js`.
+  The Pet Marathon (`js/marathon.js`) needs no server: it runs on fixed dates from 1 December 2026 (three weeks, then a week off),
+  counts the distance a pet really walks in pawmiles (save field `run`), and lets a pet get only `PACE` pawmiles ahead per day.
+  Its medal (`runmedal`, `prize: 1` in `WEAR`) is never sold, put on the rare stands or traded.
   Kitclash uses `/api/kitclash/`. Table `kc_rooms` (code in `worker/kitclash.js`) only passes connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. The leaderboard (`worker/kitclash-board.js`, tables `kc_players`, `kc_ranks`) is opt-in, has no typed text

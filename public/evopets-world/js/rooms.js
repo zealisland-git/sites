@@ -1,17 +1,16 @@
-// Inside places: the shops, home, and the headland where you pick your first pet.
+// Inside places: home, and the headland where you pick your first pet. (The shops are walk-in buildings with files of their own.)
 import T from './three.js';
 import { app } from './app.js';
 import { S } from './state.js';
-import { PLACES, HOMES, FURN, SPECIES } from './data.js';
+import { HOMES, SPECIES } from './data.js';
 import { others } from './others.js';
-import { ball, cyl, cone, tor, cap, box, disc, star, heart, grp, at, rot, sc, ring, mat, glow, canvasTex, rng, dispose, ext } from './build.js';
+import { ball, cyl, tor, box, grp, at, rot, glow, rng, dispose } from './build.js';
 import { U, surf, dress, phone, skyAt } from './gfx.js';
-import { M, winMat, lampMat, pane, arch, sign, lantern, bush, pot, planter, leafMat, grass } from './arch.js';
-import { FURN_MODEL, FOOD, pizza } from './models.js';
-import { Pet, cleanPet, freshLook, WEAR_MODEL } from './pet.js';
-import { crystal, softTex } from './evo.js';
+import { M, winMat, pane, arch, lantern, bush, pot, grass } from './arch.js';
+import { FURN_MODEL } from './models.js';
+import { Pet, cleanPet, freshLook } from './pet.js';
+import { crystal } from './evo.js';
 
-const shade = (c, k) => '#' + new T.Color(c).multiplyScalar(k).getHexString();
 import { FLOOR, dressRoom } from './deco.js';
 
 export function room({ w = 11, d = 8.4, h = 4.6, floor = ['plank', '#8a6746'], wall = ['plaster', '#cdb898'], dado, trim = '#4a3424', sky = '#2a2019', beams = true, checks }) {
@@ -31,32 +30,6 @@ export function room({ w = 11, d = 8.4, h = 4.6, floor = ['plank', '#8a6746'], w
   const trims = []; scene.traverse(o => { if (o.isMesh && o.material === tm) trims.push(o); });
   return { scene, hemi, sun, lamp, wm, w, d, h, side: [l, r], back, dress: { scene, wm, fl, floor0: fl.material, checks: tiles, trims, trim0: tm, walls: [[w, h, 0, h / 2, -d / 2 + 0.014, 0], [d, h, -w / 2 + 0.014, h / 2, 0, Math.PI / 2], [d, h, w / 2 - 0.014, h / 2, 0, -Math.PI / 2]] } };
 }
-const shelf = (x, y, w, items) => grp(box(w, 0.08, 0.6, M.wood('#6b4a30'), x, y, -3.88, 0.01), ...[-1, 1].map(s => box(0.06, 0.28, 0.46, M.iron(), x + s * (w / 2 - 0.25), y - 0.17, -3.95, 0.01)), ...items.map((m, i) => at(m, x - w / 2 + (i + 0.5) * w / items.length, y + 0.3, -3.82)));
-const counter = (c, top, w = 5, kind = 'plank') => grp(box(w, 1.1, 1.0, kind === 'stone' ? M.stone(c) : M.plank(c, 1), 0, 0.55, -1.6, 0.02), box(w + 0.24, 0.1, 1.25, top, 0, 1.15, -1.6, 0.03), box(w + 0.06, 0.12, 1.06, M.wood('#2f241b'), 0, 0.06, -1.6, 0.01));
-const mini = (f, s = 1) => sc(f(), s);
-const MIRROR = new T.MeshStandardMaterial({ color: '#b9c0c0', metalness: 1, roughness: 0.08, envMapIntensity: 1.1 }); MIRROR.userData.shared = true;
-export const pend = (x, z, c = '#26282b', y = 3.1) => grp(cyl(0.012, 0.012, 1.6, '#1b1917', x, y + 0.95, z, 6), sc(cone(0.36, 0.3, surf('grain', c, { metalness: 0.6, roughness: 0.4, side: T.DoubleSide }), x, y, z, 28), 1), ball(0.1, lampMat, x, y - 0.13, z));
-const head = (k, x, y, z) => grp(cyl(0.03, 0.14, y - 0.2, M.brass(), x, (y - 0.2) / 2, z, 10), ball(0.26, surf('fabric', '#b8a58a', { scale: 3 }), x, y, z, 1, 1.1, 1), at(sc(WEAR_MODEL[k](), 0.82), x, y + 0.2, z));
-
-const SHOPS = {
-  pizza: () => { const r = room({ floor: ['tile', '#d8cbb4'], checks: '#7d3a2c', wall: ['plaster', '#c99a6b'], dado: '#5a3f2a' }); r.scene.add(counter('#6b3a2a', M.marble('#d8cfc0')), box(2.8, 2.7, 1.3, M.brick('#9a573e'), -3.6, 1.35, -3.4, 0.03), rot(cyl(0.9, 0.9, 0.2, '#15100d', -3.6, 1.5, -2.82, 30), Math.PI / 2), rot(tor(0.92, 0.11, M.brick('#7d4433'), -3.6, 1.5, -2.72), 0), ball(0.5, glow('#ff6a1f', 2), -3.6, 1.15, -2.72, 1, 0.45, 0.2), box(1.0, 2.4, 0.9, M.brick('#9a573e'), -3.6, 3.8, -3.6, 0.02), shelf(2.6, 2.0, 4, [mini(FOOD.tomato, 0.45), mini(FOOD.basil, 0.45), mini(FOOD.mushroom, 0.45), mini(FOOD.pepper, 0.45), mini(FOOD.corn, 0.45)]), shelf(2.6, 2.9, 4, [pot(0, 0, 0.6), pot(0, 0, 0.5, '#6f7d48'), pot(0, 0, 0.65)].map(m => grp(at(m, 0, -0.26, 0)))), pend(-1.6, -0.9, '#5a1f18'), pend(1.6, -0.9, '#5a1f18')); const f = new T.PointLight('#ff7a2a', 9, 5); f.position.set(-3.6, 1.4, -2.2); r.scene.add(f); r.fire = f; r.keeperX = 1.1; r.pizza = at(sc(rot(pizza(), 0.5), 0.85), -0.75, 1.3, -1.45); r.scene.add(r.pizza); return r; },
-  market: () => { const r = room({ floor: ['stone', '#a89a84'], wall: ['brick', '#a0674c'] }); r.scene.add(counter('#4b5a3c', M.wood('#7d5a3c'), 4), ...[-3.7, 3.7].map(x => grp(box(2.6, 0.8, 1.5, M.plank('#6b4c30', 1), x, 0.4, -2.6, 0.01), box(2.7, 0.12, 1.6, M.wood('#5a4028'), x, 0.82, -2.6, 0.01), ...[-0.9, -0.3, 0.3, 0.9].flatMap((q, i) => [-0.45, 0, 0.42].map(z => at(mini(x < 0 ? (i % 2 ? FOOD.apple : FOOD.carrot) : (i % 2 ? FOOD.melon : FOOD.fish), 0.5), x + q * 0.95, 1.02, -2.6 + z))))), shelf(-2.6, 2.3, 4.4, [FOOD.stew, FOOD.kibble, FOOD.soap, FOOD.bomb, FOOD.biscuit].map(f => mini(f, 0.75))), shelf(2.6, 2.3, 4.4, [FOOD.biscuit, FOOD.kibble, FOOD.stew, FOOD.apple, FOOD.soap].map(f => mini(f, 0.75))), shelf(0, 3.3, 9, Array.from({ length: 11 }, (_, i) => mini([FOOD.soap, FOOD.stew, FOOD.apple, FOOD.kibble][i % 4], 0.6))), pend(-2, -0.6), pend(2, -0.6), cyl(0.4, 0.36, 0.9, M.plank('#6b4c30', 1), 4.6, 0.45, 0.4)); return r; },
-};
-
-export function makeShop(id) {
-  const r = SHOPS[id](), P = PLACES[id], [sp, wear] = P.keeper;
-  const k = new Pet(cleanPet({ species: sp, stage: 4, look: { ...freshLook(sp), ...(id === 'acc' ? { fur: '#34313a', belly: '#4a464e', accent: '#242128', eyes: '#8a4f14' } : id === 'market' ? { fur: '#b89a78', accent: '#7d5f44' } : {}) }, wear }), phone ? 1 : 0, { plain: true });
-  const behind = !r.keeperAt; const ky = { bunny: 1.12, cat: 0.92, dog: 0.78, fox: 0.85, raccoon: 0.95, redpanda: 0.92 }[sp] || 0.7; k.root.position.set(...(r.keeperAt || [r.keeperX || 0, ky, -2.75])); k.pose = behind ? 'sit' : 'stand'; if (!behind) k.face(0.35); r.scene.add(k.root); if (behind) { const kb = box(1.6, ky, 1.1, M.wood('#4a3424'), r.keeperX || 0, ky / 2, -2.85, 0.02); kb.userData.keeperBox = 1; r.scene.add(kb); }
-  const stand = new T.Vector3(...(r.petAt || [0, 0, 1.2])); let t = 0;
-  return {
-    key: id, scene: r.scene, r, keeper: k, stand, walk: false,
-    update(dt) { t += dt; k.update(dt); const dk = app.dim || 0; r.sun.intensity = 2.9 * (1 - dk * 0.9); r.lamp.intensity = 9 * (1 - dk * 0.75); r.hemi.intensity = 0.5 * (1 - dk * 0.6); r.scene.environmentIntensity = 0.62 * (1 - dk * 0.75); if (Math.random() < dt * 0.05) k.joy = 1; if (r.spin) r.spin.rotation.y += dt * 0.4; if (r.fire) r.fire.intensity = 9 + Math.sin(t * 9) * 1.2 + Math.sin(t * 14) * 0.8; U.wet.value = 0; U.sun.value.set(-0.72, 0.55, 0.45).normalize(); U.sunCol.value.set('#ffc07a').multiplyScalar(0.8); },
-    cam(pos, look, asp) { const n = asp < 0.8 ? 1.12 : 1, x = innerWidth > 760 && r.camX ? r.camX : stand.x * 0.5; pos.set(x, 2.1, 6.2 * n); look.set(x, 0.62, -0.8); },
-    showItem(obj) { if (r.spin) { r.scene.remove(r.spin); r.spin = null; } if (obj) { const b = new T.Box3().setFromObject(obj), s = b.getSize(new T.Vector3()), f = Math.min(1.05, 2.5 / Math.max(s.x, s.y, s.z)); obj.scale.multiplyScalar(f); const b2 = new T.Box3().setFromObject(obj); obj.position.y -= b2.min.y; r.spin = grp(obj); r.spin.position.set(2.0, 0.2, -0.2); r.scene.add(r.spin); } },
-    setPizza(tops) { if (!r.pizza) return; r.scene.remove(r.pizza); r.pizza = at(sc(rot(pizza(tops), 0.5), 0.85), -0.75, 1.3, -1.45); r.scene.add(r.pizza); },
-  };
-}
-
 // ---- home ----------------------------------------------------------------------
 const HOME_LOOK = [
   { floor: ['card', '#8f6d45'], wall: ['fabric', '#a37c4f'], trim: '#7d5d3a', sky: '#1c1511', beams: false },

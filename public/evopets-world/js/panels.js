@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { S, pet, petDesc, spend, stat, save, craving, dyeOf, checkGoals, scentOn, scentName, scentColor, lovedNote } from './state.js';
 import { bathTime, blend, spray } from './spa.js';
-import { WEAR, SLOTS, RARITY, DYES, DYE_PRICE, OUTFITS, HOMES, FURN, FSLOTS, DECO, WALLS, FOODS, KINDS, CAFE, BUILDS, SUPPLIES, NEEDS, BATHS, NOTES, SCENT, SPECIES } from './data.js';
+import { WEAR, SLOTS, RARITY, DYES, DYE_PRICE, OUTFITS, HOMES, FURN, FSLOTS, DECO, WALLS, FOODS, KINDS, CAFE, BUILDS, SUPPLIES, NEEDS, BATHS, NOTES, SCENT, SPECIES, TOPPINGS } from './data.js';
 import { thumb, HOME_MODEL } from './models.js';
 import { cleanPet } from './pet.js';
 import { petThumb } from './thumbs.js';
@@ -33,6 +33,7 @@ function decoGrid(kind, cur, cmd, ownedOnly) {
 const paintPanel = () => { const ui = K.ui, k = ui.dk || 'paint', d = draft(), cost = decoCost(), same = JSON.stringify(d) === JSON.stringify(S.deco); return `${K.chips(Object.fromEntries(Object.entries(DECO).map(([x, v]) => [x, v[0]])), k, 'dk')}<p>${{ paint: 'Choose a wall color. The sample room shows it at once.', paper: 'Wallpaper goes on over your wall color, so every pattern comes in every color.', floor: 'A new floor for every room.', trim: 'Skirting boards, beams and edges.', out: 'The color of your house, seen from town. The little model shows it.' }[k]}</p>${decoGrid(k, d[k], 'deco')}<div class="foot"><button class="btn alt sm" data-do="decoUndo" ${same ? 'disabled' : ''}>Undo</button><button class="btn" data-do="decoBuy" ${same || !K.can(cost) ? 'disabled' : ''}>${same ? 'This is your home now' : cost ? `Paint my home ${K.price(cost.toLocaleString('en'))}` : 'Use in my home'}</button></div>`; };
 
 export const ROOM_PANEL = {
+  get market() { return SHOP_ROOMS.market; }, get pizza() { return SHOP_ROOMS.pizza; },
   furn: {
     hall: () => `<p>Homes on the left, paint on the right, furniture straight ahead.</p>${rows('furn')}<p>Your home: <b>${HOMES[S.home].name}</b>.</p>`,
     homes: () => { const at = K.ui.at && K.ui.at[0] === 'home' ? +K.ui.at[1] : -1, l = HOMES.map((h, i) => [h, i]); if (at >= 0) l.sort((a, b) => (b[1] === at) - (a[1] === at)); return `<p>A better home makes every need pay more and has room for more pets.</p>${l.map(([h, i]) => K.homeRow(h, i)).join('')}`; },
@@ -64,7 +65,28 @@ const dyePanel = () => { const ui = K.ui, own = [...S.wear].reverse(); if (!own.
 const fitsPanel = () => `<p>Save what ${K.esc(pet().name)} is wearing, then put the whole outfit on any pet with one tap.</p><div class="grid two">${Array.from({ length: OUTFITS }, (_, i) => { const o = S.outfits[i], has = o && Object.keys(o).length; return `<div class="card"><img src="${petThumb({ ...petDesc(), wear: has ? o : {}, dye: has ? dyeOf(o) : {} })}" alt="" style="max-width:120px"><b>Outfit ${i + 1}</b><small>${has ? `${Object.keys(o).length} pieces` : 'Empty'}</small><div class="row" style="justify-content:center;gap:6px"><button class="btn sm" data-do="fitOn:${i}" ${has ? '' : 'disabled'}>Wear</button><button class="btn alt sm" data-do="fitSave:${i}">Save</button></div></div>`; }).join('')}</div>`;
 
 // ---- food ------------------------------------------------------------------------------------
-export const marketPanel = () => { const ui = K.ui, k = ui.fk || 'all', p = pet(), cr = craving(p); return `${K.jobCard('market')}<h3>Food</h3>${cravingCard()}${K.chips({ all: 'All', ...KINDS }, k, 'fk')}<div class="grid">${Object.entries(FOODS).filter(([, f]) => f.shop === 'market' && (k === 'all' || f.kind === k)).sort((a, b) => (b[0] === cr) - (a[0] === cr)).map(([id, f]) => K.foodCard(id, f)).join('')}</div><h3>For bath time</h3><div class="grid">${Object.entries(SUPPLIES).map(([id, s]) => `<div class="card">${S.supplies[id] ? `<span class="n">${S.supplies[id]}</span>` : ''}<img src="${thumb('food', id)}" alt=""><b>${s.name}</b><small>${s.line}</small>${K.buyBtn(s.price, 'buySup:' + id)}</div>`).join('')}</div>`; };
+// ---- the supermarket and the pizza shop -----------------------------------------------------------
+const AISLE = { fruit: 'produce', veg: 'produce', fish: 'fresh', meat: 'fresh', dairy: 'fresh', bugs: 'fresh', meal: 'pantry', crunchy: 'pantry', sweet: 'pantry' };
+const foodGrid = kinds => { const ui = K.ui, cr = craving(pet()), k = kinds.includes(ui.fk) ? ui.fk : 'all', l = Object.entries(FOODS).filter(([, f]) => f.shop === 'market' && (k === 'all' ? kinds.includes(f.kind) : f.kind === k)).sort((a, b) => (b[0] === cr) - (a[0] === cr)); return `${AISLE[FOODS[cr].kind] && kinds.includes(FOODS[cr].kind) ? cravingCard() : ''}${kinds.length > 1 ? K.chips({ all: 'All', ...Object.fromEntries(kinds.map(x => [x, KINDS[x]])) }, k, 'fk') : ''}<div class="grid">${l.map(([id, f]) => K.foodCard(id, f)).join('')}</div>`; };
+const suppliesGrid = () => `<div class="grid">${Object.entries(SUPPLIES).map(([id, s]) => `<div class="card">${S.supplies[id] ? `<span class="n">${S.supplies[id]}</span>` : ''}<img src="${thumb('food', id)}" alt=""><b>${s.name}</b><small>${s.line}</small>${K.buyBtn(s.price, 'buySup:' + id)}</div>`).join('')}</div>`;
+const pizzaMaker = () => { const ui = K.ui, p = pet(), cost = 12 + ui.tops.reduce((a, t) => a + TOPPINGS[t].price, 0); return `<p>Pick up to 3 toppings, then bake it in the big oven. ${K.esc(p.name)} has a secret favorite!</p><div class="grid">${Object.entries(TOPPINGS).map(([k, t]) => `<button class="card" data-do="top:${k}" aria-pressed="${ui.tops.includes(k)}"><img src="${K.thumb('food', k)}" alt=""><b>${t.name}</b><small>${p.knows.includes('t' + k) && p.favTop === k ? 'Favorite!' : K.price(t.price)}</small></button>`).join('')}</div><button class="btn wide" style="margin:14px 0 4px" data-do="bake" ${K.can(cost) ? '' : 'disabled'}>Bake and eat ${K.price(cost)}</button><p>Fills ${26 + ui.tops.length * 8} Food</p>`; };
+// a clue to the favorite topping: it is one of two
+const topClue = p => { if (!p.favTop || p.knows.includes('t' + p.favTop)) return p.favTop ? `${K.esc(p.name)} loves <b>${TOPPINGS[p.favTop].name.toLowerCase()}</b>.` : ''; const o = Object.keys(TOPPINGS).filter(t => t !== p.favTop), h = [...String(p.id)].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), two = [p.favTop, o[h % o.length]].sort(); return `Clue: ${K.esc(p.name)}’s favorite is either <b>${TOPPINGS[two[0]].name.toLowerCase()}</b> or <b>${TOPPINGS[two[1]].name.toLowerCase()}</b>.`; };
+export const SHOP_ROOMS = {
+  market: {
+    hall: () => { const c = craving(pet()); return `<p>Fruit and veg on the left, the cold counter on the right, and the aisles straight ahead. Bath things and the storeroom are at the back.</p>${cravingCard()}<div class="row" style="margin:8px 0 4px"><button class="btn alt sm" data-do="freebie">Free plain cracker</button>${AISLE[FOODS[c].kind] ? `<button class="btn sm" data-do="walk:${AISLE[FOODS[c].kind]}">Find the ${K.esc(FOODS[c].name.toLowerCase())}</button>` : ''}</div>${rows('market')}`; },
+    produce: () => `<p>Crates of fruit and veggies from the farms.</p>${foodGrid(['fruit', 'veg'])}`,
+    fresh: () => `<p>Fish on ice, meat and eggs in the freezer, milk and cheese in the fridges. And a jar of bugs for those who like them.</p>${foodGrid(['fish', 'meat', 'dairy', 'bugs'])}`,
+    pantry: () => `<p>Crunchy things, sweets and ready meals.</p>${foodGrid(['meal', 'crunchy', 'sweet'])}`,
+    care: () => `<p>For bath time.</p>${suppliesGrid()}`,
+    store: () => `<p>Deliveries come in here. Send everything on the belt to the right crate.</p>${K.jobCard('market')}`,
+  },
+  pizza: {
+    hall: () => `<p>The kitchen is through the door on the left, the topping pantry on the right.</p>${rows('pizza')}<h3>Take away</h3><div class="grid two">${K.foodCard('slice', FOODS.slice)}${K.foodCard('garlic', FOODS.garlic)}</div>${K.jobCard('pizza')}`,
+    kitchen: () => pizzaMaker(),
+    pantry: () => { const ui = K.ui, p = pet(); return `<p>Every topping we use. ${topClue(p)}</p><div class="grid">${Object.entries(TOPPINGS).map(([k, t]) => `<button class="card" data-do="top:${k}" aria-pressed="${ui.tops.includes(k)}"><img src="${K.thumb('food', k)}" alt=""><b>${t.name}</b><small>${p.knows.includes('t' + k) && p.favTop === k ? 'Favorite!' : K.price(t.price)}</small></button>`).join('')}</div><p>${ui.tops.length ? `On your pizza: ${ui.tops.map(t => TOPPINGS[t].name.toLowerCase()).join(', ')}.` : 'Tap toppings to put them on your pizza.'}</p><button class="btn wide" data-do="walk:kitchen">Bake it in the kitchen</button>`; },
+  },
+};
 export const cravingCard = () => { const p = pet(), c = craving(p), kn = p.knows.includes(p.fav), done = S.tips['crave' + p.id] === c + new Date().toDateString(); return `<div class="item crave"><img src="${thumb('food', c)}" alt=""><span><b>${K.esc(p.name)} is craving ${FOODS[c].name.toLowerCase()} today</b><small>${done ? 'You already gave one today.' : 'It pays double the first time today.'}</small><small>${kn ? `All-time favorite: ${FOODS[p.fav].name.toLowerCase()}` : `Secret favorite: something ${/^[AEIOU]/.test(SPECIES[p.species].name) ? 'an' : 'a'} ${SPECIES[p.species].name.toLowerCase()} would eat (${KINDS[FOODS[p.fav].kind].toLowerCase()})`}</small></span></div>`; };
 
 // ---- account ------------------------------------------------------------------------------------
