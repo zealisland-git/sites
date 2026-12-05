@@ -8,7 +8,7 @@ import { surf, phone } from './gfx.js';
 import { FL, makeBuilding } from './building.js';
 import { M, pane, arch, sign, lantern, pot, lampMat } from './arch.js';
 import { FURN_MODEL, FOOD } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 import { buildHatchery } from './hatch.js';
 import { sfx, pad } from './audio.js';
 import * as play from './play.js';
@@ -77,7 +77,7 @@ export function makeSchool() {
   pick(grp(box(0.8, 1.0, 5.2, M.plank('#7a5a34', 1), 19.2, 0.5, 5.2, 0.02), box(1.0, 0.08, 5.4, M.marble(), 19.2, 1.04, 5.2, 0.02), ...['stew', 'pie', 'apple', 'fish', 'cupcake', 'carrot'].map((k, i) => at(sc(FOOD[k](), 0.6), 19.2, 1.2, 3.1 + i * 0.84))), 'lunch'); walls.push([18.8, 2.6, 21, 7.8]); point('lunch', 18.2, 5.2, 'Get school lunch', lunch, 1.6);
 
   // --- teachers and pupils
-  const cast = [['panda', -2.0, 3.35, 0, 'stand', { face: 'glasses', neck: 'bowtie' }, 4], ['turtle', -18.6, -5.7, 0.9, 'sit', { face: 'glasses' }, 6], ['owl', -1, -11.6, 0, 'stand', { face: 'glasses' }, 5], ['monkey', 9.4, -6.6, 0.8, 'stand', { neck: 'bandana' }, 5], ['koala', -13.2, 3.4, 0.3, 'lie', { body: 'pajamas' }, 3], ['otter', -5.2, 7.6, -0.6, 'sit', {}, 2], ['sloth', 4.7, 5.2, 1.1, 'sit', { neck: 'scarf' }, 4], ['bear', 20.3, 5.0, -1.5, 'stand', { head: 'chef' }, 4], ['mouse', -4.8, -5.6, 2.9, 'sit', {}, 1], ['zebra', 2.8, -5.6, 3.2, 'sit', { neck: 'bowtie' }, 1]].slice(0, phone ? 7 : 10).map(([sp, x, z, yaw, pose, wear, st]) => { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: freshLook(sp) }), 1); p.fit = p.fitTo = Math.min(1, 1.15 / p.size); p.root.position.set(x, sp === 'koala' ? 0.42 : sp === 'bear' ? 0.3 : sp === 'panda' ? 0.5 : 0, z); p.face(yaw); p.pose = pose; scene.add(p.root); if (!['koala', 'bear', 'panda'].includes(sp)) block(x, z, 0.5); return p; });
+  const cast = [['panda', -2.0, 3.35, 0, 'stand', { face: 'glasses', neck: 'bowtie' }, 7, 'ink'], ['turtle', -18.6, -5.7, 0.9, 'sit', { face: 'glasses' }, 7, 'slider'], ['owl', -1, -11.6, 0, 'stand', { face: 'glasses' }, 7, 'horned'], ['monkey', 9.4, -6.6, 0.8, 'stand', { neck: 'bandana' }, 7, 'tamarin'], ['koala', -13.2, 3.4, 0.3, 'lie', { body: 'pajamas' }, 3], ['otter', -5.2, 7.6, -0.6, 'sit', {}, 2], ['sloth', 4.7, 5.2, 1.1, 'sit', { neck: 'scarf' }, 7, 'mossy'], ['bear', 20.3, 5.0, -1.5, 'stand', { head: 'chef' }, 7, 'sunbear'], ['mouse', -4.8, -5.6, 2.9, 'sit', {}, 1], ['zebra', 2.8, -5.6, 3.2, 'sit', { neck: 'bowtie' }, 1]].slice(0, phone ? 7 : 10).map(([sp, x, z, yaw, pose, wear, st, br]) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, 1.15 / p.size); p.root.position.set(x, sp === 'koala' ? 0.42 : sp === 'bear' ? 0.3 : sp === 'panda' ? 0.5 : 0, z); p.face(yaw); p.pose = pose; scene.add(p.root); if (!['koala', 'bear', 'panda'].includes(sp)) block(x, z, 0.5); return p; });
 
   // ---- acts in the rooms -------------------------------------------------------------
   const say = (r, text) => app.say(r.coins ? `${text} +${r.coins} coins` : text, r.coins ? 'coin' : '');

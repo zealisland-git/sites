@@ -2,7 +2,7 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, jobPay } from './state.js';
-import { JOBS, FOODS, WEAR, WALLS, SPECIES } from './data.js';
+import { inShop, JOBS, FOODS, WEAR, WALLS, SPECIES } from './data.js';
 import { clamp, damp, dispose } from './build.js';
 import { mute } from './gfx.js';
 import { board, text, disc, panel, rr, pic, drawPic } from './board.js';
@@ -17,7 +17,7 @@ const pays = (id, points, coins, line, again) => { const r = jobPay(id, Math.rou
 // ---- shelf sorter: send what is on the belt to the right crate; let spoiled food go by ----------------
 const CRATES = [['Fruit', ['fruit'], 'apple', '#c9584c'], ['Veggies', ['veg'], 'broccoli', '#6f9a4a'], ['Meat & sea', ['meat', 'fish'], 'fish', '#5f8ac8'], ['Snacks & meals', ['sweet', 'crunchy', 'meal', 'dairy'], 'sandwich', '#c98a3a']];
 export function sorter(again) {
-  const B = board(), p = app.pet, lv = S.jobs.market.lv, T0 = 55, ids = Object.keys(FOODS).filter(k => FOODS[k].shop === 'market'), list = [], fly = []; let t = 0, spawn = 0, ok = 0, bad = 0, streak = 0, best = 0, over = false, word = null; CRATES.forEach(c => pic('food', c[2]));
+  const B = board(), p = app.pet, lv = S.jobs.market.lv, T0 = 55, ids = Object.keys(FOODS).filter(k => FOODS[k].shop === 'market' && inShop(FOODS[k])), list = [], fly = []; let t = 0, spawn = 0, ok = 0, bad = 0, streak = 0, best = 0, over = false, word = null; CRATES.forEach(c => pic('food', c[2]));
   const bx = () => Math.min(B.w * 0.96, 820), belt = () => B.h * 0.46, crate = i => { const w = bx() / 4; return { x: B.w / 2 - bx() / 2 + (i + 0.5) * w, y: B.h * 0.74, w: w * 0.9, h: Math.min(130, B.h * 0.18) }; }, speed = () => (bx() / (6.2 - Math.min(2.9, t * 0.036 + lv * 0.12)));
   const tell = (s, g) => { word = { s, g, t: 0.7 }; };
   const send = i => { const q = list.find(z => !z.gone); if (!q || over) return; q.gone = 1; list.splice(list.indexOf(q), 1); const c = crate(i); fly.push({ ...q, tx: c.x, ty: c.y - 20, a: 0 }); const right = !q.rot && CRATES[i][1].includes(FOODS[q.id].kind); if (right) { ok++; streak++; best = Math.max(best, streak); sfx(streak % 5 ? 'ding' : 'star'); if (streak % 5 === 0) tell(`${streak} in a row!`, true); p.joy = 0.6; } else { bad++; streak = 0; sfx('no'); tell(q.rot ? 'That one was spoiled!' : `${FOODS[q.id].name} goes in ${CRATES.find(c2 => c2[1].includes(FOODS[q.id].kind))[0]}`, false); p.shake = 0.3; } };
@@ -76,7 +76,7 @@ export function painter(again) {
 
 // ---- runway stylist: memorise the look, then dress the model without seeing it ----------------------------
 export function stylist(shift, finish, customer, pool) {
-  const pl = app.place, p = app.pet, st = shift('acc', { time: 85 }), h = st.h, R = pl.runway, pos = p.root.position.clone(), lv = S.jobs.acc.lv; let cur = null, gone = [], wait = 0.5, alive = true, patience = 1, look = 0; const maxP = 34 - lv * 0.8, all = Object.keys(WEAR).filter(k => WEAR[k].slot !== 'tail' && !WEAR[k].prize);
+  const pl = app.place, p = app.pet, st = shift('acc', { time: 85 }), h = st.h, R = pl.runway, pos = p.root.position.clone(), lv = S.jobs.acc.lv; let cur = null, gone = [], wait = 0.5, alive = true, patience = 1, look = 0; const maxP = 34 - lv * 0.8, all = Object.keys(WEAR).filter(k => WEAR[k].slot !== 'tail' && inShop(WEAR[k]));
   function begin(c) {
     const slots = pickN(['head', 'face', 'neck', 'back', 'body', 'feet'], Math.min(4, 2 + Math.floor((lv + st.served) / 4))), want = {}; for (const s of slots) { const l = all.filter(k => WEAR[k].slot === s); want[s] = l[Math.floor(Math.random() * l.length)]; } c.want = want; c.slots = slots; look = Math.max(1.8, 3.6 - lv * 0.16); c.seen = false;
     const tray = new Set(Object.values(want)); for (const s of slots) for (const k of pickN(all.filter(q => WEAR[q].slot === s && q !== want[s]), slots.length > 3 ? 1 : 2)) tray.add(k); c.tray = pickN([...tray], 12); c.have = {}; c.img = petThumb({ ...c.d, wear: want }); h.ticket.innerHTML = `<b>Remember this look!</b><img class="big" src="${c.img}" alt="The outfit to remember"><div class="bar pat"><i></i></div>`; h.ticket.hidden = false; h.work.innerHTML = '';

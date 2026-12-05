@@ -8,7 +8,7 @@ import { phone } from './gfx.js';
 import { M, pane, sign, pot, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { FOOD, pizza } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 import { fitFood } from './market.js';
 
 // the plan; the building makes it K times bigger, and the outside in town is just as big (SIZE in town.js)
@@ -73,8 +73,8 @@ export function makePizzeria() {
   pt('tops', 9.2, -8.9, 'Look at the toppings', open, 1.7);
 
   // --- people
-  const cast = [[PLACES.pizza.keeper[0], 0.2, -2.75, 0, 'sit', PLACES.pizza.keeper[1], 4, 0.92], ['bear', -6.0, -6.9, Math.PI, 'stand', { head: 'chef' }, 4, 0], ['fox', -8.55, 0.8, 1.5, 'sit', { neck: 'scarf' }, 3, 0.42], ['mouse', -6.25, 4.3, -1.5, 'sit', { head: 'beret' }, 3, 0.42], ['lamb', 2.65, 3.2, 1.5, 'sit', { neck: 'ribbon' }, 3, 0.42], ['dog', 6.6, 2.0, 1.4, 'stand', { head: 'ballcap' }, 3, 0]].slice(0, phone ? 3 : 6);
-  cast.forEach(([sp, x, z, yaw, pose, wear, st, y], i) => { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: freshLook(sp) }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, (y > 0.2 && y < 0.6 ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
+  const cast = [[PLACES.pizza.keeper[0], 0.2, -2.75, 0, 'sit', PLACES.pizza.keeper[1], 7, 0.92, 'ringtail'], ['bear', -6.0, -6.9, Math.PI, 'stand', { head: 'chef' }, 7, 0, 'kodiak'], ['fox', -8.55, 0.8, 1.5, 'sit', { neck: 'scarf' }, 3, 0.42], ['mouse', -6.25, 4.3, -1.5, 'sit', { head: 'beret' }, 3, 0.42], ['lamb', 2.65, 3.2, 1.5, 'sit', { neck: 'ribbon' }, 3, 0.42], ['dog', 6.6, 2.0, 1.4, 'stand', { head: 'ballcap' }, 3, 0]].slice(0, phone ? 3 : 6);
+  cast.forEach(([sp, x, z, yaw, pose, wear, st, y, br], i) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, (y > 0.2 && y < 0.6 ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
   const kb = keep(box(1.6, 0.92, 1.1, M.wood('#4a3424'), 0.2, 0.46, -2.85 + CZ, 0.02)); kb.userData.keeperBox = 1; scene.add(kb); api.keeper.root.position.set(0.2, 0.92, -2.75 + CZ);
   return Object.assign(api, { showItem() {}, tick(dt, t) { fire.intensity = api.room === 'kitchen' ? 9 + Math.sin(t * 9) * 1.2 + Math.sin(t * 14) * 0.8 : 0; if (api.room === 'kitchen' && Math.random() < dt * 1.5) app.fx.add('smoke', new T.Vector3(-8, 4.3, -13.5), { vy: 0.5, size: 0.4, life: 1.6 }); } });
 }

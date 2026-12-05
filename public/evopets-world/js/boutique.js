@@ -2,19 +2,20 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, earn, stat, save } from './state.js';
-import { PLACES, WEAR, RARITY, SLOTS, DYES, STAND_MS, STAND_N } from './data.js';
+import { inShop, PLACES, WEAR, RARITY, SLOTS, DYES, STAND_MS, STAND_N } from './data.js';
 import { ball, cyl, box, tor, cone, star, disc, grp, at, rot, sc, ring, mat, glow, canvasTex, rng, dispose, clamp, merge } from './build.js';
 import { surf, phone } from './gfx.js';
 import { M, sign, pot, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { thumb } from './models.js';
-import { Pet, cleanPet, freshLook, WEAR_MODEL } from './pet.js';
+import { worker, WEAR_MODEL } from './pet.js';
 import { sfx } from './audio.js';
+import { XFURN } from './holiday.js';
 
 // what is on the rare stands right now (the same for every player, and new every ten minutes)
 export function standStock(now = Date.now()) { const k = Math.floor(now / STAND_MS), R = rng(k * 7919 + 5), w = { rare: 10, epic: 5, legendary: 1.6 }, all = Object.keys(WEAR).filter(i => WEAR[i].rot && !WEAR[i].prize), out = []; while (out.length < STAND_N) { const pool = all.filter(i => !out.includes(i)); let r = R() * pool.reduce((a, i) => a + w[WEAR[i].rar], 0); for (const i of pool) { r -= w[WEAR[i].rar]; if (r <= 0) { out.push(i); break; } } } return out; }
 export const standLeft = () => STAND_MS - Date.now() % STAND_MS;
-export const onSale = id => !WEAR[id].rot || standStock().includes(id);
+export const onSale = id => (!WEAR[id].rot && inShop(WEAR[id])) || standStock().includes(id);
 
 const X = 15, Z0 = -14, ZM = -3, Z1 = 8, C1 = '#4b5a50';
 const ROOM = { hats: { r: [-X, ZM, -5.5, Z1], floor: ['plank', '#6b4a34'], lamp: [-10.2, 3.2, 2.6, '#ffd0a0', 15] }, wardrobe: { r: [5.5, ZM, X, Z1], floor: ['rug', '#3f5a4c'], lamp: [10.2, 3.2, 2.6, '#ffe0b8', 15] }, charms: { r: [-X, Z0, -5, ZM], floor: ['plank', '#5a3f30'], lamp: [-10, 3.2, -8.5, '#ffc890', 15] }, studio: { r: [-5, Z0, 5, ZM], floor: ['tile', '#e0d8d4'], lamp: [0, 3.2, -8.5, '#fff0f4', 16] }, runway: { r: [5, Z0, X, ZM], floor: ['tile', '#3a3844'], lamp: [10, 3.4, -8.5, '#d8c8ff', 18] }, hall: { r: [-5.5, ZM, 5.5, Z1], floor: ['tile', '#d4c6b0'], lamp: [0, 3.2, 2.6, '#ffd9a8', 14] } };
@@ -43,8 +44,9 @@ export function makeBoutique() {
   // a stepped table against a wall: two rows of things
   function steps(room, ids, x, z, along, face, n, gap, size = 0.62) { const a = along === 'z', L = n * gap, d = face; const bx = (w, h, y, o) => (a ? box(w, h, L, M.plank('#5a3f2a', 1), x + o * d, y, z + L / 2 - gap / 2, 0.02) : box(L, h, w, M.plank('#5a3f2a', 1), x + L / 2 - gap / 2, y, z + o * d, 0.02)); show(room, bx(0.8, 1.0, 0.5, 0.4), bx(0.8, 0.55, 0.28, 1.15)); walls.push(a ? [Math.min(x, x + d * 1.5), z - gap / 2, Math.max(x, x + d * 1.5), z + L - gap / 2] : [x - gap / 2, Math.min(z, z + d * 1.5), x + L - gap / 2, Math.max(z, z + d * 1.5)]); ids.forEach((id, i) => { const c = i % n, r = Math.floor(i / n), o = r ? 1.15 : 0.4, y = r ? 0.56 : 1.01, px = a ? x + o * d : x + c * gap, pz = a ? z + c * gap : z + o * d; lay(room, id, px, y, pz, a ? (d > 0 ? Math.PI / 2 : -Math.PI / 2) : (d > 0 ? 0 : Math.PI), size, a ? x + d * 2.2 : px, a ? pz : z + d * 2.2); }); }
   function round(room, ids, x, z, r = 1.15, size = 0.6) { show(room, cyl(r, r * 0.9, 0.7, M.plank('#5a3f2a', 1), x, 0.35, z, 44), cyl(r * 1.06, r * 1.06, 0.06, M.marble('#cfc6b6'), x, 0.73, z, 44)); block(x, z, r + 0.1); ids.forEach((id, i) => { const a = i / ids.length * 6.283 + 0.4; lay(room, id, x + Math.sin(a) * r * 0.74, 0.76, z + Math.cos(a) * r * 0.74, a, size, x + Math.sin(a) * (r + 0.9), z + Math.cos(a) * (r + 0.9)); }); }
-  const of = s => Object.keys(WEAR).filter(k => WEAR[k].slot === s && !WEAR[k].rot);
-  const hats = of('head'); steps('hats', hats.slice(0, 16), -X + 0.15, -1.6, 'z', 1, 8, 1.12); round('hats', hats.slice(16, 24), -9.4, 5.8); steps('hats', hats.slice(24), -13.2, ZM + 0.15, 'x', 1, 1, 1.0);
+  const of = s => Object.keys(WEAR).filter(k => WEAR[k].slot === s && !WEAR[k].rot && !WEAR[k].prize && !WEAR[k].win), winter = Object.keys(WEAR).filter(k => WEAR[k].win && inShop(WEAR[k]));
+  if (winter.length) { round('hall', winter.filter(k => WEAR[k].slot !== 'body'), 0, 2.3, 1.15, 0.5); show('hall', at(sc(XFURN.xmastree(), 0.62), 0, 0.76, 2.3)); point('zone:winter', 0, 4.1, 'Look at the new winter things', () => open('slot', 'head'), 1.2); }
+  const hats = of('head'); steps('hats', hats.slice(0, 20), -X + 0.15, -1.7, 'z', 1, 10, 0.9, 0.56); round('hats', hats.slice(20, 31), -9.4, 5.8, 1.3, 0.54); steps('hats', hats.slice(31, 33), -13.2, ZM + 0.15, 'x', 1, 1, 1.0);
   point('zone:hats', -11.4, 2.4, 'Browse the hats', () => open('slot', 'head'), 2.1);
   steps('charms', of('face'), -X + 0.15, -12.6, 'z', 1, 6, 1.1); steps('charms', of('neck'), -13.6, Z0 + 0.15, 'x', 1, 7, 1.15); round('charms', of('feet'), -8.2, -5.6, 1.1, 0.55); round('charms', of('tail'), -11.8, -6.4, 0.9, 0.46);
   point('zone:face', -12.2, -9.8, 'Browse glasses and masks', () => open('slot', 'face'), 1.3); point('zone:neck', -9.6, -11.2, 'Browse necklaces', () => open('slot', 'neck'), 1.5); point('zone:feet', -7.6, -7.6, 'Browse shoes', () => open('slot', 'feet'), 1.0); point('zone:tail', -10.2, -6.6, 'Browse tail pieces', () => open('slot', 'tail'), 0.95);
@@ -64,8 +66,8 @@ export function makeBoutique() {
   for (let i = 0; i < 9; i++) hang(cyl(0.26, 0.32, 3.4, surf('fabric', i % 2 ? '#4a2f6a' : '#5a3a7a', { scale: 2, bump: 0.03 }), 7.2 + i * 0.7, 1.7, Z0 + 0.45, 12)); hang(at(sign('RUNWAY', 2.4, { h: 0.5, bg: '#1d1726' }), 10, 3.0, Z0 + 0.85));
   for (const s of [-1, 1]) for (const z of [-11, -8.6, -6.2]) { add(cyl(0.36, 0.32, 0.4, M.cloth('#6a4a8a'), 10 + s * 3.0, 0.2, z, 24)); if (!(s > 0 && z === -6.2)) block(10 + s * 3.0, z, 0.42); }
   api.runway = { x: 10 * K, z0: -12.2 * K, z1: -6.2 * K, y: 0.2 * FF }; point('show', 10, -4.9, 'Walk the runway', () => show_(), 1.3); point('job', 7.0, -4.4, 'Work as a runway stylist', () => app.startJob('acc'), 1.25);
-  const cast = [['cat', 0, -1.9, 0, 'stand', PLACES.acc.keeper[1], 4, 0], ['llama', -2.0, -12.7, 0.6, 'stand', { neck: 'pearls' }, 4, 0], ['flamingo', 13.0, -11, -1.5, 'sit', { face: 'shades' }, 4, 0.4], ['monkey', 13.0, -8.6, -1.5, 'sit', { head: 'beret' }, 3, 0.4], ['mouse', 7.0, -11, 1.5, 'sit', { face: 'glasses' }, 3, 0.4], ['duck', 7.0, -8.6, 1.5, 'sit', { neck: 'bowtie' }, 3, 0.4], ['bunny', -7.4, 0.6, 2.2, 'stand', { head: 'flowers' }, 4, 0]].slice(0, phone ? 4 : 7);
-  cast.forEach(([sp, x, z, yaw, pose, wear, st, y], i) => { const look = { ...freshLook(sp), ...(sp === 'cat' ? { fur: '#34313a', belly: '#4a464e', accent: '#242128', eyes: '#8a4f14' } : {}) }, p = new Pet(cleanPet({ species: sp, stage: st, wear, look }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, (y ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
+  const cast = [['cat', 0, -1.9, 0, 'stand', PLACES.acc.keeper[1], 7, 0, 'mainecoon'], ['llama', -2.0, -12.7, 0.6, 'stand', { neck: 'pearls' }, 7, 0, 'suri'], ['flamingo', 13.0, -11, -1.5, 'sit', { face: 'shades' }, 4, 0.4], ['monkey', 13.0, -8.6, -1.5, 'sit', { head: 'beret' }, 3, 0.4], ['mouse', 7.0, -11, 1.5, 'sit', { face: 'glasses' }, 3, 0.4], ['duck', 7.0, -8.6, 1.5, 'sit', { neck: 'bowtie' }, 3, 0.4], ['bunny', -7.4, 0.6, 2.2, 'stand', { head: 'flowers' }, 4, 0]].slice(0, phone ? 4 : 7);
+  cast.forEach(([sp, x, z, yaw, pose, wear, st, y, br], i) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, (y ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
 
   // --- show off on the runway: the crowd likes a full outfit, rare pieces and colours that go together
   function show_() {

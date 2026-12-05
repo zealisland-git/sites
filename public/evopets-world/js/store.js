@@ -2,14 +2,14 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S } from './state.js';
-import { PLACES, HOMES, FURN, FSLOTS, WALLS, PAPERS, FLOORS, TRIMS } from './data.js';
+import { inShop, PLACES, HOMES, FURN, FSLOTS, WALLS, PAPERS, FLOORS, TRIMS } from './data.js';
 import { ball, cyl, box, tor, star, disc, grp, at, rot, sc, ring, mat, glow, dispose, clamp } from './build.js';
 import { mute, phone } from './gfx.js';
 import { M, pane, sign, lantern, pot, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { FLOOR, dressRoom, paperTex, paintOutside } from './deco.js';
 import { FURN_MODEL, HOME_MODEL } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 
 const Z0 = -12, ZM = -2, Z1 = 8, X = 16, C1 = '#c9b394';
 const ROOM = { homes: { r: [-X, ZM, -5, Z1], floor: ['stone', '#a39a8a'], lamp: [-10.5, 3.2, 3, '#ffd9a8', 14] }, paint: { r: [5, ZM, X, Z1], floor: ['tile', '#d8cfc4'], lamp: [10.5, 3.2, 3.4, '#fff0dc', 15] }, goods: { r: [-X, Z0, X, ZM], floor: ['plank', '#8a6746'], lamp: [0, 3.4, -6.5, '#ffd0a0', 17], follow: 1 }, hall: { r: [-5, ZM, 5, Z1], floor: ['plank', '#7a583a'], lamp: [0, 3.2, 3, '#ffc78e', 13] } };
@@ -33,12 +33,12 @@ export function makeStore() {
   // --- furniture hall: a bay for each kind of thing
   const slots = Object.keys(FSLOTS);
   slots.forEach((k, n) => {
-    const cx = -14 + n * 4, items = Object.keys(FURN).filter(f => FURN[f].slot === k), wall = k === 'wall';
+    const cx = -14 + n * 4, items = Object.keys(FURN).filter(f => FURN[f].slot === k && inShop(FURN[f])), wall = k === 'wall';
     hang(at(sign(FSLOTS[k].toUpperCase(), 2.2, { h: 0.5, bg: '#2a1d14' }), cx, 3.2, Z0 + 0.22));
     if (n) add(box(0.14, 1.1, 2.6, M.plank('#6b4a30', 1), cx - 2, 0.55, -10.6, 0.02)); if (n) walls.push([cx - 2.07, -11.9, cx - 1.93, -9.3]);
     items.forEach((id, i) => {
       const last = i === items.length - 1, back = !wall && last; let g, x, z;
-      if (wall) { x = cx + (i - 1) * 1.15; z = Z0 + 0.2; g = at(fitTo(FURN_MODEL[id](), 1.05, 1.0), x, 1.5, Z0 + 0.3); } else { x = back ? cx : cx + (items.length > 3 ? (i - 1) * 1.28 : (i - 0.5) * 1.7); z = back ? -10.6 : -8.1; const big = back ? 2.0 : items.length > 3 ? 1.05 : 1.35; g = at(fitTo(FURN_MODEL[id](), big, back ? 2.3 : 1.35), x, k === 'rug' ? 0.12 : 0.1, z); show('goods', cyl(big * 0.56, big * 0.6, 0.1, M.plank('#9a7852'), x, 0.05, z, 36)); block(x, z, big * 0.5); if (k === 'bed' || k === 'tub') g.rotation.y = 0.15; }
+      if (wall) { const wk = items.length > 3 ? 0.92 : 1.15; x = cx + (i - (items.length - 1) / 2) * wk; z = Z0 + 0.2; g = at(fitTo(FURN_MODEL[id](), wk * 0.92, 1.0), x, 1.5, Z0 + 0.3); } else { x = back ? cx : cx + (items.length > 3 ? (i - 1) * 1.28 : (i - 0.5) * 1.7); z = back ? -10.6 : -8.1; const big = back ? 2.0 : items.length > 3 ? 1.05 : 1.35; g = at(fitTo(FURN_MODEL[id](), big, back ? 2.3 : 1.35), x, k === 'rug' ? 0.12 : 0.1, z); show('goods', cyl(big * 0.56, big * 0.6, 0.1, M.plank('#9a7852'), x, 0.05, z, 36)); block(x, z, big * 0.5); if (k === 'bed' || k === 'tub') g.rotation.y = 0.15; }
       const b = pick(grp(g), 'item:' + id); b.parent.remove(b); show('goods', b); point('item:' + id, x, wall ? -10.4 : -6.6, () => `Look at the ${FURN[id].name.toLowerCase()}`, () => open(k, id), wall ? 0.7 : 0.6);
     });
     point('bay:' + k, cx, -5.4, `Look at ${FSLOTS[k].toLowerCase()}`, () => open(k), 1.3);
@@ -63,8 +63,8 @@ export function makeStore() {
   // the practice wall for the painter job
   add(box(0.14, 2.2, 3.0, M.plaster('#d8ccb8'), 15.6, 1.1, 6.4, 0.01), ...[-1, 1].map(s => rot(box(0.08, 2.0, 0.08, M.wood('#7d5a3c'), 14.9 + s * 0.3, 0.95, 7.1, 0.01), 0, 0, s * 0.26)), ...[0.4, 0.8, 1.2, 1.6].map(y => box(0.5 - y * 0.1, 0.05, 0.1, M.wood('#7d5a3c'), 14.9, y, 7.1, 0.01))); block(14.9, 7.1, 0.45); point('job', 14.3, 5.9, 'Work as a house painter', () => app.startJob && app.startJob('furn'), 1.15);
 
-  const cast = [[PLACES.furn.keeper[0], -2.9, -0.6, 0.2, 'stand', PLACES.furn.keeper[1], 4, 0.35], ['llama', 13.2, -0.9 + 1.4, -1.9, 'stand', { head: 'beret' }, 4, 0], ['beaver', -7.6, 2.2, 0.6, 'stand', { neck: 'tie' }, 4, 0], ['mouse', 3.4, -7.0, 2.6, 'sit', {}, 3, 0], ['hedgehog', -9.0, -6.9, 0.4, 'sit', { neck: 'ribbon' }, 3, 0]].slice(0, phone ? 3 : 5);
-  for (const [sp, x, z, yaw, pose, wear, st, y] of cast) { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: freshLook(sp) }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, 1.1 / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); }
+  const cast = [[PLACES.furn.keeper[0], -2.9, -0.6, 0.2, 'stand', PLACES.furn.keeper[1], 7, 0.35, 'greater'], ['llama', 13.2, -0.9 + 1.4, -1.9, 'stand', { head: 'beret' }, 7, 0, 'vicuna'], ['beaver', -7.6, 2.2, 0.6, 'stand', { neck: 'tie' }, 7, 0, 'goldbeaver'], ['mouse', 3.4, -7.0, 2.6, 'sit', {}, 3, 0], ['hedgehog', -9.0, -6.9, 0.4, 'sit', { neck: 'ribbon' }, 3, 0]].slice(0, phone ? 3 : 5);
+  for (const [sp, x, z, yaw, pose, wear, st, y, br] of cast) { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, 1.1 / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); }
 
   let model = null, mk = '', dk = '';
   function preview(deco, home = S.home) {

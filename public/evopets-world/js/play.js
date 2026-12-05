@@ -5,6 +5,7 @@ import { app } from './app.js';
 import { S, pet, finishNeed, stat, save, evolve, classPay } from './state.js';
 import { SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS } from './data.js';
 import { cleanPet, evoLook } from './pet.js';
+import { more } from './gear.js';
 import { breedName } from './breeds.js';
 import { runeTex, softTex, auraColor } from './evo.js';
 import { shock } from './powers.js';
@@ -67,7 +68,7 @@ export async function bath(extra) {
 // ---- sleep -----------------------------------------------------------------------
 export async function sleep() {
   await app.goTo('home');
-  const p = app.pet, home = app.place, N = pet().needs, from = N.sleep, b = home.spots.bed, bed = FURN[S.placed.bed], rate = bed.rate * 0.55 * (pet().wear.body === 'pajamas' ? 1.5 : 1); let spawn = 0.4, z = 0, ended = false; const dreams = [];
+  const p = app.pet, home = app.place, N = pet().needs, from = N.sleep, b = home.spots.bed, bed = FURN[S.placed.bed], rate = bed.rate * 0.55 * more(pet(), 'rest'); let spawn = 0.4, z = 0, ended = false; const dreams = [];
   app.setAct({
     key: 'sleep', title: 'Bedtime', hint: 'Shh. Tap the fireflies to help your pet drift off.', value: () => N.sleep,
     cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.25 : 1; pos.set(b[0] + 0.7, 1.7, b[2] + 3.6 * k); look.set(b[0], 0.7, b[2]); },

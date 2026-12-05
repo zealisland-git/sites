@@ -3,7 +3,7 @@ import T from './three.js';
 import { app } from './app.js';
 import { S, pet, petDesc, tickNeeds, checkGoals, save, scentOn, scentColor } from './state.js';
 import { PLACES, NEEDS, LEVELS, BUILDS, EGGS, HOMES, FOLK } from './data.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { Pet, cleanPet, folkLook } from './pet.js';
 import { Fx } from './fx.js';
 import { makeTown } from './town.js';
 import { makeHome, makeChooser } from './rooms.js';
@@ -13,12 +13,14 @@ import { sync, person } from './net.js';
 import { sfx, startMusic } from './audio.js';
 import { startJob } from './jobs.js';
 import { playClass } from './play.js';
-import { U, Sky, Post, roomEnv, phone } from './gfx.js';
+import { U, Sky, Post, roomEnv, phone, skyAt } from './gfx.js';
+import { weatherNow } from './winter.js';
+import { more, weatherText, tooHot } from './gear.js';
+import { ready } from './advent.js';
 import { makeSchool } from './school.js';
 import { makeCafe } from './cafe.js';
 import { makeStore } from './store.js';
 import { makeMarket } from './market.js';
-import { ran, tickRace } from './marathon.js';
 import { makePizzeria } from './pizzeria.js';
 import { makeBoutique } from './boutique.js';
 import { makeSpa } from './spa.js';
@@ -65,21 +67,21 @@ function setPlace(pl) {
   app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
 }
 // someone else's house: a townsperson's or another player's
-app.visit = id => { const f = FOLK.find(x => x.id === id), p = f ? null : person(id); if (!f && !p) return Promise.resolve(); const live = others.get(id), own = f ? { id, name: f.name, folk: f, home: f.home, deco: { paint: '', paper: '', floor: '', trim: '', out: f.out, ...f.deco }, placed: { ...f.placed }, look: { species: f.species, stage: f.stage, wear: f.wear, look: freshLook(f.species) } } : { id, name: p.name, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, placed: { bed: 'mat', tub: 'bucket' }, ...(p.house || {}), look: (live && live.look) || p.look }; return app.goTo('visit', own); };
+app.visit = id => { const f = FOLK.find(x => x.id === id), p = f ? null : person(id); if (!f && !p) return Promise.resolve(); const live = others.get(id), own = f ? { id, name: f.name, folk: f, home: f.home, deco: { paint: '', paper: '', floor: '', trim: '', out: f.out, ...f.deco }, placed: { ...f.placed }, look: folkLook(f) } : { id, name: p.name, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, placed: { bed: 'mat', tub: 'bucket' }, ...(p.house || {}), look: (live && live.look) || p.look }; return app.goTo('visit', own); };
 const freshGuest = own => { if (guestPlace) { guestPlace.scene.traverse(o => o.isLight && o.dispose && o.dispose()); dispose(guestPlace.scene); } return (guestPlace = makeHome(own)); };
 const freshHome = () => { if (!homePlace || homePlace.level !== S.home) { if (homePlace) { homePlace.scene.traverse(o => o.isLight && o.dispose && o.dispose()); dispose(homePlace.scene); } homePlace = makeHome(); } homePlace.refit(); return homePlace; };
 let moving = null;
 app.goTo = (id, room) => {
   if (id === 'hatchery') { id = 'school'; room = 'hatchery'; }
-  const stall = id === 'trade'; if (stall) id = 'town';
+  const stall = id === 'trade' || id === 'advent' ? id : ''; if (stall) id = 'town'; if (stall && !app.town.spots[stall]) return Promise.resolve(); // these two stand outside
   if (app.place.key === id && app.place.building) { if (room && app.place.room !== room) { app.pet.root.position.copy(app.place.at(room)); snap = true; app.target = null; app.path = null; resetView(true); } return Promise.resolve(); }
-  if (app.place.key === id && id === 'visit' && app.place.own.id !== room.id) { /* on to another house */ } else if (app.place.key === id && (id !== 'town' || stall)) { if (stall) { const d = app.town.spots.trade; app.pet.root.position.copy(d.door); app.pet.face(d.yaw + Math.PI); snap = true; app.target = null; } return Promise.resolve(); }
+  if (app.place.key === id && id === 'visit' && app.place.own.id !== room.id) { /* on to another house */ } else if (app.place.key === id && (id !== 'town' || stall)) { if (stall) { const d = app.town.spots[stall]; app.pet.root.position.copy(d.door); app.pet.face(d.yaw + Math.PI); snap = true; app.target = null; } return Promise.resolve(); }
   if (moving) return moving;
   moving = (async () => {
     const from = app.place.key, fromLot = from === 'visit' ? app.place.own.id : null; app.frozen = true; $('#fade').classList.add('on'); await app.wait(0.26);
     const p = app.pet; p.pose = 'stand'; p.speed = 0;
     if (id === 'town') {
-      setPlace(app.town); const d = stall ? app.town.spots.trade : fromLot ? Object.values(app.town.spots).find(s => s.owner && s.owner.id === fromLot) : PLACES[from] && app.town.spots[PLACES[from].inside || from];
+      setPlace(app.town); const d = stall ? app.town.spots[stall] : fromLot ? Object.values(app.town.spots).find(s => s.owner && s.owner.id === fromLot) : PLACES[from] && app.town.spots[PLACES[from].inside || from];
       if (d) { p.root.position.set(d.door.x + Math.sin(d.yaw) * 1.4, 0, d.door.z + Math.cos(d.yaw) * 1.4); p.face(d.yaw); if (d.owner) view.yaw = view.cy = d.yaw; } else { p.root.position.copy(app.town.spawn); p.face(0); }
     } else {
       const pl = id === 'home' ? freshHome() : id === 'visit' ? freshGuest(room) : (shops[id] = shops[id] || WALKIN[id]()); if (pl.setEgg) pl.setEgg(); setPlace(pl);
@@ -184,7 +186,7 @@ addEventListener('blur', () => { app.keys = {}; });
 // ---- walking -----------------------------------------------------------------------
 const before = new T.Vector3(); let stuck = 0, held = 0;
 function walk(dt) {
-  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1);
+  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1) * more(pet(), 'run');
   if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
   if (k.up || k.down || k.left || k.right) { app.path = null; app.autoPoint = null; dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); { const c = Math.cos(view.cy), n = Math.sin(view.cy), x0 = dx; dx = x0 * c + dz * n; dz = -x0 * n + dz * c; } app.target = null; app.autoEnter = null; }
@@ -194,7 +196,7 @@ function walk(dt) {
     if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; }
     held += dt; sp = Math.min(sp, 1.9 + held * held * 5 + held * 2.5); // set off at a walk, then trot and run
     before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) keepOnLand(pos, 6); else { app.place.assist && app.place.assist(pos, dx / l, dz / l, dt); app.place.collide(pos); }
-    const went = before.distanceTo(pos); ran(went); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
+    const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
     p.speed = damp(p.speed, sp, 6, dt);
   } else { p.speed = damp(p.speed, 0, 7, dt); held = 0; }
@@ -205,13 +207,13 @@ function prompts() {
     if (app.place === app.town) {
       const q = app.pet.root.position; let best = null, bd = 3.0;
       for (const [id, s] of Object.entries(app.town.spots)) { const d = s.door.distanceTo(q); if (d < bd) { bd = d; best = id; } }
-      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best === 'suggest' ? 'Open the suggestion box' : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
+      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best === 'suggest' ? 'Open the suggestion box' : best === 'advent' ? (ready() ? `Open door ${ready()} of the advent calendar` : 'Look at the advent calendar') : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
     } else if (app.place.points) { const pt = app.place.nearPoint(app.pet.root.position), ap = app.autoPoint; if (ap && !app.target) { app.autoPoint = null; if (Math.hypot(ap.x - app.pet.root.position.x, ap.z - app.pet.root.position.z) < ap.r + 1.0) { ap.go(); return; } } if (pt) { text = typeof pt.label === 'function' ? pt.label() : pt.label || (pt.id.startsWith('egg:') ? `Look at the ${EGGS[pt.id.slice(4)].name}` : ''); fn = () => pt.go(); } }
     else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = app.place.key === 'visit' ? `Leave ${app.place.own.name}’s house` : app.place.key === 'home' ? 'Go outside' : 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
   }
   if (el.textContent !== text) el.textContent = text; el.hidden = !fn; el.onclick = fn;
 }
-function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'trade' || id === 'suggest') { app.target = null; app.path = null; openTab(id === 'trade' ? 'trade' : 'help'); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
+function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'trade' || id === 'suggest' || id === 'advent') { app.target = null; app.path = null; openTab(id === 'suggest' ? 'help' : id); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
 // the walk-in buildings call these when you use something in a room
 app.openShop = (sub, id) => { app.target = null; app.path = null; if (sub != null) ui.at = [sub, id]; openTab('shop'); render(true); };
 app.openTab = t => openTab(t);
@@ -234,7 +236,22 @@ let scT = 0; function scentTrail(dt) { scT -= dt; if (scT > 0) return; scT = 0.2
 
 // ---- weather -----------------------------------------------------------------------
 let rainTo = 0, weather = 70, nightK = 0;
-function sky(dt) { app.day = (app.day + dt / 900) % 1; weather -= dt; const sk = pw.sky && pw.sky.mode; nightK = damp(nightK, sk === 'night' || sk === 'aurora' ? 1 : 0, 0.9, dt); app.dayShown = ((app.day + ((0.64 - app.day + 1.5) % 1 - 0.5) * nightK) % 1 + 1) % 1; if (weather < 0) { rainTo = rainTo ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Pets get muddy faster outside!'); } app.rain = damp(app.rain, sk === 'rain' ? 1 : sk ? 0 : rainTo, sk ? 1.2 : 0.6, dt); }
+// snow days come from the calendar (winter.js). frost is how much snow lies on the ground: it builds up in a shower and melts slowly
+const rest = k => (k === 'snow' ? 0.72 : k === 'hail' ? 0.4 : 0); let wx = weatherNow(), wxT = 0; app.fall = wx.fall ? 1 : 0; app.hail = wx.kind === 'hail'; app.frost = wx.fall && !app.hail ? 1 : rest(wx.kind);
+function winter(dt, sk) {
+  wxT -= dt; if (wxT < 0) { wxT = 2; wx = weatherNow(); }
+  const on = wx.fall && sk !== 'rain' && sk !== 'aurora'; app.fall = damp(app.fall, on ? 1 : 0, on ? 0.35 : 0.5, dt); if (app.fall < 0.01 || on) app.hail = wx.kind === 'hail';
+  const to = Math.max(rest(wx.kind), on ? (app.hail ? 0.7 : 1) : 0); app.frost = to > app.frost ? Math.min(to, app.frost + dt * 0.02) : Math.max(to, app.frost - dt * 0.004);
+}
+// the weather as a pet feels it: only outdoors, and clothes make a difference
+let feelT = 5, sunny = false, felt = ''; app.wx = '';
+function feel(dt) {
+  app.wx = app.place !== app.town ? '' : app.rain > 0.4 ? 'rain' : app.fall > 0.4 ? (app.hail ? 'hail' : 'snow') : app.frost > 0.35 ? 'cold' : sunny ? 'sun' : '';
+  feelT -= dt; if (feelT > 0) return; feelT = 1.6; sunny = skyAt(app.dayShown, app.rain).p > 3; if (!app.wx || app.act) return;
+  const w = weatherText(pet(), app.wx), k = app.wx + w.tone; if (k !== felt) { felt = k; if (w.tone === 'bad' || (w.tone && app.wx !== 'sun')) say(w.text); }
+  if (tooHot(pet(), app.wx)) app.fx.burst('drop', app.pet.headPos(), 3, { vy: 0.9, g: 5, spread: 0.8, size: 0.07 });
+}
+function sky(dt) { app.day = (app.day + dt / 900) % 1; weather -= dt; const sk = pw.sky && pw.sky.mode; winter(dt, sk); nightK = damp(nightK, sk === 'night' || sk === 'aurora' ? 1 : 0, 0.9, dt); app.dayShown = ((app.day + ((0.64 - app.day + 1.5) % 1 - 0.5) * nightK) % 1 + 1) % 1; if (weather < 0) { rainTo = rainTo || wx.kind ? 0 : Math.random() < 0.55 ? 1 : 0; weather = rainTo ? 45 : 80 + Math.random() * 60; if (rainTo && app.place === app.town) say('It’s starting to rain. Pets get muddy faster outside!'); } app.rain = damp(app.rain, sk === 'rain' ? 1 : sk ? 0 : rainTo, sk ? 1.2 : 0.6, dt); }
 
 // ---- main loop ---------------------------------------------------------------------
 const inset = { x: 0, y: 0 }; let last = performance.now(), slow = 0, seen = 0;
@@ -245,13 +262,13 @@ function loop(now) {
 function tick(real, dt) {
   app.time += dt; U.time.value = app.time;
   if (S.pets.length && app.pet) {
-    sky(dt); tickNeeds(Math.min(1, real), { place: app.place.key, rain: app.rain > 0.4, busy: app.busy }); walk(dt); tickRace(dt);
+    sky(dt); feel(dt); tickNeeds(Math.min(1, real), { wx: app.wx, busy: app.busy }); walk(dt);
     if (app.act) app.act.update(dt);
     app.pet.update(dt); updatePowers(dt); updateTeam(dt); updateOthers(dt); scentTrail(dt); prompts(); thought(); uiFrame(dt);
   }
   if ($('#looktip') && !S.tips.look && S.pets.length && app.time > 4) { const h = !!app.act || app.frozen || app.place.key === 'choose'; if ($('#looktip').hidden !== h) $('#looktip').hidden = h; }
   app.dim = damp(app.dim || 0, app.act && app.act.dark ? 1 : 0, app.act && app.act.dark ? 2.2 : 1.4, dt);
-  app.place.update(dt); app.fx.update(dt);
+  U.snow.value = app.place === app.town ? app.frost : 0; app.place.update(dt); app.fx.update(dt);
   // camera
   const asp = innerWidth / innerHeight;
   if (app.act) app.act.cam(goalPos, goalLook);

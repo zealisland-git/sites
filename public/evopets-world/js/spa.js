@@ -8,7 +8,7 @@ import { surf, phone } from './gfx.js';
 import { M, pane, sign, lantern, pot, bush, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { board, text, disc as dot, panel, rr } from './board.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 import { sfx, pad } from './audio.js';
 
 const V = new T.Vector3(), C = c => new T.Color(c), TAU = Math.PI * 2;
@@ -55,8 +55,9 @@ export function makeSpa() {
   hang(at(sign('PERFUME', 2.6, { h: 0.55, bg: '#2a1a14' }), 8.6, 2.3, ZM + 0.22)); hang(at(sign('STYLE', 2.2, { h: 0.55, bg: '#2a1a24' }), -8.4, 2.3, ZM + 0.22));
 
   // --- people
-  const cast = [[PLACES.salon.keeper[0], -3.0, 0.0, 0.1, 'stand', PLACES.salon.keeper[1], 4, 0], ['cat', -15.6, 3.4, -1.57, 'sit', { neck: 'pearls' }, 3, 0.6], ['sloth', -12.2, -9.9, 0.4, 'sit', { head: 'flowers' }, 3, 0.36], ['capybara', 12.4, -9.8, -0.3, 'sit', {}, 4, 0.2], ['owl', 13.6, 0.4, -0.6, 'stand', { neck: 'bowtie', face: 'glasses' }, 5, 0], ['mouse', 4.6, 9.2, -0.6, 'sit', { head: 'hairbow' }, 2, 0.56]].slice(0, phone ? 4 : 6);
-  cast.forEach(([sp, x, z, yaw, pose, wear, st, y], i) => { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: freshLook(sp) }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, (y ? 0.85 : 1.05) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; if (sp === 'sloth') tub.bubble.guest = p; if (sp === 'capybara') tub.spring.guest = p; });
+  add(box(2.4, 0.66, 1.1, M.wood('#5a3a34', 1), -3.0, 0.33, -0.15, 0.02)); // a step behind the desk
+  const cast = [[PLACES.salon.keeper[0], -3.0, 0.0, 0.1, 'stand', PLACES.salon.keeper[1], 7, 0.66, 'huacaya'], ['cat', -15.6, 3.4, -1.57, 'sit', { neck: 'pearls' }, 3, 0.6], ['sloth', -12.2, -9.9, 0.4, 'sit', { head: 'flowers' }, 3, 0.36], ['capybara', 12.4, -9.8, -0.3, 'sit', {}, 4, 0.2], ['owl', 13.6, 0.4, -0.6, 'stand', { neck: 'bowtie', face: 'glasses' }, 7, 0, 'barn'], ['mouse', 4.6, 9.2, -0.6, 'sit', { head: 'hairbow' }, 2, 0.56]].slice(0, phone ? 4 : 6);
+  cast.forEach(([sp, x, z, yaw, pose, wear, st, y, br], i) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, (i && y ? 0.85 : 1.1) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; if (sp === 'sloth') tub.bubble.guest = p; if (sp === 'capybara') tub.spring.guest = p; });
 
   // the view comes in close while you choose a look
   const cam0 = api.cam; api.cam = (pos, look, asp) => { if (app.menu === 'shop' && api.room === 'style' && !app.act) { const q2 = app.pet.root.position, s = 0.7 + app.pet.size * 0.32, n = asp < 0.8 ? 1.3 : 1; pos.set(q2.x + 0.4, 1.7 * s, q2.z + 4.1 * s * n); look.set(q2.x, 0.62 * s, q2.z); return; } return cam0(pos, look, asp); };

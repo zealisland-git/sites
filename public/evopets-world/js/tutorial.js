@@ -12,8 +12,9 @@ import { PLACES, BUILDS, JOBS, TRICKS, BATHS, NOTES, EGGS, WEAR, FOODS, SPECIES,
 import { BRIDGE, HOOD } from './land.js';
 import { sfx } from './audio.js';
 import { esc } from './thumbs.js';
+import { XMAS } from './winter.js';
 
-export const COVERS = 3;
+export const COVERS = 4;
 const $ = s => document.querySelector(s), num = o => Object.keys(o).length, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), low = s => s[0].toLowerCase() + s.slice(1);
 const town = async (x, z, yaw = 0) => { if (app.place !== app.town) await app.goTo('town'); const p = app.pet.root.position; p.set(x, 0, z); app.town.collide(p); app.target = null; app.path = null; app.pet.face(yaw + Math.PI); app.view.yaw = app.view.cy = yaw; app.snapView(); }, at = id => async () => { const s = app.town.spots[id]; if (s) await town(s.door.x + Math.sin(s.yaw) * 2, s.door.z + Math.cos(s.yaw) * 2, s.owner ? s.yaw : 0); }, inside = (k, room) => async () => { await app.goTo(k, room); };
 const T = (id, t, x, o = {}) => ({ id, t, x, ...o }), tab = (id, name, t, x, o) => T(id, t, x, { tab: name, ...o });
@@ -29,7 +30,6 @@ export const chapters = () => [
     tab('needs2', 'needs', 'Fill them up', 'Fill a need to earn coins. The lower it was, the more you earn.', { at: '#pBody .need' }),
     T('cuddle', 'Cuddles', 'Cuddles fill Love. Use the Cuddle button, then stroke your pet with your finger or mouse.', { close: 1, at: '#actions [data-do=cuddle]', base: () => S.stats.cuddles || 0, done: b => (S.stats.cuddles || 0) > b }),
     T('goal', 'Goals', 'Your next goal is always up here. Goals pay coins, and lead you through the game.', { close: 1, at: '#goal' }),
-    T('run', 'The Pet Marathon', 'Every few weeks there is a Pet Marathon. This bar shows how many pawmiles your pet has run. Every step counts, and finishers win a medal. Tap it to see more.', { close: 1, at: '#run' }),
     T('coins', 'Coins', 'Your coins. You earn them by caring, learning, working, showing tricks and trading.', { close: 1, at: '#purse' }),
     T('save', 'Saving', 'The game saves by itself in this browser. An account keeps it safe, and opens it on other devices.', { close: 1, at: '#me' }),
   ]],
@@ -37,12 +37,15 @@ export const chapters = () => [
     T('food:' + num(FOODS), 'Food', `There are ${num(FOODS)} foods. The Supermarket and Pizza Shop sell them, and you can bake cookies in the Cafe kitchen.`, { go: at('market') }),
     tab('fav', 'needs', 'Favorite food', 'Every pet has a secret favorite that its kind of animal really eats. It can change as your pet grows. Each day your pet also craves something, which pays double the first time.', { sub: 'food', at: '.crave' }),
     tab('bath', 'needs', 'Baths', 'Wash your pet at home, or go to the Salon & Spa for a real treat.', { sub: 'bath' }),
+    tab('weather', 'needs', 'Weather', 'Outdoors, the weather matters. Rain makes your pet mucky, snow makes it hungry and hail makes it want a cuddle. The right clothes protect it, but warm clothes are too hot on a sunny day.'),
     tab('sleep', 'needs', 'Sleep', 'Sleep at home, or take a nap in the School’s resting room. Catch fireflies to sleep faster.', { at: '#pBody .need:nth-of-type(3)' }),
   ]],
   ['world', 'Getting around', [
     T('map', 'The map', 'Open the map. You can go straight to any place from there.', { close: 1, at: '#tabs [data-do="tab:map"]', done: () => app.menu === 'map' }),
     tab('map2', 'map', 'Two islands', 'The first map is the town. The second is the neighborhood, with everyone’s houses. Green dots are other players.', { at: '.map.town' }),
     ...Object.entries(PLACES).filter(([, p]) => p.ang != null).map(([k, p]) => T(`place:${k}:${BUILDS[k] ? rooms(k).map(r => r[0]).join() : ''}`, p.name, BUILDS[k] ? `You can walk inside. Rooms: ${list(rooms(k).map(([, r]) => `<b>${r.name}</b>`))}.` : `${p.hello || 'Walk up to the door to go in.'}`, { go: at(k) })),
+    T('signs', 'Signs', 'Every path from the town square has a sign. This board shows which way everything is.', { go: () => town(-5.4, 0.6, 0.35) }),
+    ...(XMAS ? [T('advent', 'The advent calendar', 'Come back every day in December and open a door. Some hide accessories and furniture that no shop sells. If you miss a day, you can open one missed door a day.', { go: at('advent') })] : []),
     T('bridge', 'The bridge', 'This bridge leads to the neighborhood island. Walk over it, or use the map.', { go: () => town(BRIDGE.a - 8, BRIDGE.z, -Math.PI / 2) }),
     T('hood:' + FOLK.length, 'The neighborhood', `You, ${FOLK.length} townsfolk and other players live here. Walk up to any door to visit.`, { go: () => town(BRIDGE.b + 9, HOOD.z, -Math.PI / 2) }),
     T('myhome', 'Your house', 'This one is yours. Go inside to see your furniture and your other pets.', { go: at('home') }),
@@ -68,6 +71,7 @@ export const chapters = () => [
   ]],
   ['style', 'Style and the spa', [
     T('wear:' + num(WEAR), 'Accessories', `The Accessory Shop has ${num(WEAR)} things to wear. The rare stands in front change every 10 minutes.`, { go: inside('acc') }),
+    tab('gear', 'dress', 'What accessories do', 'Accessories are not only for looks. Each one says what it does: it may keep off the rain, keep your pet warm, make it faster, or earn more coins.'),
     T('dye', 'Dye and outfits', 'In the style studio you can dye what you own and save whole outfits. Then walk the runway for coins.', { go: inside('acc', 'studio') }),
     T('salon', 'A new look', 'In the styling studio, change fur, markings, hair and eyes.', { go: inside('salon', 'style') }),
     T('baths:' + Object.keys(BATHS).join(), 'The bath house', `Each bath is its own little game: ${list(Object.values(BATHS).map(b => low(b.name)))}.`, { go: inside('salon', 'bath') }),

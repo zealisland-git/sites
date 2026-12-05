@@ -1,7 +1,7 @@
 // Light, sky, weathered surfaces and the final picture (bloom, film tone, vignette).
 import T from './three.js';
 
-export const U = { time: { value: 0 }, sun: { value: new T.Vector3(-0.78, 0.36, 0.42).normalize() }, sunCol: { value: new T.Color('#ffc07a') }, wet: { value: 0 } };
+export const U = { time: { value: 0 }, sun: { value: new T.Vector3(-0.78, 0.36, 0.42).normalize() }, sunCol: { value: new T.Color('#ffc07a') }, wet: { value: 0 }, snow: { value: 0 } };
 export const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
 
 /* The h31 and h33 functions below come from "Hash without Sine" (https://www.shadertoy.com/view/4djSRW), MIT License:
@@ -71,7 +71,7 @@ export function surf(kind, color, o = {}) {
 }
 export function dress(m, kind, scale = 0.5, bump = 0.03, spin = 0) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tSurf: { value: surfTex(kind) }, uScale: { value: scale }, uBump: { value: bump }, uSpin: { value: spin }, uWetS: U.wet });
+    Object.assign(s.uniforms, { tSurf: { value: surfTex(kind) }, uScale: { value: scale }, uBump: { value: bump }, uSpin: { value: spin }, uWetS: U.wet, uSnow: U.snow });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP; varying vec3 vSN; varying float vUp;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 ssc = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
@@ -79,16 +79,24 @@ export function dress(m, kind, scale = 0.5, bump = 0.03, spin = 0) {
       ssc *= vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
       #endif
       vSP = position * ssc; vSN = normal / ssc; vUp = normalize(mat3(modelMatrix) * normal).y;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP; varying vec3 vSN; varying float vUp; uniform sampler2D tSurf; uniform float uScale, uBump, uSpin, uWetS;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP; varying vec3 vSN; varying float vUp; uniform sampler2D tSurf; uniform float uScale, uBump, uSpin, uWetS, uSnow;')
       .replace('#include <map_fragment>', `vec3 san = abs(vSN); vec2 suv = san.x > san.y && san.x > san.z ? vSP.zy : san.y > san.z ? vSP.xz : vSP.xy; if (uSpin > .5) suv = suv.yx;
       vec4 stx = texture2D(tSurf, suv * uScale); diffuseColor.rgb *= stx.rgb * 1.18; float sH = stx.a;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(.9, 1.1, 1. - sH), .04, 1.); float swet = uWetS * smoothstep(.3, .9, vUp); roughnessFactor = mix(roughnessFactor, .12, swet * .8); diffuseColor.rgb *= 1. - swet * .35;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor * mix(.9, 1.1, 1. - sH), .04, 1.); float swet = uWetS * smoothstep(.3, .9, vUp); roughnessFactor = mix(roughnessFactor, .12, swet * .8); diffuseColor.rgb *= 1. - swet * .35;
+      #ifdef SNOWY
+      float snw = smoothstep(.8 - uSnow * .5, 1. - uSnow * .4, vUp + (sH - .5) * .25) * smoothstep(0., .25, uSnow); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .845, .92), snw * .96); roughnessFactor = mix(roughnessFactor, .85, snw);
+      #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 dh = vec2(dFdx(sH), dFdy(sH)) * uBump; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 gr = sign(det) * (dh.x * r1 + dh.y * r2); normal = normalize(abs(det) * normal - gr); }`);
   };
   m.customProgramCacheKey = () => 'surf';
   return m;
 }
+// the same surface, but snow can lie on top of it. Only for things that stand outside: never for pets or rooms
+const snows = new WeakMap();
+function snowy(m) { if (!m || !m.isMeshStandardMaterial || m.customProgramCacheKey() !== 'surf') return m; let c = snows.get(m); if (!c) { c = m.clone(); c.userData = m.userData.shared ? { shared: true } : {}; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.defines = { ...m.defines, SNOWY: 1 }; snows.set(m, c); } return c; }
+export const snowOn = root => { root.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) o.material = snowy(o.material); }); return root; };
 // take the toy-shop brightness out of a colour
 const hsl = {}, tmp = new T.Color();
 export function mute(c, sat = 0.74, light = 0.93) { tmp.set(c).getHSL(hsl); return '#' + tmp.setHSL(hsl.h, hsl.s * (hsl.l > 0.85 ? 0.55 : sat), hsl.l > 0.9 ? hsl.l * 0.93 : hsl.l * light).getHexString(); }
@@ -102,11 +110,13 @@ export const SKY = { // zenith, horizon, sun colour, sun power, ambient, haze, s
 };
 const CYCLE = ['golden', 'golden', 'sunset', 'dusk', 'morning'];
 const cA = new T.Color(), cB = new T.Color();
-export function skyAt(day, rain) {
+export function skyAt(day, rain, frost = 0, fall = 0) {
   const n = CYCLE.length, f = ((day % 1 + 1) % 1) * n, i = Math.floor(f) % n, k = Math.min(1, Math.max(0, (f - Math.floor(f) - 0.4) / 0.6)), A = SKY[CYCLE[i]], B = SKY[CYCLE[(i + 1) % n]], o = {};
   for (const q of ['z', 'h', 's', 'f']) o[q] = cA.set(A[q]).lerp(cB.set(B[q]), k).clone();
   for (const q of ['p', 'a', 'e', 'lamp']) o[q] = A[q] + (B[q] - A[q]) * k;
   if (rain > 0) { const g = cB.set('#7d8894'); o.z.lerp(g, rain * 0.6); o.h.lerp(cB.set('#a9aba8'), rain * 0.7); o.f.lerp(cB.set('#9aa2a6'), rain * 0.65); o.p *= 1 - rain * 0.72; o.lamp += rain * 0.6; }
+  // winter: a pale, cool sky when snow lies, and a soft white one while it is falling (darker at night)
+  if (frost > 0 || fall > 0) { const lit = 0.16 + 0.84 * Math.min(1, Math.max(0, (o.p - 1.3) / 3)), w = (q, c, k) => o[q].lerp(cB.set(c).multiplyScalar(lit), k); w('z', '#7f9cbd', frost * 0.4); w('h', '#e6ebf2', frost * 0.45); w('f', '#d5dde8', frost * 0.5); o.s.lerp(cB.set('#fff2e4'), frost * 0.4); w('z', '#7d8ca0', fall * 0.7); w('h', '#b4c0cd', fall * 0.7); w('f', '#a9b7c6', fall * 0.75); o.p *= 1 - fall * 0.62 - frost * 0.12; o.lamp += fall * 0.5; }
   return o;
 }
 export class Sky {

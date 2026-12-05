@@ -80,9 +80,10 @@ Do not touch other sites' folders unless asked.
   older games are moved with `oldPos`. Every shop is walk-in, and its outside is sized to fit the rooms inside. Rooms are drawn
   from a small plan that `js/building.js` scales up (`k` floor, `f` furniture); the Supermarket (`js/market.js`) and Pizza Shop
   (`js/pizzeria.js`) have their own files, and their rooms are listed in `BUILDS` in `data.js`.
-  The Pet Marathon (`js/marathon.js`) needs no server: it runs on fixed dates from 1 December 2026 (three weeks, then a week off),
-  counts the distance a pet really walks in pawmiles (save field `run`), and lets a pet get only `PACE` pawmiles ahead per day.
-  Its medal (`runmedal`, `prize: 1` in `WEAR`) is never sold, put on the rare stands or traded.
+  Winter needs no server: `js/winter.js` works out snow and hail days and the holidays (December 1 to January 6) from the date, and
+  `XMAS` there is fixed while a page is open. In `data.js`, `win: 1` is sold only in the holidays, `prize: 1` is never sold or traded,
+  and `DEALS` and the code below it set the Christmas prices. Models are in `js/holiday.js`, the advent calendar in `js/advent.js`
+  (save field `adv`). What every accessory does is in `js/gear.js`: add a line there for each new one.
   Kitclash uses `/api/kitclash/`. Table `kc_rooms` (code in `worker/kitclash.js`) only passes connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. The leaderboard (`worker/kitclash-board.js`, tables `kc_players`, `kc_ranks`) is opt-in, has no typed text

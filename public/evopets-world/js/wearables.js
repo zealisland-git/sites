@@ -68,7 +68,6 @@ export const moreWear = ({ petalWing, featherWing }) => ({
   tie: () => grp(collar(CL('#7a2a38')), rot(box(0.1, 0.08, 0.06, CL('#7a2a38'), 0, -0.14, 0.4, 0.02), 0.2), rot(box(0.13, 0.34, 0.03, CL('#7a2a38'), 0, -0.34, 0.42, 0.02), 0.1), rot(cone(0.09, 0.12, CL('#7a2a38'), 0, -0.55, 0.44, 4), PI + 0.1)),
   lei: () => grp(...ring(14, (a, i) => at(rot(petal(['#e6788a', '#f0c860', '#f4ece0', '#b48ad0'][i % 4], 0.085), -0.4 + Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5), Math.cos(a) * 0.39, -Math.sin(a) * 0.14, Math.sin(a) * 0.39))),
   medal: () => grp(collar(CL('#2c4668')), hangAt(rot(cyl(0.11, 0.11, 0.03, GOLD(), 0, 0, 0, 30), PI / 2), -0.3, 0.44), hangAt(at(star(0.07, 0.02, SHINE('#fff0c0')), 0, 0, 0), -0.3, 0.465)),
-  runmedal: () => grp(collar(CL('#d9483b')), hangAt(rot(cyl(0.12, 0.12, 0.03, SILVER(), 0, 0, 0, 30), PI / 2), -0.3, 0.44), hangAt(rot(tor(0.12, 0.016, GOLD(), 0, 0, 0), 0, 0, 0), -0.3, 0.44), hangAt(grp(ball(0.036, GOLD(), 0, -0.016, 0, 1, 0.9, 0.4), ...[[-0.046, 0.026], [-0.017, 0.05], [0.017, 0.05], [0.046, 0.026]].map(([x, y]) => ball(0.017, GOLD(), x, y, 0, 1, 1.1, 0.45))), -0.3, 0.458)),
   locket: () => grp(collar(GOLD()), hangAt(heart(0.11, 0.05, GOLD()), -0.24, 0.42), hangAt(ball(0.025, SHINE('#c9303f'), 0, 0, 0), -0.23, 0.47)),
   starpend: () => grp(collar(SILVER()), hangAt(star(0.12, 0.03, GOLD()), -0.25, 0.42)),
   spikes: () => grp(collar(LEA('#1f1c1e')), rot(grp(...ring(14, a => rot(cone(0.035, 0.1, SILVER(), Math.cos(a) * 0.41, 0, Math.sin(a) * 0.41, 8), 0, -a, -PI / 2))), 0.35 - 0.7, 0, 0)),

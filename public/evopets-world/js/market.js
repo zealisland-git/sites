@@ -9,7 +9,7 @@ import { phone } from './gfx.js';
 import { M, sign, pot, lampMat } from './arch.js';
 import { makeBuilding } from './building.js';
 import { FOOD, FURN_MODEL } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 
 // the plan; the building makes it K times bigger. The outside in town is just as big (SIZE in town.js)
 const X = 14, Z0 = -11.2, ZM = -1, Z1 = 7.5, XS = 5, XC = 3, ZS = -6, K = 1.5;
@@ -112,9 +112,9 @@ export function makeMarket() {
   pt('work', 12.5, -11.7, 'Sort the deliveries', () => app.startJob('market'), 1.8);
 
   // --- people
-  const who = (sp, x, y, z, yaw, pose, wear, st, look) => { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: { ...freshLook(sp), ...look } }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, (y ? 0.85 : 1.0) / p.size); p.root.position.set(x / K, y / F, z / K); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); return p; };
-  const [ks, kw] = PLACES.market.keeper; api.keeper = who(ks, -2.25, 0.65, 1.7, -Math.PI / 2, 'sit', kw, 4, { fur: '#b89a78', accent: '#7d5f44' });
-  const more = [['otter', 12.6, 0, 1.6, 0, 'stand', { head: 'sailor' }, 4], ['hamster', 2.25, 0.65, 1.7, Math.PI / 2, 'sit', { neck: 'bandana' }, 3], ['beaver', 12.5, 0, -12.6, Math.PI, 'stand', { head: 'ballcap' }, 4], ['piglet', -14.5, 0, 9.6, Math.PI, 'stand', { head: 'straw' }, 3], ['goat', -12.0, 0, -8.85, Math.PI / 2, 'stand', { head: 'beanie' }, 4]].slice(0, phone ? 2 : 5);
+  const who = (sp, x, y, z, yaw, pose, wear, st, br) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, (y ? 0.85 : 1.0) / p.size); p.root.position.set(x / K, y / F, z / K); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); return p; };
+  const [ks, kw] = PLACES.market.keeper; api.keeper = who(ks, -2.25, 0.65, 1.7, -Math.PI / 2, 'sit', kw, 7, 'lionhead');
+  const more = [['otter', 12.6, 0, 1.6, 0, 'stand', { head: 'sailor' }, 7, 'seaotter'], ['hamster', 2.25, 0.65, 1.7, Math.PI / 2, 'sit', { neck: 'bandana' }, 3], ['beaver', 12.5, 0, -12.6, Math.PI, 'stand', { head: 'ballcap' }, 4], ['piglet', -14.5, 0, 9.6, Math.PI, 'stand', { head: 'straw' }, 3], ['goat', -12.0, 0, -8.85, Math.PI / 2, 'stand', { head: 'beanie' }, 4]].slice(0, phone ? 2 : 5);
   for (const m of more) who(...m); for (const [x, z] of [[12.6, 1.6], [12.5, -12.6], [-14.5, 9.6], [-12.0, -8.85]]) block(x / K, z / K, 0.5);
   const hum = new T.PointLight('#dff2ff', 0, 7, 1.6); hum.position.set(19.2, 1.6, 4.8); scene.add(hum);
   return Object.assign(api, { showItem() {}, tick() { hum.intensity = api.room === 'fresh' ? 5 : 0; } });

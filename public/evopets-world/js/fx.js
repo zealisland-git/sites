@@ -14,6 +14,7 @@ const draw = {
   drop(c) { const g = c.createRadialGradient(30, 28, 2, 32, 32, 18); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(190,215,225,.25)'); c.fillStyle = g; c.beginPath(); c.arc(32, 32, 15, 0, 7); c.fill(); },
   smoke(c) { soft(c, '200,180,150', 30, 0.5); },
   glow(c) { soft(c, '255,255,255', 30, 1); },
+  flake(c) { const g = c.createRadialGradient(32, 32, 2, 32, 32, 28); g.addColorStop(0, '#fff'); g.addColorStop(0.45, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); },
   note(c) { soft(c, '255,220,160', 20, 0.8); },
 };
 const ADD = { heart: 1, spark: 1, coin: 1, zzz: 1, note: 1, glow: 1 };
@@ -63,5 +64,35 @@ export class Rain {
     this.mesh.material.opacity = amt * 0.32;
     for (let i = 0; i < this.n; i++) { const s = this.seed[i]; s[1] -= s[3] * dt; if (s[1] < 0) s[1] += 18; const x = at.x + s[0], z = at.z + s[2], j = i * 6; this.p[j] = x; this.p[j + 1] = s[1]; this.p[j + 2] = z; this.p[j + 3] = x + 0.05; this.p[j + 4] = s[1] + 0.55; this.p[j + 5] = z; }
     this.mesh.geometry.attributes.position.needsUpdate = true;
+  }
+}
+// falling snow around a point: soft flakes that drift and swirl
+export class Snow {
+  constructor(n = 1100) {
+    const R = rng(8), g = new T.BufferGeometry(); this.n = n; this.t = 0; this.p = new Float32Array(n * 3); this.seed = Array.from({ length: n }, () => [R() * 44, R() * 16, R() * 44, 1.1 + R() * 1.1, R() * 6.3]);
+    g.setAttribute('position', new T.BufferAttribute(this.p, 3));
+    this.mesh = new T.Points(g, new T.PointsMaterial({ map: material('flake'), color: '#ffffff', size: 0.17, transparent: true, depthWrite: false, opacity: 0.9 })); this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  update(dt, at, amt) {
+    this.mesh.visible = amt > 0.02; if (!this.mesh.visible) return; this.t += dt; this.mesh.material.opacity = Math.min(1, amt * 1.2) * 0.95; this.mesh.geometry.setDrawRange(0, Math.round(this.n * (0.25 + amt * 0.75)));
+    // the flakes stay put while you walk past them: each one wraps around you on its own grid
+    for (let i = 0; i < this.n; i++) { const s = this.seed[i], j = i * 3, x = s[0] + Math.sin(this.t * 0.7 + s[4]) * 0.7 + this.t * 0.5, z = s[2] + Math.cos(this.t * 0.6 + s[4] * 2) * 0.6; s[1] -= s[3] * dt; if (s[1] < 0) s[1] += 16; this.p[j] = at.x + ((x - at.x) % 44 + 66) % 44 - 22; this.p[j + 1] = s[1]; this.p[j + 2] = at.z + ((z - at.z) % 44 + 66) % 44 - 22 - 4; }
+    this.mesh.geometry.attributes.position.needsUpdate = true;
+  }
+}
+// hail: fast white streaks, and pellets that bounce where they land
+export class Hail {
+  constructor(n = 260, m = 90) {
+    const R = rng(9), g = new T.BufferGeometry(), b = new T.BufferGeometry(); this.n = n; this.m = m; this.p = new Float32Array(n * 6); this.b = new Float32Array(m * 3);
+    this.seed = Array.from({ length: n }, () => [R() * 36 - 18, R() * 16, R() * 36 - 18, 19 + R() * 7]); this.hop = Array.from({ length: m }, () => ({ x: 0, z: 0, t: R() * 0.6, l: 0.45 + R() * 0.3, h: 0.15 + R() * 0.45, dx: R() - 0.5, dz: R() - 0.5, new: 1 }));
+    g.setAttribute('position', new T.BufferAttribute(this.p, 3)); b.setAttribute('position', new T.BufferAttribute(this.b, 3));
+    this.lines = new T.LineSegments(g, new T.LineBasicMaterial({ color: '#f2f7ff', transparent: true, opacity: 0.7 })); this.balls = new T.Points(b, new T.PointsMaterial({ map: material('flake'), color: '#ffffff', size: 0.11, transparent: true, depthWrite: false })); this.lines.frustumCulled = this.balls.frustumCulled = false;
+    this.mesh = new T.Group(); this.mesh.add(this.lines, this.balls); this.mesh.visible = false;
+  }
+  update(dt, at, amt) {
+    this.mesh.visible = amt > 0.02; if (!this.mesh.visible) return; this.lines.material.opacity = amt * 0.65; this.balls.material.opacity = amt;
+    for (let i = 0; i < this.n; i++) { const s = this.seed[i], j = i * 6; s[1] -= s[3] * dt; if (s[1] < 0) s[1] += 16; const x = at.x + s[0], z = at.z + s[2]; this.p[j] = x; this.p[j + 1] = s[1]; this.p[j + 2] = z; this.p[j + 3] = x + 0.02; this.p[j + 4] = s[1] + 0.17; this.p[j + 5] = z; }
+    this.hop.forEach((h, i) => { h.t += dt; if (h.t > h.l || h.new) { h.new = 0; h.t = h.t % h.l; h.x = at.x + Math.random() * 18 - 9; h.z = at.z + Math.random() * 16 - 11; } const k = h.t / h.l; this.b[i * 3] = h.x + h.dx * k; this.b[i * 3 + 1] = 0.05 + Math.sin(k * Math.PI) * h.h; this.b[i * 3 + 2] = h.z + h.dz * k; });
+    this.lines.geometry.attributes.position.needsUpdate = this.balls.geometry.attributes.position.needsUpdate = true;
   }
 }

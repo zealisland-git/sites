@@ -6,6 +6,7 @@ import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, r
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
 import { moreWear, dyeModel } from './wearables.js';
+import { XWEAR, XCLOTHES } from './holiday.js';
 import { rig, step as gaitStep, style as gaitStyle } from './gait.js';
 import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor, furAura } from './evo.js';
 
@@ -14,6 +15,8 @@ export const bulk = (sp, stage, breed) => (stage >= 7 ? Math.max(1.3, Math.min(2
 export const freshLook = species => { const s = SPECIES[species]; return { fur: s.fur, belly: s.belly, accent: s.accent, eyes: s.eyes, pattern: 'none', style: 'none' }; };
 // the new coat a pet gets when it becomes Evo, from the breed it turned into
 export const evoLook = (species, breed) => { const b = BREEDS[species][breed] || Object.values(BREEDS[species])[0], [fur, belly, accent, eyes] = b[2]; return { fur, belly, accent, eyes, pattern: b[3] || 'none', style: 'none' }; };
+// townsfolk: the important ones are Evos, with a breed and its own coat
+export const folkLook = f => ({ species: f.species, stage: f.stage, breed: f.breed || '', wear: f.wear, look: f.stage >= 7 ? evoLook(f.species, f.breed) : freshLook(f.species) });
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 
 // Make any pet description safe to draw (also used for other players' pets).
@@ -36,7 +39,7 @@ export function cleanPet(d) {
 
 const OPEN_HAT = new Set(['phones', 'flowers', 'crown', 'bunnyears', 'catears', 'bearears', 'antlers', 'hairbow', 'tiara', 'laurel', 'starband', 'unihorn', 'halohat', 'imphorns', 'moonpin', 'icecrown', 'starcrown', 'galaxcrown', 'firecrown', 'astro']);
 // how far a hat is pulled down over the head
-const DROP = { beanie: 0.22, flowers: 0.14, crown: 0.14, ballcap: 0.2, propeller: 0.2, froghat: 0.18, knight: 0.26, snowcap: 0.18, viking: 0.2, pirate: 0.18, bowler: 0.1, dragonhood: 0.24, safari: 0.12, beret: 0.1, sailor: 0.1, berryhat: 0.12, cakehat: 0.06, laurel: 0.14, tiara: 0.12, icecrown: 0.1, starcrown: 0.1, galaxcrown: 0.1, firecrown: 0.1, bunnyears: 0.12, catears: 0.12, bearears: 0.14, antlers: 0.12, starband: 0.12, unihorn: 0.12, imphorns: 0.12, moonpin: 0.12, hairbow: 0.06, shroomhat: 0.08, bucketh: 0.08, astro: 0.04 };
+const DROP = { trapper: 0.2, elfhat: 0.14, treehat: 0.12, northstar: 0.1, beanie: 0.22, flowers: 0.14, crown: 0.14, ballcap: 0.2, propeller: 0.2, froghat: 0.18, knight: 0.26, snowcap: 0.18, viking: 0.2, pirate: 0.18, bowler: 0.1, dragonhood: 0.24, safari: 0.12, beret: 0.1, sailor: 0.1, berryhat: 0.12, cakehat: 0.06, laurel: 0.14, tiara: 0.12, icecrown: 0.1, starcrown: 0.1, galaxcrown: 0.1, firecrown: 0.1, bunnyears: 0.12, catears: 0.12, bearears: 0.14, antlers: 0.12, starband: 0.12, unihorn: 0.12, imphorns: 0.12, moonpin: 0.12, hairbow: 0.06, shroomhat: 0.08, bucketh: 0.08, astro: 0.04 };
 
 // ---- things to wear --------------------------------------------------------------
 const INK = '#26222a', GOLD = () => surf('grain', '#c9973f', { metalness: 0.9, roughness: 0.32, bump: 0.004 }), LEATHER = c => surf('grain', c, { roughness: 0.55, bump: 0.02, scale: 2 }), CLOTH = (c, k = 'fabric') => surf(k, c, { roughness: 0.95, scale: 3, bump: 0.01 });
@@ -81,7 +84,7 @@ function featherWing(s, c1, c2, k, glowC) {
   for (const [num, L, z, c] of rows) for (let i = 0; i < num; i++) { const t = i / (num - 1), x = 0.02 + t * 0.76, y = 0.14 + Math.sin(0.25 + t * 2.1) * 0.25; E.set(0.1, 0, -s * (2.75 - t * 1.15) + (R() - 0.5) * 0.06); Q.setFromEuler(E); M.compose(new T.Vector3(s * x, y, z), Q, new T.Vector3(L * 0.95, L * (0.72 + t * 0.5), L)); m.setMatrixAt(j, M); m.setColorAt(j++, col.set(c).multiplyScalar(0.85 + R() * 0.3)); }
   m.castShadow = m.receiveShadow = true; const arm = tube([[0, 0.1, 0.05], [s * 0.2, 0.3, 0.06], [s * 0.48, 0.4, 0.05], [s * 0.8, 0.28, 0.03]], 0.022, surf('fabric', c1, { scale: 4 }), 'arm' + s + c1); const g = grp(m, arm); g.scale.setScalar(k); return g;
 }
-Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }));
+Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }), XWEAR); Object.assign(CLOTHES, XCLOTHES);
 
 // ---- fur shader ----------------------------------------------------------------------
 const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3, zebra: 7, cheetah: 4, giraffe: 5, snowleopard: 6 };
@@ -178,7 +181,9 @@ function clothMaterial(u, rough) {
       if (uKind == 6) { vec2 dq = fract(vec2(ang * 2.6, vR.z * 13.)) - .5; cc = mix(uC1, uC2, smoothstep(.33, .27, length(dq))); } if (uKind == 7) cc = mix(uC1, uC2, (step(.5, fract(ang * 2.4)) + step(.5, fract(vR.z * 8.))) * .5); if (uKind == 8) { float n8 = vn(vR * 13.); cc = n8 > .62 ? uC2 : n8 > .45 ? mix(uC1, uC2, .5) : n8 < .25 ? uC1 * 1.35 : uC1; }
       if (uKind == 9) cc = .5 + .42 * cos(6.283 * (vR.z * 2.1 + vec3(0., .33, .67))); if (uKind == 10) { float n9 = vn(vR * 5.); cc = mix(uC1, vec3(.35, .12, .5), n9 * n9); vec3 sp9 = vR * 16.; cc += uC2 * step(.86, h31(floor(sp9))) * smoothstep(.3, .05, length(fract(sp9) - .5)) * 1.6; }
       if (uKind == 11) { vec2 fq = fract(vec2(ang * 2.2, vR.z * 9.)) - .5; float fa = atan(fq.y, fq.x); cc = mix(uC1, uC2, smoothstep(.36, .3, length(fq) / (.72 + .28 * cos(fa * 5.)))); cc = mix(cc, vec3(.95, .9, .8), smoothstep(.1, .06, length(fq))); } if (uKind == 12) cc = mix(uC1, uC2, step(vRn.y, -.1) * smoothstep(.62, .5, abs(vRn.x)));
-      float fine = uKind == 3 ? 1. : .86 + .14 * sin(vR.z * 520.) * sin(ang * 130.); cc *= wv * fine * (.88 + .24 * vn(vR * 9.)); if (e1 < .022) cc = mix(uC2, uC1, .35) * .8; float sH = vn(vR * vec3(7., 11., 9.)) + wv * .12; diffuseColor.rgb = cc;`)
+      if (uKind == 13) { float row = fract(vR.z * 4.2); vec2 sq = vec2((fract(ang * 1.9) - .5) / 1.9, (row - .5) / 4.2) * 9.; float sa = atan(sq.y, sq.x), sl = length(sq); float fl = smoothstep(.16, .05, abs(sin(sa * 3.)) * sl) * step(sl, .78) + smoothstep(.09, .03, abs(sl - .46)) * step(abs(sin(sa * 3.)), .55); cc = mix(uC1, uC2, clamp(fl + step(.93, row) * step(.5, fract(ang * 7.)), 0., 1.)); wv = .8 + .2 * sin(vR.z * 170.); }
+      if (uKind == 14) { float q14 = abs(fract(vR.z * 5.) - .5) * 2.; wv = .62 + .5 * sqrt(max(0., 1. - pow(q14, 5.))); cc = mix(uC1, uC2, step(vR.y, uCloth.z + .0)); }
+      float fine = uKind == 3 || uKind == 14 ? 1. : .86 + .14 * sin(vR.z * 520.) * sin(ang * 130.); cc *= wv * fine * (.88 + .24 * vn(vR * 9.)); if (e1 < .022) cc = mix(uC2, uC1, .35) * .8; float sH = vn(vR * vec3(7., 11., 9.)) + wv * .12; diffuseColor.rgb = cc;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 dh = vec2(dFdx(sH), dFdy(sH)) * .03; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
   };
@@ -317,12 +322,12 @@ export class Pet {
   buildWear(b, A, W, d) {
     const H = this.head, B = this.bones.body, hd = A.hd, bp = A.B[0].p, S = A.S;
     const add = (slot, par, pos, k, rx = 0) => { if (!W[slot] || !WEAR_MODEL[W[slot]]) return null; const g = WEAR_MODEL[W[slot]](); if (d.dye && d.dye[slot]) dyeModel(g, d.dye[slot]); g.position.set(...pos); g.scale.setScalar(k); g.rotation.x = rx; par.add(g); if (g.userData.flap) g.children.forEach((c, i) => this.flaps.push({ g: c, s: i ? 1 : -1, a: 0.45 })); return g; };
-    const hk = A.H / 0.37, top = b.top[1] - hd[1], phones = W.head === 'phones'; const hg = add('head', H, [0, phones ? A.H * 0.92 : top - A.H * (DROP[W.head] ?? 0.02), -A.H * 0.12], phones ? A.H * S.hw / 0.47 : hk * 0.92, phones ? 0 : -0.14); if (hg && phones) hg.position.y = A.H * 0.98;
-    const eyeMid = [0, (b.eyes[0].p[1] + b.eyes[1].p[1]) / 2 - hd[1], Math.max(b.eyes[0].p[2], b.eyes[1].p[2]) - hd[2]], sp = Math.abs(b.eyes[1].p[0]), fz = project(A.P, [0, b.eyes[0].p[1], hd[2] + A.H * 3])[2] - hd[2]; add('face', H, [0, eyeMid[1], Math.max(eyeMid[2] + b.er * 0.9, fz * 0.92)], Math.min(Math.max(sp, A.H * 0.36), A.H * 0.5) / 0.2);
+    const hk = A.H / 0.37, top = b.top[1] - hd[1], phones = W.head === 'phones' || W.head === 'earmuffs'; const hg = add('head', H, [0, phones ? A.H * 0.92 : top - A.H * (DROP[W.head] ?? 0.02), -A.H * 0.12], phones ? A.H * S.hw / 0.47 : hk * 0.92, phones ? 0 : -0.14); if (hg && phones) hg.position.y = A.H * 0.98;
+    const eyeMid = [0, (b.eyes[0].p[1] + b.eyes[1].p[1]) / 2 - hd[1], Math.max(b.eyes[0].p[2], b.eyes[1].p[2]) - hd[2]], sp = Math.abs(b.eyes[1].p[0]), fz = project(A.P, [0, b.eyes[0].p[1], hd[2] + A.H * 3])[2] - hd[2]; const fg = add('face', H, [0, eyeMid[1], Math.max(eyeMid[2] + b.er * 0.9, fz * 0.92)], Math.min(Math.max(sp, A.H * 0.36), A.H * 0.5) / 0.2); if (fg && W.face === 'rednose') { fg.position.set(b.nose[0] - hd[0], b.nose[1] - hd[1], b.nose[2] - hd[2] + A.H * 0.035); fg.scale.setScalar(A.H * 0.16); }
     // neck ring sits where the neck is narrowest
     const nx = [0, (A.nb[1] * 0.62 + hd[1] * 0.38), (A.nb[2] * 0.62 + hd[2] * 0.38)], dir = [0, hd[1] - A.nb[1], hd[2] - A.nb[2]], dl = Math.hypot(...dir) || 1; let r = 0; for (let a = 0; a < 12; a++) { const q = a / 12 * 6.283, v = [Math.cos(q), Math.sin(q) * dir[2] / dl, -Math.sin(q) * dir[1] / dl]; let t = 0.02; while (t < 0.5 && sdf(A.P, nx[0] + v[0] * t, nx[1] + v[1] * t, nx[2] + v[2] * t) < 0) t += 0.01; r += t / 12; }
     const ng = new T.Group(), nb = A.B.find(q => q.n === 'neck').p; ng.position.set(0, nx[1] - nb[1], nx[2] - nb[2]); ng.rotation.x = Math.atan2(dir[2], dir[1]) * 0.8; this.bones.neck.add(ng); const nk = (r + A.fur * 0.42) / 0.35; add('neck', ng, [0, 0, 0], nk, 0.1); this.nr = r;
-    add('back', B, [0, b.back[1] - bp[1] + A.fur * 0.3 + (S.shell ? A.cr * 0.7 : 0), b.back[2] - bp[2]], A.cr / 0.3 * ({ bwings: 1.9, fairy: 1.8, batwings: 1.9, beewings: 1.7, drakewings: 2.0, angel: 1.5, firewings: 1.7, icewings: 1.7, balloon: 1.25, balloons: 1.2, kite: 1.2, cape: 1.15, royalcape: 1.15, starcape: 1.15, pack: 1.1 }[W.back] || 0.9));
+    add('back', B, [0, b.back[1] - bp[1] + A.fur * 0.3 + (S.shell ? A.cr * 0.7 : 0), b.back[2] - bp[2]], A.cr / 0.3 * ({ bwings: 1.9, fairy: 1.8, batwings: 1.9, beewings: 1.7, drakewings: 2.0, angel: 1.5, firewings: 1.7, icewings: 1.7, balloon: 1.25, balloons: 1.2, kite: 1.2, cape: 1.15, snowcape: 1.15, royalcape: 1.15, starcape: 1.15, pack: 1.1 }[W.back] || 0.9));
     // shoes on every paw, and something for the tail
     if (W.feet && WEAR_MODEL[W.feet]) for (const [n, f] of [['fpL', 1], ['fpR', 1], ['hkL', 0], ['hkR', 0]]) { if (f && A.bird) continue; const bn = A.B.find(q => q.n === n); if (!bn) continue; const g = WEAR_MODEL[W.feet](); if (d.dye && d.dye.feet) dyeModel(g, d.dye.feet); const r = bn.p, k = A.pr * 1.2, zc = A.bird ? r[2] + A.pr * 0.75 : f ? r[2] + A.pr * 0.45 : S.haunch || A.S.gait === 'bound' ? A.hz + A.leg * 0.12 + A.pr * 0.7 : A.hz - A.leg * 0.06 + A.pr * 0.45, xc = A.bird ? r[0] * 1.06 : r[0]; g.scale.setScalar(k); g.position.set(xc - r[0], 0.004 - r[1], zc - r[2]); this.bones[n].add(g); }
     if (W.tail && WEAR_MODEL[W.tail]) { const t2 = A.B.find(q => q.n === 't2') || A.B.find(q => q.n === 't1'), par = t2 ? this.bones[t2.n] : this.bones.hips, h0 = A.B.find(q => q.n === 'hips').p, g = WEAR_MODEL[W.tail](), tr = S.tail ? S.tail.r || 0.05 : 0.05; if (d.dye && d.dye.tail) dyeModel(g, d.dye.tail); const fat = S.tail && S.tail.prof ? S.tail.prof[1] : tr, hoop = /ring|bells|ribbon|gem/.test(W.tail) && t2, k = hoop ? Math.max(0.5, (fat + A.fur * 0.5) / 0.095) : Math.max(0.7, A.cr / 0.21); g.scale.setScalar(k); if (t2) g.position.set(0, hoop ? 0 : fat * 0.8 + A.fur * 0.4, t2.n === 't1' ? -0.03 : 0); else g.position.set(0, A.hr * 0.75, -A.hr * 0.8); par.add(g); }
@@ -394,3 +399,7 @@ export class Pet {
 }
 // a painted surface that keeps its own vertex colours
 function dressColor(m) { return m; }
+// someone who works in a shop
+// (their glow is softer than your own pet's, so you can see who they are)
+export const soften = p => { if (p.aura) { p.aura.k *= 0.42; p.aura.so *= 0.6; } return p; };
+export const worker = (species, stage, wear, breed) => soften(new Pet(cleanPet(folkLook({ species, stage, wear, breed })), 1, { plain: stage < 7 }));

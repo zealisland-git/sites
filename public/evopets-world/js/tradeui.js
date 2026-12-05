@@ -3,7 +3,7 @@ import { S, spend, petById } from './state.js';
 import { SPECIES, WEAR, FOODS, FURN, MAX_COINS, MAX_ITEMS, COIN_STEPS, TALK, RARITY, FOLK } from './data.js';
 import { npcOffers, rerollNpc, fits, fitsAll, doNpc, market, syncTrades, postOffer, takeOffer, cancelOffer, takeCounter, refuseCounter, postIdea, dropIdea, answerIdea, comment } from './trade.js';
 import { net, person } from './net.js';
-import { freshLook, evoLook } from './pet.js';
+import { freshLook, folkLook, evoLook } from './pet.js';
 import { app } from './app.js';
 
 let K; // menu helpers from ui.js
@@ -60,9 +60,9 @@ function composer(f) {
     pet: () => (S.pets.length < 2 ? '<p>You can’t trade your only pet. Hatch another one first.</p>' : `<div class="grid">${S.pets.filter(p => !has('pet', p.id)).map(p => card(`ofPut:give=pet=${p.id}`, K.lazyPet(K.petDesc(p)), K.esc(p.name), K.kindLine(p), l.filter(x => x.k === 'pet').length >= S.pets.length - 1)).join('')}</div>`),
     wear: () => (S.wear.length ? `<div class="grid">${S.wear.filter(w => !has('wear', w) && !WEAR[w].prize).map(w => card(`ofPut:give=wear=${w}`, `<img src="${K.thumb('wear', w)}" alt="">`, WEAR[w].name)).join('')}</div>` : '<p>You have no accessories to trade.</p>'),
     food: () => { const h = Object.keys(S.pantry).filter(x => S.pantry[x] > 0); return h.length ? `<div class="grid">${h.map(x => { const inn = (l.find(q => q.k === 'food' && q.id === x) || { n: 0 }).n; return card(`ofPut:give=food=${x}`, `<img src="${K.thumb('food', x)}" alt="">`, FOODS[x].name, `${inn} of ${S.pantry[x]}`, inn >= S.pantry[x]); }).join('')}</div>` : '<p>Your food bag is empty.</p>'; },
-    furn: () => { const h = S.furn.filter(x => FURN[x].price && !has('furn', x)); return h.length ? `<div class="grid">${h.map(x => card(`ofPut:give=furn=${x}`, `<img src="${K.thumb('furn', x)}" alt="">`, FURN[x].name)).join('')}</div>` : '<p>You have no furniture to trade.</p>'; },
+    furn: () => { const h = S.furn.filter(x => FURN[x].price && !FURN[x].prize && !has('furn', x)); return h.length ? `<div class="grid">${h.map(x => card(`ofPut:give=furn=${x}`, `<img src="${K.thumb('furn', x)}" alt="">`, FURN[x].name)).join('')}</div>` : '<p>You have no furniture to trade.</p>'; },
     coins: () => coinBox('give'),
-  } : Object.assign({ coins: () => coinBox('want') }, Object.fromEntries([['pet', names.map(([x, s]) => [x, `${s.name} (${RARITY[s.rarity].name})`]), 'Choose an animal'], ['wear', Object.entries(WEAR).filter(([, w]) => !w.prize).map(([x, w]) => [x, w.name]), 'Choose an accessory'], ['food', Object.entries(FOODS).map(([x, w]) => [x, w.name]), 'Choose a food'], ['furn', Object.entries(FURN).filter(([, w]) => w.price).map(([x, w]) => [x, w.name]), 'Choose furniture']].map(([kk, list, ph]) => [kk, () => `<select class="field" data-add="${kk}" aria-label="${ph}" ${full ? 'disabled' : ''}><option value="">${ph}…</option>${list.map(([x, t]) => `<option value="${x}">${t}</option>`).join('')}</select>`])));
+  } : Object.assign({ coins: () => coinBox('want') }, Object.fromEntries([['pet', names.map(([x, s]) => [x, `${s.name} (${RARITY[s.rarity].name})`]), 'Choose an animal'], ['wear', Object.entries(WEAR).filter(([, w]) => !w.prize).map(([x, w]) => [x, w.name]), 'Choose an accessory'], ['food', Object.entries(FOODS).map(([x, w]) => [x, w.name]), 'Choose a food'], ['furn', Object.entries(FURN).filter(([, w]) => w.price && !w.prize).map(([x, w]) => [x, w.name]), 'Choose furniture']].map(([kk, list, ph]) => [kk, () => `<select class="field" data-add="${kk}" aria-label="${ph}" ${full ? 'disabled' : ''}><option value="">${ph}…</option>${list.map(([x, t]) => `<option value="${x}">${t}</option>`).join('')}</select>`])));
   return `<div class="basket" id="bk-${f}">${basket(f)}</div><div class="chips">${Object.entries(KIND).map(([x, v]) => `<button class="chip" data-do="ofK:${f}=${x}" aria-pressed="${k === x}">${v}</button>`).join('')}</div>${full && k !== 'coins' ? `<p class="dim">That is ${MAX_ITEMS} things, the most for one side.</p>` : ''}${picks[k]()}`;
 }
 function setCoins(f, n, keep) {
@@ -72,7 +72,7 @@ function setCoins(f, n, keep) {
 // what the townsfolk think of an offer so far
 function looks(h) {
   const l = Object.entries(h.seen || {}).map(([id, a]) => [FOLK.find(f => f.id === id), a]).filter(x => x[0]); if (h.who === 'players' || h.to) return ''; const c = h.counter && FOLK.find(f => f.id === h.counter.f);
-  return `<div class="looks"><b>${l.length ? `${l.length} ${l.length === 1 ? 'townsperson has' : 'townsfolk have'} looked` : 'No townsfolk have looked yet'}</b>${l.slice(-4).map(([f, a]) => `<p>${K.lazyPet({ species: f.species, stage: f.stage, wear: f.wear, look: freshLook(f.species) })}<span><b>${f.name}:</b> ${a.r === 'counter' ? 'I have another idea!' : K.esc(a.why || 'Hmm.')}</span></p>`).join('')}</div>${c ? `<div class="counter"><h4>${c.name} offers this instead</h4>${swap([h.counter.give], h.items)}<div class="row"><button class="btn sm leaf" data-do="ctake:${h.id}">Trade</button><button class="btn alt sm" data-do="cno:${h.id}">No thanks</button></div></div>` : ''}`;
+  return `<div class="looks"><b>${l.length ? `${l.length} ${l.length === 1 ? 'townsperson has' : 'townsfolk have'} looked` : 'No townsfolk have looked yet'}</b>${l.slice(-4).map(([f, a]) => `<p>${K.lazyPet(folkLook(f))}<span><b>${f.name}:</b> ${a.r === 'counter' ? 'I have another idea!' : K.esc(a.why || 'Hmm.')}</span></p>`).join('')}</div>${c ? `<div class="counter"><h4>${c.name} offers this instead</h4>${swap([h.counter.give], h.items)}<div class="row"><button class="btn sm leaf" data-do="ctake:${h.id}">Trade</button><button class="btn alt sm" data-do="cno:${h.id}">No thanks</button></div></div>` : ''}`;
 }
 // turn a list of requests into exactly what you hand over, asking which pet when there is more than one
 async function choose(want, title, get) {

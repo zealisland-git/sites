@@ -130,7 +130,8 @@ button.card:hover { border-color: var(--amber); }
 #actions .ready { border-color: var(--amber); box-shadow: 0 0 22px rgba(230, 174, 95, .5); }
 #actions .dot { position: absolute; right: 8px; top: 6px; width: 13px; height: 13px; border-radius: 50%; background: #e2553f; }
 #prompt { position: absolute; left: 50%; bottom: calc(108px + var(--sb)); transform: translateX(-50%); white-space: nowrap; transition: left .28s; background: var(--amber); color: var(--dark); font: 600 16px/1.1 var(--body); padding: 13px 22px; border-radius: 12px; }
-body.open #actions, body.open #prompt { left: calc(50% + var(--drawer) / 2); }
+body.open #actions, body.open #prompt, body.open #say { left: calc(50% + var(--drawer) / 2); }
+body.open #say { max-width: calc(94vw - var(--drawer)); }
 #thought { position: absolute; left: 0; top: 0; z-index: -1; width: 42px; height: 42px; background: var(--glass); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15); border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--nc); will-change: transform; }
 #thought svg { width: 23px; height: 23px; }
 
@@ -273,6 +274,7 @@ body.cine::before, body.cine::after { content: ''; position: fixed; left: 0; rig
   body.open #tabs svg { width: 22px; height: 22px; }
   body.open #tabs .dot { top: 2px; right: 4px; }
   body.open #actions { display: none; }
+  body.open #say { left: 50%; max-width: 88vw; }
   body.open #prompt { left: calc(14px + var(--sl)); top: calc(84px + var(--st)); bottom: auto; transform: none; font-size: 15px; padding: 10px 15px; border-radius: 10px; }
   body.open #goal { display: none; }
   #actions button { min-width: 84px; padding: 7px 10px; }
@@ -361,7 +363,7 @@ body.open #finders, body.acting #finders { display: none; }
 .counter { border: 1px solid rgba(230, 174, 95, .55); border-radius: 12px; padding: 8px 10px 10px; margin: 8px 0; }
 #newver { position: absolute; left: 50%; top: calc(14px + var(--st)); transform: translateX(-50%); background: var(--amber); color: var(--dark); border-radius: 999px; padding: 11px 18px; font: 600 14px/1 var(--body); box-shadow: 0 6px 22px rgba(0, 0, 0, .35); } body.acting #newver { display: none; }
 .newslist { text-align: left; max-height: 52vh; overflow-y: auto; margin: 10px 0 0; padding-right: 4px; } .newslist h3 { font: 600 16px/1.3 var(--body); color: var(--amber); margin: 6px 0; } ul.news { margin: 0 0 12px; padding-left: 20px; } ul.news li { margin: 0 0 8px; line-height: 1.4; }
-@media (max-width: 760px) { #hudrow { top: calc(84px + var(--st)); } #online { font-size: 12px; padding: 7px 10px; } .finder { font-size: 11px; padding: 5px 9px 5px 6px; } #newver { top: calc(122px + var(--st)); font-size: 13px; } }
+@media (max-width: 760px) { #hudrow { top: calc(84px + var(--st)); } #online { font-size: 12px; padding: 7px 10px; } .finder { font-size: 11px; padding: 5px 9px 5px 6px; } #newver { top: calc(168px + var(--st)); font-size: 13px; } }
 
 .item.fr { grid-template-columns: 56px 1fr; } .item.fr .btns { grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; } .item.fr .btns .btn { flex: 1 1 auto; }
 
@@ -397,33 +399,19 @@ body.tutoring #looktip { display: none; }
 /* the suggestion board */
 .devsays { display: block; margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--amber); background: rgba(230, 174, 95, .12); border-radius: 0 10px 10px 0; font-size: 14.5px; overflow-wrap: anywhere; } .devsays b { display: block; color: var(--amber); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; } .item.sgrow .devsays { margin-bottom: 2px; }
 .sgcard p { margin: 6px 0; } .sgbtns { gap: 8px; } .sgbtns .btn[aria-pressed=true] { border-color: var(--leaf); background: rgba(163, 181, 107, .22); } .btn.ghost { opacity: .7; } textarea.field.small { min-height: 58px; margin: 4px 0 8px; font-size: 14.5px; }
-/* the Pet Marathon bar along the top, and its panel */
-#run { position: absolute; left: 50%; top: calc(14px + var(--st)); transform: translateX(-50%); width: clamp(230px, calc(100vw - 660px), 380px); display: grid; gap: 7px; padding: 9px 14px 11px; background: var(--glass); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-align: left; font: 500 13px/1.1 var(--body); cursor: pointer; }
-#run:hover { border-color: rgba(230, 174, 95, .5); }
-#run .rt { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-#run .rt b { color: var(--amber); font-weight: 700; }
-#run .rn { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
-#run small { color: var(--ink2); font-size: 11.5px; font-weight: 500; }
-.rbar { position: relative; display: block; height: 8px; border-radius: 99px; background: rgba(255, 236, 205, .1); overflow: hidden; }
-.rbar i, .rbar u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; transition: width .4s; }
-.rbar u { background: rgba(230, 174, 95, .2); }
-.rbar i { background: linear-gradient(90deg, #c9773f, var(--amber)); }
-#run.full .rbar i, .runhead.full .rbar i { background: linear-gradient(90deg, #d4a04c, #fae3ae); }
-#run.off { width: auto; } #run.off .rt { gap: 12px; }
-body.racing #newver { top: calc(72px + var(--st)); }
-.runhead { display: grid; gap: 8px; background: var(--lift); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 13px; margin-bottom: 12px; }
-.runhead > small { color: var(--ink2); } .runhead > b { font: 400 30px/1 var(--head); } .runhead > b small { font: 500 14px var(--body); color: var(--ink2); } .runhead .rbar { height: 12px; }
-.runmiles { display: grid; gap: 6px; }
-.runmiles div { display: grid; grid-template-columns: 56px 1fr 22px; align-items: center; gap: 10px; background: var(--lift); border-radius: 10px; padding: 8px 12px; }
-.runmiles b { font-variant-numeric: tabular-nums; } .runmiles span { color: var(--ink2); } .runmiles i { color: var(--leaf); font-style: normal; font-weight: 700; }
-.runmiles .got { background: rgba(163, 181, 107, .14); } .runmiles .got span { color: var(--ink); }
-.runmedal { display: flex; gap: 12px; align-items: center; background: var(--lift); border-radius: 12px; padding: 8px 12px 8px 8px; }
-.runmedal img { width: 64px; height: 64px; flex: none; } .runmedal span { display: grid; gap: 3px; } .runmedal small { color: var(--ink2); font-size: 13px; line-height: 1.35; }
 a.btn { text-decoration: none; }
 .credits { margin-top: 16px; color: var(--ink2); font-size: 13.5px; } .credits a { color: var(--amber); }
-@media (max-width: 760px) {
-  body.racing:not(.acting):not(.choosing) { --st: calc(env(safe-area-inset-top, 0px) + 24px); }
-  #run { top: env(safe-area-inset-top, 0px); left: 0; right: 0; width: auto; transform: none; display: flex; align-items: center; gap: 10px; height: 24px; padding: 0 12px; border-radius: 0; border-width: 0 0 1px; font-size: 12px; }
-  #run .rt { display: contents; } #run .rt b { order: 0; } #run .rbar { order: 1; flex: 1; height: 6px; } #run .rn { order: 2; margin: 0; } #run .rn small, #run .rl { display: none; }
-  #run.off { width: auto; } #run.off .rl { display: inline; order: 1; margin-left: auto; }
-}
+/* the holidays: advent calendar, deals and what accessories do */
+#gift { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 9px; border-radius: 17px; border: 1px solid #e8b0a0; background: #9c2430; color: #fff6ea; font: 600 13.5px/1 var(--body); cursor: pointer; animation: giftin 2.6s ease-in-out infinite; } #gift svg { width: 20px; height: 20px; } #gift:hover { background: #b3303c; }
+@keyframes giftin { 0%, 70%, 100% { transform: none; } 76%, 88% { transform: rotate(-4deg); } 82%, 94% { transform: rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { #gift { animation: none; } }
+@media (max-width: 760px) { #hudrow { flex-wrap: wrap; width: min(204px, 52vw); } #gift { order: 3; } }
+.advent { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; padding: 10px; border-radius: 14px; background: linear-gradient(#1d2f4a, #31527a); margin: 10px 0 14px; } .advent button { position: relative; aspect-ratio: .86; border: 1px solid rgba(255, 240, 215, .22); border-radius: 8px; background: #2f5578; color: #fff3df; padding: 0; overflow: hidden; display: grid; place-items: center; } .advent button:nth-child(3n) { background: #7c2430; } .advent button:nth-child(4n) { background: #2f5f3c; } .advent button i { font: 400 21px/1 var(--head); font-style: normal; } .advent button:disabled:not(.open) { opacity: .62; }
+.advent .now { outline: 3px solid #ffd98a; outline-offset: 1px; cursor: pointer; opacity: 1; } .advent .late { outline: 2px dashed #cfe0f4; cursor: pointer; } .advent .open { background: #f0d9a4 !important; color: #3a2718; } .advent .open i { position: absolute; left: 5px; top: 5px; font-size: 13px; } .advent .open img { width: 88%; aspect-ratio: 1; object-fit: contain; } .advent .open .c { font-size: 14px; }
+.gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 8px 0; } .gifts div { display: flex; flex-direction: column; align-items: center; gap: 5px; max-width: 230px; } .gifts img { width: 120px; height: 120px; object-fit: contain; } .gifts small { color: var(--ink2); font-size: 14px; }
+.flake { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: #3f6f9a; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; z-index: 1; }
+.deal { border: 1px solid #c9707a; background: rgba(156, 36, 48, .3); border-radius: 12px; padding: 9px 13px; margin: 0 0 12px; } .deal b { display: block; color: #ffd0b8; font-size: 13.5px; }
+.was { color: var(--ink2); font-size: 13px; margin-right: 6px; text-decoration-thickness: 2px; } .btn .was { color: inherit; opacity: .7; }
+small.fx { color: #c5d98c !important; } small.fx.bad { color: #f0a58c !important; } .card small.now { color: var(--amber); font-weight: 700; } .evohero small { display: block; font-size: 14px; } .grid.two .wearc img { max-width: 104px; }
+.wx { border-left: 3px solid var(--leaf); background: rgba(163, 181, 107, .13); border-radius: 0 10px 10px 0; padding: 8px 11px; margin: 0 0 12px; font-size: 15px; } .wx.bad { border-color: #e08a6a; background: rgba(224, 138, 106, .15); }
+.map .pin.live i { outline: 3px solid #ffd98a; }

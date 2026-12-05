@@ -6,6 +6,7 @@ import { surf, roomEnv } from './gfx.js';
 import { M, winMat, pane, porthole, door, lantern, gable, chimney, bush, planter, pot, arch, sign } from './arch.js';
 import { wearThumb } from './pet.js';
 import { crystal, flame } from './evo.js';
+import { XFOOD, XFURN } from './holiday.js';
 
 const WOOD = M.wood('#85603f'), DWOOD = M.wood('#4f3826'), CREAM = '#e9dfca', INK = '#26201f', GREEN = '#5f7a3c', KNIT = c => surf('knit', c, { scale: 1.6, bump: 0.02, roughness: 1 }), CLO = c => M.cloth(c), GOLD = () => M.brass();
 
@@ -42,7 +43,7 @@ export const FOOD = {
   smoothie: () => grp(cyl(0.24, 0.17, 0.55, mat('#8f5fc0', { roughness: 0.25 }), 0, 0, 0), ball(0.24, '#f6e9ff', 0, 0.28, 0, 1, 0.6, 1), rot(cyl(0.03, 0.03, 0.5, '#f7c548', 0.08, 0.45, 0, 10), 0, 0, -0.2), star(0.09, 0.02, '#f7c548', 0, 0, 0.24)),
   pie: () => grp(cyl(0.42, 0.34, 0.16, '#c7c2cc', 0, -0.06, 0), cyl(0.4, 0.4, 0.1, '#e0a95a', 0, 0.04, 0), ...[-0.2, 0, 0.2].map(x => box(0.06, 0.04, 0.66 - Math.abs(x), '#cf8f42', x, 0.11, 0, 0.02)), ...[-0.2, 0, 0.2].map(z => box(0.66 - Math.abs(z), 0.04, 0.06, '#cf8f42', 0, 0.12, z, 0.02)), ball(0.05, '#8d2447', 0.1, 0.1, 0.1), ball(0.05, '#8d2447', -0.1, 0.1, -0.1)),
 };
-Object.assign(FOOD, MORE_FOOD);
+Object.assign(FOOD, MORE_FOOD, XFOOD);
 for (const k of Object.keys(toppingBit)) FOOD[k] = () => sc(toppingBit[k](), 3);
 
 // ---- furniture ------------------------------------------------------------------
@@ -74,6 +75,7 @@ export const FURN_MODEL = {
   books: () => { const R = rng(3), g = grp(box(1.6, 2.2, 0.5, DWOOD, 0, 1.1, -0.06), box(1.42, 2.0, 0.42, '#6e4527', 0, 1.1, 0.02, 0.01)); for (let s = 0; s < 3; s++) { g.add(box(1.46, 0.07, 0.5, WOOD, 0, 0.2 + s * 0.66, 0.02, 0.01)); let x = -0.64; while (x < 0.6) { const w = 0.09 + R() * 0.08, h = 0.34 + R() * 0.18; g.add(box(w, h, 0.34, ['#d3596b', '#3f8fb0', '#e9b93c', '#6ba34f', '#8a63b8', '#e28b3d'][Math.floor(R() * 6)], x + w / 2, 0.24 + s * 0.66 + h / 2, 0.06, 0.015)); x += w + 0.015; } } return g; },
   tank: () => { const fish = (c, x, y, z, k, f) => at(sc(grp(ball(0.1, c, 0, 0, 0, 1.5, 0.9, 0.45), rot(sc(cone(0.07, 0.12, c, -0.17, 0, 0, 12), 1, 1, 0.25), 0, 0, -Math.PI / 2), ball(0.012, '#0c0a0a', 0.1, 0.02, 0.035)), f * k, k, k), x, y, z); return grp(box(1.8, 0.7, 0.8, DWOOD, 0, 0.35, 0, 0.02), box(1.7, 1.0, 0.72, mat('#5f9aa0', { transparent: true, opacity: 0.3, roughness: 0.03 }), 0, 1.2, 0, 0.01), box(1.62, 0.12, 0.66, surf('earth', '#b8a27a', { scale: 2 }), 0, 0.78, 0, 0.03), fish('#c9682c', -0.35, 1.25, 0.12, 0.8, 1), fish('#c9a24a', 0.35, 1.45, -0.05, 0.6, -1), fish('#a8626a', 0.15, 1.02, 0.15, 0.6, 1), fish('#c9682c', -0.05, 1.5, 0.1, 0.5, -1), ...[-0.6, -0.5, 0.55, 0.68].map((x, i) => rot(cap(0.025, 0.4 + (i % 2) * 0.2, GREEN, x, 1.05, -0.12 + i * 0.05), 0.1 * i, 0, 0.12 * (i % 2 ? 1 : -1))), ball(0.16, M.stone('#7d7568'), 0.4, 0.86, 0.1, 1.2, 0.8, 1), box(1.76, 0.06, 0.78, M.iron(), 0, 1.72, 0, 0.02)); },
 };
+Object.assign(FURN_MODEL, XFURN);
 
 const lampGlass = () => mat('#fff0cc', { transparent: true, opacity: 0.35, roughness: 0.05 });
 // ---- homes seen from outside (front faces +z) -------------------------------------

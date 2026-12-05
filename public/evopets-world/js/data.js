@@ -1,4 +1,7 @@
 // Everything you can buy, wear, eat, hatch or become in EvoPets:World.
+import { XMAS } from './winter.js';
+// win: sold only in the holidays (what you own keeps working). prize: never sold
+export const inShop = x => !x.prize && (!x.win || XMAS);
 
 // The seven levels every pet grows through. Each animal has its own name for the first six; the last is always Evo.
 export const LEVELS = ['Baby', 'Child', 'Pre-teen', 'Teenager', 'Adult', 'Senior', 'Evo'];
@@ -211,6 +214,12 @@ export const FOODS = {
   milk: { name: 'Warm milk', price: 7, fill: 18, kind: 'dairy', shop: 'market' },
   sugarcube: { name: 'Sugar cubes', price: 5, fill: 12, kind: 'sweet', shop: 'market' },
   stardrops: { name: 'Rainbow drops', price: 15, fill: 32, kind: 'sweet', shop: 'market' },
+  candycane: { name: 'Candy cane', price: 8, fill: 18, kind: 'sweet', shop: 'market', win: 1 },
+  chestnuts: { name: 'Roast chestnuts', price: 10, fill: 28, kind: 'crunchy', shop: 'market', win: 1 },
+  mincepie: { name: 'Mince pie', price: 12, fill: 32, kind: 'sweet', shop: 'market', win: 1 },
+  clementine: { name: 'Clementines', price: 6, fill: 18, kind: 'fruit', shop: 'market', win: 1 },
+  wintersoup: { name: 'Winter soup', price: 18, fill: 52, kind: 'meal', shop: 'market', win: 1 },
+  starbread: { name: 'Christmas star bread', price: 13, fill: 38, kind: 'crunchy', shop: 'pizza', win: 1 },
   slice: { name: 'Pizza slice to go', price: 14, fill: 36, kind: 'meal', shop: 'pizza' },
   garlic: { name: 'Garlic bread', price: 11, fill: 28, kind: 'crunchy', shop: 'pizza' },
   cookie: { name: 'Choc chip cookie', price: 0, fill: 24, kind: 'sweet', shop: 'oven' },
@@ -242,6 +251,12 @@ export const CAFE = {
   smoothie: { name: 'Zoom smoothie',   price: 26, line: '+10 Food, double school pay for 3 min', fill: { food: 10 }, boost: 180 },
   pie:      { name: 'Hot berry pie',   price: 30, line: '+30 Food, +20 Sleep', fill: { food: 30, sleep: 20 } },
 };
+
+export const PIZZA = { price: 12 };
+if (XMAS) Object.assign(CAFE, {
+  pepcocoa: { name: 'Peppermint cocoa', price: 16, line: '+15 Food, +24 Sleep', fill: { food: 15, sleep: 24 }, win: 1 },
+  yulelog:  { name: 'Chocolate log cake', price: 22, line: '+26 Food, +24 Love', fill: { food: 26, love: 24 }, win: 1 },
+});
 
 // ---- things to wear -------------------------------------------------------
 // rarity sets how often something turns up on the rare stands; the rest are always on the shelves
@@ -293,6 +308,11 @@ export const WEAR = {
   dragonhood: wr('Dragon hood', 'head', 720, 'epic'),
   starcrown: wr('Crown of stars', 'head', 1300, 'legendary'),
   galaxcrown: wr('Galaxy crown', 'head', 1700, 'legendary'),
+  earmuffs: wr('Earmuffs', 'head', 85, 'common', { win: 1 }),
+  trapper: wr('Trapper hat', 'head', 140, 'uncommon', { win: 1 }),
+  elfhat: wr('Elf hat', 'head', 120, 'uncommon', { prize: 1 }),
+  treehat: wr('Christmas tree hat', 'head', 420, 'rare', { prize: 1 }),
+  northstar: wr('North Star crown', 'head', 1500, 'legendary', { prize: 1 }),
   glasses: wr('Round glasses', 'face', 50, 'common'),
   tache: wr('Moustache', 'face', 50, 'common'),
   eyepatch: wr('Eyepatch', 'face', 60, 'common'),
@@ -308,6 +328,7 @@ export const WEAR = {
   mothmask: wr('Moth mask', 'face', 290, 'rare'),
   visor: wr('Cyber visor', 'face', 350, 'rare'),
   gemspecs: wr('Crystal glasses', 'face', 540, 'epic'),
+  rednose: wr('Glowing red nose', 'face', 260, 'rare', { prize: 1 }),
   bandana: wr('Red bandana', 'neck', 35, 'common'),
   bowtie: wr('Bow tie', 'neck', 45, 'common'),
   ribbon: wr('Neck ribbon', 'neck', 50, 'common'),
@@ -320,7 +341,6 @@ export const WEAR = {
   ruff: wr('Fancy ruff', 'neck', 120, 'uncommon'),
   spikes: wr('Spiky collar', 'neck', 130, 'uncommon'),
   medal: wr('Gold medal', 'neck', 140, 'uncommon'),
-  runmedal: wr('Marathon medal', 'neck', 260, 'epic', { prize: 1 }), // only for finishing a Pet Marathon
   locket: wr('Heart locket', 'neck', 150, 'uncommon'),
   pearls: wr('Pearl string', 'neck', 160, 'uncommon'),
   camera: wr('Camera', 'neck', 160, 'uncommon'),
@@ -329,6 +349,9 @@ export const WEAR = {
   sapphire: wr('Sapphire necklace', 'neck', 360, 'rare'),
   sunpend: wr('Sun pendant', 'neck', 480, 'epic'),
   moonpend: wr('Moon pendant', 'neck', 480, 'epic'),
+  candyscarf: wr('Candy cane scarf', 'neck', 95, 'common', { win: 1 }),
+  wreath: wr('Holly wreath', 'neck', 110, 'uncommon', { win: 1 }),
+  twinkle: wr('Twinkle lights', 'neck', 320, 'rare', { prize: 1 }),
   tee: wr('Stripy tee', 'body', 70, 'common'),
   dotty: wr('Dotty tee', 'body', 80, 'common'),
   camo: wr('Camo tee', 'body', 90, 'common'),
@@ -337,10 +360,12 @@ export const WEAR = {
   flannel: wr('Check shirt', 'body', 110, 'uncommon'),
   sweater: wr('Heart sweater', 'body', 115, 'uncommon'),
   leafy: wr('Leafy shirt', 'body', 125, 'uncommon'),
-  raincoat: wr('Raincoat', 'body', 130, 'uncommon', { line: 'Stays clean in the rain' }),
+  raincoat: wr('Raincoat', 'body', 130, 'uncommon'),
   hoodie: wr('Hoodie', 'body', 130, 'uncommon'),
-  pajamas: wr('Star pajamas', 'body', 140, 'uncommon', { line: 'Sleeps faster' }),
+  pajamas: wr('Star pajamas', 'body', 140, 'uncommon'),
   aloha: wr('Island shirt', 'body', 140, 'uncommon'),
+  jumper: wr('Snowflake jumper', 'body', 130, 'uncommon', { win: 1 }),
+  parka: wr('Puffy parka', 'body', 190, 'uncommon', { win: 1 }),
   tutu: wr('Twirly tutu', 'body', 170, 'uncommon'),
   rainbow: wr('Rainbow top', 'body', 260, 'rare'),
   herosuit: wr('Hero suit', 'body', 300, 'rare'),
@@ -348,7 +373,7 @@ export const WEAR = {
   royal: wr('Royal robe', 'body', 580, 'epic'),
   galaxy: wr('Galaxy suit', 'body', 760, 'epic'),
   balloon: wr('Balloon', 'back', 60, 'common'),
-  pack: wr('School bag', 'back', 105, 'uncommon', { line: 'School pays 10% more' }),
+  pack: wr('School bag', 'back', 105, 'uncommon'),
   umbrella: wr('Umbrella', 'back', 130, 'uncommon'),
   kite: wr('Kite', 'back', 140, 'uncommon'),
   teddypack: wr('Teddy backpack', 'back', 150, 'uncommon'),
@@ -371,6 +396,8 @@ export const WEAR = {
   starcape: wr('Starlight cape', 'back', 900, 'epic'),
   firewings: wr('Phoenix wings', 'back', 1500, 'legendary'),
   icewings: wr('Frost wings', 'back', 1500, 'legendary'),
+  giftsack: wr('Sack of gifts', 'back', 170, 'uncommon', { win: 1 }),
+  snowcape: wr('Snow cape', 'back', 520, 'epic', { prize: 1 }),
   socks: wr('Knit socks', 'feet', 60, 'common'),
   warmers: wr('Leg warmers', 'feet', 70, 'common'),
   wellies: wr('Rain boots', 'feet', 75, 'common'),
@@ -383,10 +410,13 @@ export const WEAR = {
   goldboots: wr('Golden boots', 'feet', 390, 'rare'),
   jetboots: wr('Jet boots', 'feet', 640, 'epic'),
   starboots: wr('Star boots', 'feet', 1100, 'legendary'),
+  snowboots: wr('Snow boots', 'feet', 110, 'uncommon', { win: 1 }),
   tailbow: wr('Tail bow', 'tail', 55, 'common'),
   tailflower: wr('Tail flower', 'tail', 70, 'common'),
   tailribbon: wr('Tail ribbon', 'tail', 80, 'common'),
   tailbells: wr('Tail bells', 'tail', 90, 'common'),
+  tailbaub: wr('Tail bauble', 'tail', 90, 'common', { win: 1 }),
+  candytail: wr('Candy cane tail', 'tail', 240, 'rare', { prize: 1 }),
   tailring: wr('Gold tail ring', 'tail', 110, 'uncommon'),
   tailplume: wr('Feather plume', 'tail', 130, 'uncommon'),
   tailstar: wr('Tail star', 'tail', 270, 'rare'),
@@ -404,12 +434,12 @@ export const HOMES = [
   { id: 'tent',      name: 'Canvas tent',    price: 120,   cozy: 4,  room: 4,  warm: 1.2, line: 'Camping under the stars' },
   { id: 'hut',       name: 'Log cabin',      price: 320,   cozy: 9,  room: 6,  warm: 1.5, line: 'Dry and snug' },
   { id: 'cottage',   name: 'Cottage',        price: 800,   cozy: 18, room: 8,  warm: 1.8, line: 'Real walls, real warm' },
-  { id: 'houseboat', name: 'Houseboat',      price: 1500,  cozy: 26, room: 10, line: 'Rocks you gently to sleep' },
-  { id: 'treehouse', name: 'Treehouse',      price: 2400,  cozy: 36, room: 13, line: 'Up among the leaves' },
-  { id: 'lighthouse', name: 'Lighthouse',    price: 3600,  cozy: 48, room: 16, line: 'The best view on the island' },
-  { id: 'villa',     name: 'Glass villa',    price: 5500,  cozy: 64, room: 22, line: 'Sleek, sunny and very cool' },
-  { id: 'castle',    name: 'Castle',         price: 8500,  cozy: 85, room: 32, line: 'Fit for a legend' },
-  { id: 'sky',       name: 'Sky palace',     price: 14000, cozy: 120, room: 60, line: 'A palace floating on crystal' },
+  { id: 'houseboat', name: 'Houseboat',      price: 1300,  cozy: 26, room: 10, line: 'Rocks you gently to sleep' },
+  { id: 'treehouse', name: 'Treehouse',      price: 1800,  cozy: 36, room: 13, line: 'Up among the leaves' },
+  { id: 'lighthouse', name: 'Lighthouse',    price: 2400,  cozy: 48, room: 16, line: 'The best view on the island' },
+  { id: 'villa',     name: 'Glass villa',    price: 3100,  cozy: 64, room: 22, line: 'Sleek, sunny and very cool' },
+  { id: 'castle',    name: 'Castle',         price: 3900,  cozy: 85, room: 32, line: 'Fit for a legend' },
+  { id: 'sky',       name: 'Sky palace',     price: 9000,  cozy: 120, room: 60, line: 'A palace floating on crystal' },
 ];
 export const FSLOTS = { bed: 'Beds', tub: 'Bathtubs', rug: 'Rugs', lamp: 'Lamps', plant: 'Plants', toy: 'Toys', wall: 'Wall', table: 'Tables' };
 export const FURN = {
@@ -438,6 +468,14 @@ export const FURN = {
   tea:      { name: 'Tea table',     slot: 'table', price: 70, cozy: 3 },
   books:    { name: 'Bookcase',      slot: 'table', price: 150, cozy: 4 },
   tank:     { name: 'Fish tank',     slot: 'table', price: 300, cozy: 7 },
+  xmastree: { name: 'Christmas tree', slot: 'plant', price: 160, cozy: 7, win: 1 },
+  snowrug:  { name: 'Snowflake rug', slot: 'rug',  price: 130, cozy: 5, win: 1 },
+  wallwreath: { name: 'Holly wreath', slot: 'wall', price: 90, cozy: 4, win: 1 },
+  gingerhut: { name: 'Gingerbread house', slot: 'table', price: 180, cozy: 6, win: 1 },
+  sled:     { name: 'Wooden sled',   slot: 'toy',  price: 150, cozy: 5, win: 1 },
+  starlight: { name: 'Star lamp',    slot: 'lamp', price: 140, cozy: 5, win: 1 },
+  snowglobe: { name: 'Snow globe',   slot: 'table', price: 320, cozy: 9, prize: 1 },
+  stockings: { name: 'Stockings',    slot: 'wall', price: 260, cozy: 7, prize: 1 },
 };
 export const WALLS = [
   { id: '', name: 'As built', price: 0, color: null },
@@ -539,13 +577,13 @@ export const TALK = ['I love this!', 'I want it, but I don’t have what you ask
 export const FOLK = [
   { id: 'fa', name: 'Marigold', species: 'fox', stage: 4, wear: { neck: 'scarf', head: 'straw' }, zone: 'main', home: 3, out: 'w9', deco: { paint: 'w2', paper: 'bloom' }, placed: { bed: 'cushion', tub: 'clawfoot', rug: 'round', plant: 'lemon', wall: 'picture', table: 'tea' }, likes: ['plant eaters', 'leaf'], line: 'grows every flower on the island' },
   { id: 'fb', name: 'Dumpling', species: 'camel', stage: 3, wear: { neck: 'bandana' }, zone: 'main', home: 1, out: '', deco: { floor: 'redf' }, placed: { bed: 'mat', tub: 'bucket', lamp: 'lantern', plant: 'cactus' }, likes: ['wear'], line: 'naps anywhere sunny' },
-  { id: 'fc', name: 'Professor Wriggle', species: 'ferret', stage: 5, wear: { face: 'glasses' }, zone: 'main', home: 6, out: 'w22', deco: { paint: 'w18', paper: 'star' }, placed: { bed: 'bunk', tub: 'clawfoot', lamp: 'moonlamp', table: 'books', wall: 'starwin' }, likes: ['rare'], line: 'writes books about breeds' },
+  { id: 'fc', name: 'Professor Wriggle', species: 'ferret', stage: 7, breed: 'stoat', wear: { face: 'glasses' }, zone: 'main', home: 6, out: 'w22', deco: { paint: 'w18', paper: 'star' }, placed: { bed: 'bunk', tub: 'clawfoot', lamp: 'moonlamp', table: 'books', wall: 'starwin' }, likes: ['rare'], line: 'writes books about breeds' },
   { id: 'fd', name: 'Pebbles', species: 'penguin', stage: 2, wear: {}, zone: 'hood', home: 4, out: 'w3', deco: { paint: 'w3', paper: 'fishp' }, placed: { bed: 'cushion', tub: 'spa', rug: 'cloudrug', toy: 'toyball', table: 'tank' }, likes: ['water'], line: 'collects shiny stones' },
   { id: 'fe', name: 'Biscuit the Baker', species: 'raccoon', stage: 4, wear: { head: 'chef' }, zone: 'main', home: 2, out: '', deco: { paint: 'w14', paper: 'checks' }, placed: { bed: 'bunk', tub: 'bucket', rug: 'round', table: 'tea', lamp: 'lantern' }, likes: ['coins'], line: 'smells of warm cookies' },
-  { id: 'ff', name: 'Old Barnacle', species: 'turtle', stage: 6, wear: { face: 'glasses', neck: 'scarf' }, zone: 'hood', home: 4, out: 'w11', deco: { paint: 'w21', paper: 'wave' }, placed: { bed: 'canopy', tub: 'clawfoot', lamp: 'lantern', wall: 'picture', table: 'tank' }, likes: ['water', 'rare'], line: 'has sailed every sea' },
+  { id: 'ff', name: 'Old Barnacle', species: 'turtle', stage: 7, breed: 'seaturtle', wear: { face: 'glasses', neck: 'scarf' }, zone: 'hood', home: 4, out: 'w11', deco: { paint: 'w21', paper: 'wave' }, placed: { bed: 'canopy', tub: 'clawfoot', lamp: 'lantern', wall: 'picture', table: 'tank' }, likes: ['water', 'rare'], line: 'has sailed every sea' },
   { id: 'fg', name: 'Nana Thistle', species: 'hedgehog', stage: 6, wear: { neck: 'pearls' }, zone: 'hood', home: 3, out: 'w4', deco: { paint: 'w4', paper: 'dots' }, placed: { bed: 'canopy', tub: 'clawfoot', rug: 'starrug', plant: 'daisy', wall: 'bunting', table: 'tea' }, likes: ['common'], line: 'knits for the whole street' },
-  { id: 'fh', name: 'Captain Fig', species: 'otter', stage: 4, wear: { neck: 'bandana', face: 'eyepatch' }, zone: 'hood', home: 5, out: 'w17', deco: { floor: 'oak', paper: 'leaf' }, placed: { bed: 'bunk', tub: 'bucket', lamp: 'shroom', toy: 'slide' }, likes: ['water', 'wear'], line: 'never misses a treasure' },
-  { id: 'fi', name: 'Miss Clementine', species: 'llama', stage: 5, wear: { head: 'flowers' }, zone: 'hood', home: 8, out: 'w13', deco: { paint: 'w13', paper: 'stripe', floor: 'marblef' }, placed: { bed: 'canopy', tub: 'spa', rug: 'cloudrug', lamp: 'moonlamp', plant: 'lemon', wall: 'starwin', table: 'books' }, likes: ['wear', 'rare'], line: 'runs the fashion club' },
+  { id: 'fh', name: 'Captain Fig', species: 'otter', stage: 7, breed: 'giantotter', wear: { neck: 'bandana', face: 'eyepatch' }, zone: 'hood', home: 5, out: 'w17', deco: { floor: 'oak', paper: 'leaf' }, placed: { bed: 'bunk', tub: 'bucket', lamp: 'shroom', toy: 'slide' }, likes: ['water', 'wear'], line: 'never misses a treasure' },
+  { id: 'fi', name: 'Miss Clementine', species: 'llama', stage: 7, breed: 'suri', wear: { head: 'flowers' }, zone: 'hood', home: 8, out: 'w13', deco: { paint: 'w13', paper: 'stripe', floor: 'marblef' }, placed: { bed: 'canopy', tub: 'spa', rug: 'cloudrug', lamp: 'moonlamp', plant: 'lemon', wall: 'starwin', table: 'books' }, likes: ['wear', 'rare'], line: 'runs the fashion club' },
 ];
 export const TRADERS = FOLK.map(f => [f.name, f.species]);
 
@@ -681,3 +719,20 @@ export const NAME_B = ['Otter', 'Robin', 'Badger', 'Finch', 'Hedgehog', 'Seal', 
 export const STICKERS = ['Yay!', 'So cute!', 'Thank you!', 'Good luck!', 'Nice outfit!', 'High five!'];
 export const GIFT_AMOUNTS = [10, 25, 50, 100];
 export const PET_NAMES = ['Biscuit', 'Clover', 'Pip', 'Mochi', 'Waffles', 'Juniper', 'Button', 'Nimbus', 'Peaches', 'Tofu', 'Marble', 'Ziggy', 'Comet', 'Nova', 'Echo', 'Blaze', 'Pixel', 'Storm', 'Luna', 'Rocket', 'Shadow', 'Aspen', 'Cosmo', 'Ember', 'Frost', 'Jinx', 'Koda', 'Onyx', 'Quest', 'Rune', 'Sage', 'Titan', 'Vega', 'Zephyr'];
+
+// ---- Christmas deals ------------------------------------------------------------------------
+// what each shop has for the holidays, and the rooms that say so. The old price is kept in `was` to show it crossed out
+export const DEALS = XMAS ? {
+  school: ['Every egg costs 20% less until January 6.', 'hall', 'hatchery'],
+  market: ['Winter foods: candy canes, roast chestnuts, mince pies, clementines and hot soup.', 'hall', 'produce', 'pantry'],
+  pizza: ['Pizzas start at half price. New to take home: Christmas star bread.', 'hall', 'kitchen', 'pantry'],
+  acc: ['New for winter: parkas, snow boots, trapper hats, earmuffs and more. Look for the snowflake.', 'hall', 'hats', 'charms', 'wardrobe'],
+  salon: ['Baths, styling and perfume cost 25% less until January 6.', 'hall', 'style', 'bath', 'perfume'],
+  cafe: ['On the winter menu: peppermint cocoa and chocolate log cake.', 'hall'],
+  furn: ['Christmas trees, wreaths, sleds and more. Look for the snowflake.', 'hall', 'goods'],
+} : {};
+if (XMAS) {
+  const off = (o, k) => { o.was = o.price; o.price = Math.round(o.price * k); };
+  Object.values(EGGS).forEach(e => off(e, 0.8)); Object.values(BATHS).forEach(b => off(b, 0.75)); off(SCENT, 0.75); PIZZA.was = PIZZA.price; PIZZA.price = 6;
+  for (const k in SALON_PRICE) SALON_PRICE[k] = Math.round(SALON_PRICE[k] * 0.75);
+}

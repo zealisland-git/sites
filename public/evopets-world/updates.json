@@ -1,6 +1,21 @@
 {
   "updates": [
     {
+      "v": 4,
+      "date": "December 4, 2026",
+      "title": "Christmas in EvoPets:World",
+      "notes": [
+        "There is an advent calendar in the town square. Open a door every day until Christmas for coins, food, and accessories no shop sells. If you miss a day, you can open one missed door a day until January 6.",
+        "It snows on some days and hails on others. The whole town turns white, the pond freezes and snowmen appear.",
+        "Every shop has Christmas deals or new things for winter: cheaper eggs, baths and pizzas, winter food and drinks, warm clothes and Christmas furniture.",
+        "Accessories really do something now. A raincoat stops needs from dropping in the rain, but it is too hot in the sun. Every accessory says what it does.",
+        "The Castle goal is easier. Bigger homes cost much less, and the goal shows how many coins you have saved.",
+        "Shopkeepers, teachers and other important townspeople are Evos now.",
+        "Signs in the town square show which way everything is.",
+        "The Pet Marathon is over."
+      ]
+    },
+    {
       "v": 3,
       "date": "December 2, 2026",
       "title": "The Pet Marathon, walk-in shops and a public suggestion board",

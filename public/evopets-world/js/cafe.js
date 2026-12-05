@@ -7,7 +7,7 @@ import { surf, phone } from './gfx.js';
 import { M, pane, sign, lantern, pot, lampMat, winMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { FOOD, FURN_MODEL } from './models.js';
-import { Pet, cleanPet, freshLook } from './pet.js';
+import { worker } from './pet.js';
 import { bakeCookies } from './bake.js';
 
 const X = 9, Z0 = -13, ZM = -4.2, Z1 = 8;
@@ -36,8 +36,8 @@ export function makeCafe() {
   add(box(1.6, 2.1, 1.0, surf('grain', '#dfe4e6', { roughness: 0.3 }), -7.8, 1.05, Z0 + 0.8, 0.06), box(0.05, 0.7, 0.06, M.iron(), -7.2, 1.2, Z0 + 1.34, 0.01), cyl(0.5, 0.46, 0.8, M.plank('#8a6a48'), -7.9, 0.4, -6.2, 24), cyl(0.5, 0.46, 0.8, M.plank('#8a6a48'), -7.8, 0.4, -7.5, 24), ball(0.4, '#f4ecd8', -7.9, 0.82, -6.2, 1, 0.3, 1)); walls.push([-8.7, Z0, -6.9, Z0 + 1.4]); block(-7.9, -6.2, 0.55); block(-7.8, -7.5, 0.55);
   add(box(3.4, 0.012, 2.2, FL.rug('#8c3f36'), 0, 0.007, -6.6, 0)); pick(grp(box(0.01, 0.01, 0.01, '#000', 0, 1, -8.6, 0)), 'bake'); api.kitchenSpot = B.v(0, 0, -7.1); point('bake', 0, -6.9, 'Bake cookies', () => bakeCookies(), 2.3);
   // --- people
-  const cast = [['redpanda', 0.2, -2.75, 0, 'sit', PLACES.cafe.keeper[1], 4, 0.92], ['bear', -7.4, 1.2, 1.5, 'sit', { head: 'beret' }, 4, 0.42], ['mouse', -5.3, 4.8, -1.5, 'sit', { neck: 'ribbon' }, 3, 0.42], ['koala', 7.5, 4.8, -1.5, 'sit', { neck: 'scarf' }, 3, 0.42], ['fox', -4.5, 3.4, 1.5, 'sit', { face: 'glasses' }, 3, 0.42], ['raccoon', 3.2, -10.6, 2.7, 'stand', { head: 'chef' }, 4, 0]].slice(0, phone ? 4 : 6);
-  cast.forEach(([sp, x, z, yaw, pose, wear, st, y], i) => { const p = new Pet(cleanPet({ species: sp, stage: st, wear, look: freshLook(sp) }), 1, { plain: true }); p.fit = p.fitTo = Math.min(1, (y > 0.2 && y < 0.6 ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
+  const cast = [['redpanda', 0.2, -2.75, 0, 'sit', PLACES.cafe.keeper[1], 7, 0.92, 'chinese'], ['bear', -7.4, 1.2, 1.5, 'sit', { head: 'beret' }, 4, 0.42], ['mouse', -5.3, 4.8, -1.5, 'sit', { neck: 'ribbon' }, 3, 0.42], ['koala', 7.5, 4.8, -1.5, 'sit', { neck: 'scarf' }, 3, 0.42], ['fox', -4.5, 3.4, 1.5, 'sit', { face: 'glasses' }, 3, 0.42], ['raccoon', 3.2, -10.6, 2.7, 'stand', { head: 'chef' }, 7, 0, 'tanuki']].slice(0, phone ? 4 : 6);
+  cast.forEach(([sp, x, z, yaw, pose, wear, st, y, br], i) => { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, (y > 0.2 && y < 0.6 ? 0.85 : 1.0) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); if (!i) api.keeper = p; });
   const kb = B.keep(box(1.6, 0.92, 1.1, M.wood('#4a3424'), 0.2, 0.46, -2.85 + CZ, 0.02)); kb.userData.keeperBox = 1; add(kb); api.keeper.root.position.set(0.2, 0.92, -2.75 + CZ);
   // steam from the machine, a glow from the ovens
   const fire = new T.PointLight('#ff8a3a', 0, 6); fire.position.set(-2.2, 1, Z0 + 2.0); add(fire);
