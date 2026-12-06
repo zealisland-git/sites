@@ -22,6 +22,8 @@ import { makeCafe } from './cafe.js';
 import { makeStore } from './store.js';
 import { makeMarket } from './market.js';
 import { makePizzeria } from './pizzeria.js';
+import { makeArmory } from './armory.js';
+import { makeArena } from './arena.js';
 import { makeBoutique } from './boutique.js';
 import { makeSpa } from './spa.js';
 import { updateOthers, otherHit, yardRoots, others, whereIs } from './others.js';
@@ -30,6 +32,7 @@ import { startUpdates } from './updates.js';
 import { updateTeam, teamHit } from './team.js';
 import { syncTrades } from './trade.js';
 import { breedName } from './breeds.js';
+import { skinName } from './skins.js';
 import { boot as bootAccount } from './account.js';
 import { pw, usePower, powerTeam, updatePowers } from './powers.js';
 import { esc } from './thumbs.js';
@@ -59,10 +62,11 @@ app.flashWhite = () => { $('#white').classList.add('on'); setTimeout(() => $('#w
 app.refreshPet = () => { app.pet.set(cleanPet(petDesc())); };
 // big pets shrink a little indoors so they fit through the furniture
 app.fitPet = now => { const p = app.pet; if (!p) return; const k = app.place.key, max = k === 'town' ? 9 : k === 'game' ? 1.3 : k === 'home' || k === 'visit' ? 1.5 : app.place.building ? 1.75 : 1.2; p.fitTo = Math.min(1, max / (p.size / p.fit)); if (now) p.fit = p.fitTo; };
-app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}A mystery revealed` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
+app.bigTitle = (small, big, line, color, cls = 'on') => { const el = $('#evotitle'); el.innerHTML = `<small>${small}</small><b>${big}</b><i>${line}</i>`; el.style.setProperty('--pc', color); el.className = cls; };
+app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}${pt.skin && pt.skin !== 'classic' ? `Color: ${esc(skinName(pt.species, pt.breed, pt.skin))}` : 'A mystery revealed'}` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
-const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa, market: makeMarket, pizza: makePizzeria }; let homePlace = null, guestPlace = null;
+const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa, market: makeMarket, pizza: makePizzeria, weapon: makeArmory, arena: makeArena }; let homePlace = null, guestPlace = null;
 function setPlace(pl) {
   app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
 }
@@ -173,33 +177,35 @@ function tap(e) {
 const TURN = { KeyZ: 'tl', KeyC: 'tr' };
 const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  app.keys.run = e.shiftKey; if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.dir) { if (!e.repeat) app.act.dir(KEY[e.code]); } else if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
   if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; } if (!app.act && /^Digit[1-5]$/.test(e.code)) { const q = powerTeam()[+e.code.slice(5) - 1]; if (q) { usePower(q.id); hud(); } return; }
   if (!app.act && TURN[e.code]) app.keys[TURN[e.code]] = true; if (!app.act && e.code === 'KeyR') resetView();
   if (app.act) { if (app.padKey && /^Digit[1-4]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
   if ((e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON')) && !$('#prompt').hidden && !app.frozen) { e.preventDefault(); $('#prompt').click(); }
 });
-addEventListener('keyup', e => { if (TURN[e.code]) app.keys[TURN[e.code]] = false; if (KEY[e.code]) app.keys[KEY[e.code]] = false; });
+addEventListener('keyup', e => { app.keys.run = e.shiftKey; if (TURN[e.code]) app.keys[TURN[e.code]] = false; if (KEY[e.code]) app.keys[KEY[e.code]] = false; });
 addEventListener('blur', () => { app.keys = {}; });
 
 // ---- walking -----------------------------------------------------------------------
-const before = new T.Vector3(); let stuck = 0, held = 0;
+const before = new T.Vector3(); let stuck = 0, held = 0, pace = 0;
 function walk(dt) {
   const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1) * more(pet(), 'run');
   if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
-  if (k.up || k.down || k.left || k.right) { app.path = null; app.autoPoint = null; dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); { const c = Math.cos(view.cy), n = Math.sin(view.cy), x0 = dx; dx = x0 * c + dz * n; dz = -x0 * n + dz * c; } app.target = null; app.autoEnter = null; }
+  const keyed = k.up || k.down || k.left || k.right, run = keyed && k.run; p.stroll = keyed && !run && !(pw.speed > 1);
+  if (keyed) { app.path = null; app.autoPoint = null; dx = (k.right ? 1 : 0) - (k.left ? 1 : 0); dz = (k.down ? 1 : 0) - (k.up ? 1 : 0); { const c = Math.cos(view.cy), n = Math.sin(view.cy), x0 = dx; dx = x0 * c + dz * n; dz = -x0 * n + dz * c; } app.target = null; app.autoEnter = null; }
   else if (app.target) { dx = app.target.x - pos.x; dz = app.target.z - pos.z; const d = Math.hypot(dx, dz); const via = app.path && app.path.length; if (d < (via ? (app.place === app.town ? 1.0 : 0.4) : 0.18)) { app.target = via ? app.path.shift() : null; dx = dz = 0; } else if (!via || app.place !== app.town) sp = Math.min(sp, Math.max(1.5, d * 4)); }
   const l = Math.hypot(dx, dz);
   if (l > 0.01) {
     if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; }
-    held += dt; sp = Math.min(sp, 1.9 + held * held * 5 + held * 2.5); // set off at a walk, then trot and run
+    held += dt; if (keyed) { sp = run ? sp * 1.15 : sp * (app.place === app.town ? 0.36 : app.place.building ? 0.42 : 0.62); sp = pace = damp(Math.max(pace, 1), sp, run ? 5 : 8, dt); } // keys: a walk, or a run while Shift is down
+    else { pace = sp = Math.min(sp, 1.9 + held * held * 5 + held * 2.5); } // tapped the ground: set off at a walk, then trot and run
     before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) keepOnLand(pos, 6); else { app.place.assist && app.place.assist(pos, dx / l, dz / l, dt); app.place.collide(pos); }
     const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
     p.speed = damp(p.speed, sp, 6, dt);
-  } else { p.speed = damp(p.speed, 0, 7, dt); held = 0; }
+  } else { p.speed = damp(p.speed, 0, 7, dt); held = 0; pace = 0; }
 }
 function prompts() {
   const el = $('#prompt'); let text = '', fn = null;

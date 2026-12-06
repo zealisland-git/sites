@@ -52,7 +52,7 @@ Do not touch other sites' folders unless asked.
   sends CORS headers for that origin only. Test it with `node tools/amc8/test-api.mjs`;
   `tools/amc8/dev-server.mjs` runs it locally for a browser test.
   EvoPets:World (called Tumbletail at first; `public/tumbletail/` only redirects to `public/evopets-world/`) uses
-  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades`, `tt_ideas`, `tt_talk`, `tt_homes`, `tt_here` (code in `worker/evopets.js`) so players can see each other, visit houses,
+  `/api/evopets/` and tables `tt_players`, `tt_gifts`, `tt_trades`, `tt_ideas`, `tt_talk`, `tt_homes`, `tt_here`, `tt_duels` (code in `worker/evopets.js`) so players can see each other, visit houses,
   pat, gift coins to and trade with each other. The old path `/api/tumbletail/` still reaches the same code. It is opt-in, has no typed text between players
   (nicknames and messages are list positions; a traded pet travels without its name), and the game works without it. Keep the
   lists in `public/evopets-world/js/data.js` (`NAME_A`, `NAME_B`, `STICKERS`, `GIFT_AMOUNTS`, `TALK`, `MAX_ITEMS`, `MAX_COINS`) and the highest pet
@@ -84,6 +84,15 @@ Do not touch other sites' folders unless asked.
   `XMAS` there is fixed while a page is open. In `data.js`, `win: 1` is sold only in the holidays, `prize: 1` is never sold or traded,
   and `DEALS` and the code below it set the Christmas prices. Models are in `js/holiday.js`, the advent calendar in `js/advent.js`
   (save field `adv`). What every accessory does is in `js/gear.js`: add a line there for each new one.
+  Winter clothes (`WEAR` with `win`) stay on sale after January 6; winter food, drinks and furniture do not.
+  The Arena: `js/battle.js` holds the rules, weapons, shields and challengers, and `worker/evopets-duel.js` holds a copy of the
+  rules (`clash`, `over`, the limits), because the server decides battles between players. **Change both together.** Both
+  players send a hidden move each round and wait for the other by asking again (long polling, up to 500 battles a day in all).
+  `js/duel.js` shows a battle, `js/arenaui.js` has the menus and finds opponents, `js/arena.js` and `js/armory.js` are the two
+  buildings. Losing pets only get dizzy: keep it cartoon, with no blood or real guns.
+  Evo skins are in `js/skins.js`: colors per breed, and `MYSTERY` skins (drawn by the shader in `js/pet.js`). Their ids are
+  saved and travel with traded pets, so do not rename or reorder them. How hard it is to evolve is set in `STAGES` in `data.js`.
+  A wanted pet in a trade can have `lv`, its lowest level (2 to 7), which the Worker checks.
   Kitclash uses `/api/kitclash/`. Table `kc_rooms` (code in `worker/kitclash.js`) only passes connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after
   six minutes. The leaderboard (`worker/kitclash-board.js`, tables `kc_players`, `kc_ranks`) is opt-in, has no typed text

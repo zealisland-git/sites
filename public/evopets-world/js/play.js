@@ -2,8 +2,9 @@
 // An "act" takes over the camera and pointer until it ends.
 import T from './three.js';
 import { app } from './app.js';
-import { S, pet, finishNeed, stat, save, evolve, classPay } from './state.js';
-import { SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS } from './data.js';
+import { S, pet, finishNeed, stat, save, evolve, classPay, gotSkin } from './state.js';
+import { MYSTERY } from './skins.js';
+import { RARITY, SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS } from './data.js';
 import { cleanPet, evoLook } from './pet.js';
 import { more } from './gear.js';
 import { breedName } from './breeds.js';
@@ -107,6 +108,22 @@ export async function eat(model, fills, opt = {}) {
 }
 
 // ---- evolve ----------------------------------------------------------------------
+// opening a mystery skin: the pet glows brighter and brighter, and comes out in its new coat
+export function skinShow(id) {
+  const p = app.pet, pt = pet(), m = MYSTERY[id], c = RARITY[m.rar].color, q = p.root.position.clone(), T0 = m.rar === 'legendary' ? 3 : 2.2; let t = 0, done = false; gotSkin(pt, id);
+  app.setAct({
+    key: 'evolve', title: '', hint: '', value: null, locked: true, dark: true,
+    cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.5 : 1, a = -0.5 + t * 0.28, s = Math.max(0.6, p.size), d = done ? 4.6 : 4.2 - Math.min(1, t / T0) * 0.6; pos.set(q.x + Math.sin(a) * d * s * k * 0.82, q.y + 0.9 * s, q.z + Math.cos(a) * d * s * k * 0.82); look.set(q.x, q.y + 0.66 * s, q.z); },
+    start() { p.face(0); p.pose = 'stand'; sfx('charge'); document.body.classList.add('cine'); },
+    update(dt) {
+      t += dt; const k = Math.min(1, t / T0);
+      if (!done) { p.burn = Math.pow(k, 2); p.surge = 1 + k; p.root.rotation.y = k * k * 6.283; for (let i = 0; i < 2; i++) { const a = t * 5 + i * 3.14, r = (1.6 - k) * p.size; app.fx.add('glow', V.set(q.x + Math.cos(a) * r, q.y + (0.1 + (t * 0.8 + i * 0.5) % 1.3) * p.size, q.z + Math.sin(a) * r), { vy: 0.3, size: 0.3 * p.size, life: 0.6, color: i ? c : '#ffffff' }); } if (k > 0.85) app.shake = (k - 0.85); }
+      if (t > T0 && !done) { done = true; app.refreshPet(); app.fitPet(true); p.burn = 1; p.joy = 4; p.root.rotation.y = 0.2; app.flashWhite(); sfx('evo'); voice(pt.species); shock(q, c, 6, 1.1); for (let i = 0; i < 46; i++) app.fx.add(i % 3 ? 'spark' : 'glow', V.set(q.x + Math.random() - 0.5, q.y + 0.4 + Math.random() * p.size, q.z + Math.random() - 0.5), { vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, vy: Math.random() * 4, g: 2, size: 0.4, life: 1.5, color: i % 2 ? c : '#ffffff' }); app.bigTitle('Mystery skin', m.name, `${RARITY[m.rar].name} · ${m.line}`, c, 'on evo'); }
+      if (done) p.burn = Math.max(0, p.burn - dt); if (t > T0 + 4.4) app.endAct();
+    },
+    end() { p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine'); app.evoTitle(null); if (!done) { app.refreshPet(); app.fitPet(); } app.say(`New skin: ${m.name}!`, 'goal'); },
+  });
+}
 export function evolveShow() {
   const from = pet().stage; if (!evolve()) return false;
   const p = app.pet, ac = p.evo.aura, sp = SPECIES[pet().species], st = pet().stage, evo = st >= 7, c = evo ? '#ffffff' : ac, T0 = evo ? 4.2 : 2.6, scene = app.place.scene, q = p.root.position.clone(); let t = 0, swapped = false, sig = null;
@@ -137,7 +154,7 @@ export function evolveShow() {
       const f = swapped ? Math.max(0, 1 - (t - T0) / 1.6) : k; rune.material.opacity = f * 0.9; rune2.material.opacity = f * 0.6; rune.scale.setScalar((swapped ? 3.2 + (t - T0) * 3 : 0.6 + k * 2.6) * S0); rune2.scale.setScalar((1 + k * 1.2) * S0); rune.rotation.z = t * 1.2; rune2.rotation.z = -t * 2.2; col.material.uniforms.k.value = f; col.scale.set((1.35 - k * 0.55) * S0, (1.2 + k * 2.4) * S0, (1.35 - k * 0.55) * S0); flare.material.opacity = f * 0.8; flare.scale.setScalar((1.5 + k * 5) * S0);
       if (t > T0 + (evo ? 5.4 : 3.4)) app.endAct();
     },
-    end() { for (const o of [rune, rune2, col, flare]) { scene.remove(o); o.geometry?.dispose(); o.material.dispose(); } p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine', 'burst'); app.evoTitle(null); if (!swapped) { app.refreshPet(); app.fitPet(); } if (evo) { const bn = breedName(pet().species, pet().breed); app.say(`${pet().name} turned into ${/^[AEIOU]/.test(bn) ? 'an' : 'a'} ${bn}!`, 'goal'); app.say(`New power: ${sp.evo.power.name}! Tap Power, or press Q.`, 'goal'); } },
+    end() { for (const o of [rune, rune2, col, flare]) { scene.remove(o); o.geometry?.dispose(); o.material.dispose(); } p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine', 'burst'); app.evoTitle(null); if (!swapped) { app.refreshPet(); app.fitPet(); } if (evo) { const bn = breedName(pet().species, pet().breed); app.say(`${pet().name} turned into ${/^[AEIOU]/.test(bn) ? 'an' : 'a'} ${bn}!`, 'goal'); app.say(`New power: ${sp.evo.power.name}! Tap Power, or press Q.`, 'goal'); setTimeout(() => app.say(`${pet().name} has a mystery skin to open! Look in Evolve.`, 'goal'), 2600); } },
   });
   return true;
 }

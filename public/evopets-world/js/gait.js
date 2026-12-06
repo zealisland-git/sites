@@ -81,11 +81,11 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // one step of time: where the body, back, neck and every leg should be. Speed is in world units a second.
 export function step(p, dt) {
   const g = p.g, sp = p.d.species, s = style(sp), A0 = p.A, h = A0.leg, k = p.rs * p.fit, hw = Math.max(0.06, h * k), rt = Math.sqrt(hw), v = Math.max(0, p.speed), o = g.o; if (o.w === undefined) Object.assign(o, O0());
-  const c1 = s.c[0] * rt, c2 = s.c[1] * rt; if (g.i < 2 && v > c2) g.i = 2; else if (g.i === 2 && v < c2 * 0.86) g.i = 1; if (g.i === 0 && v > c1) g.i = 1; else if (g.i === 1 && v < c1 * 0.84) g.i = 0;
+  const c1 = s.c[0] * rt, c2 = s.c[1] * rt; if (g.i < 2 && v > c2) g.i = 2; else if (g.i === 2 && v < c2 * 0.86) g.i = 1; if (g.i === 0 && v > c1) g.i = 1; else if (g.i === 1 && v < c1 * 0.84) g.i = 0; if (p.stroll && v < c1 * 3) g.i = 0; // walking on purpose
   const T = gaitOf(sp, g.i); let C = g.cur; if (!C || (g.m < 0.02 && v < 0.05)) { C = g.cur = { ...T, td: [...T.td], d: [...T.d], e: [...T.e], lift: [...T.lift], toe: [...T.toe], curl: [...T.curl] }; }
   else if (C.name !== T.name || C.mix) { const q = 1 - Math.exp(-dt * 7); C.mix = (C.name !== T.name ? 1 : C.mix) * (1 - q); C.name = T.name; if (C.mix < 0.01) C.mix = 0; for (const n of KEYS) { const a = T[n]; if (Array.isArray(a)) { for (let j = 0; j < a.length; j++) C[n][j] = n === 'td' ? fr(C[n][j] + half(a[j] - C[n][j]) * (C.mix ? q : 1)) : C.mix ? L(C[n][j], a[j], q) : a[j]; } else C[n] = C.mix ? L(C[n], a, q) : a; } }
   g.m += (Math.min(1, v / (0.25 + rt * 0.5)) - g.m) * (1 - Math.exp(-dt * 9)); if (g.m < 0.004 && v < 0.02) g.m = 0;
-  const u = v / k, full = 2 * C.e[0] * h / C.d[0], cap = Math.min(6.5, C.cap / rt), ref = cap * full, e = cl(Math.sqrt(u / Math.max(0.01, ref)), 0.3, 1); let f = Math.min(cap, u / (full * e)); if (!(f > 0)) f = 0; const stride = f > 0.01 ? Math.min(u / f, full * 3) : 0; g.ph = fr(g.ph + dt * f);
+  const u = v / k, full = 2 * C.e[0] * h / C.d[0], cap = Math.min(6.5, C.cap / rt * (p.stroll ? 1.4 : 1)), ref = cap * full, e = cl(Math.sqrt(u / Math.max(0.01, ref)), 0.3, 1); let f = Math.min(cap, u / (full * e)); if (!(f > 0)) f = 0; const stride = f > 0.01 ? Math.min(u / f, full * 3) : 0; g.ph = fr(g.ph + dt * f);
   const P = g.ph, m = g.m, me = m * L(0.55, 1, e), c = (n, q) => Math.cos(TAU * n * (P - q)), arc = (ah, ac, aw) => { if (!ah) return 0; const x = Math.abs(half(P - ac)); return x < aw / 2 ? ah * Math.cos(Math.PI * x / aw) : 0; };
   const air = (arc(C.ah, C.ac, C.aw) + arc(C.bh, C.bc, C.bw)) * me, fl = C.ah ? cl(air / Math.max(0.01, C.ah * me || 1), 0, 1) : 0; g.air = air;
   const f1 = c(1, C.fp); o.w = m; o.ph = P; o.run = g.i === 2 ? 1 : g.i === 1 ? 0.4 : 0; o.e = e;

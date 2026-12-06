@@ -21,8 +21,8 @@ export const others = {
   get(id) { return map.get(id); },
 };
 const tell = () => subs.forEach(f => f());
-const DOING = { job: 'working', class: 'in class', trick: 'learning a trick', bath: 'in the bath', sleep: 'asleep', love: 'cuddling', trade: 'trading', shop: 'shopping', runway: 'on the runway', evolve: 'evolving!', story: 'at story time', busy: 'busy' };
-const WORDS = { class: 'class', chimes: 'class', job: 'job', trick: 'trick', bath: 'bath', sleep: 'sleep', love: 'love', runway: 'runway', evolve: 'evolve', story: 'story' };
+const DOING = { job: 'working', class: 'in class', trick: 'learning a trick', bath: 'in the bath', sleep: 'asleep', love: 'cuddling', trade: 'trading', shop: 'shopping', runway: 'on the runway', evolve: 'evolving!', story: 'at story time', duel: 'battling', busy: 'busy' };
+const WORDS = { class: 'class', chimes: 'class', job: 'job', trick: 'trick', bath: 'bath', sleep: 'sleep', love: 'love', runway: 'runway', evolve: 'evolve', story: 'story', duel: 'duel' };
 // "in town", "at the Cafe (Kitchen)", "at home"
 export function whereIs(o) {
   if (!o) return ''; const D = o.doing && DOING[o.doing] ? `, ${DOING[o.doing]}` : '';
@@ -48,7 +48,7 @@ async function send() {
   const t = now(), R = v => Math.round(v * 10), desc = JSON.stringify(petDesc()), step = Math.max(1, Math.ceil(trail.length / 14)), tr = trail.filter((_, i) => i % step === 0 || i === trail.length - 1).slice(-15).map(([a, x, z]) => [Math.round(t - a), R(x), R(z)]), was = trail; trail = [];
   try {
     const r = await call('here', { at: spot.at, rm: spot.rm, doing: app.act ? WORDS[app.act.key] || 'busy' : app.menu === 'trade' ? 'trade' : app.menu === 'shop' ? 'shop' : '', p: [R(spot.x), R(spot.z), Math.round(spot.yaw * 100)], tr, lv: hash(net.look || desc), know: [...looks].filter(([, l]) => now() - l.t < 60000).slice(-40).map(([id, l]) => `${id}.${l.lv}`), hide: !!S.online.hide });
-    others.ok = true; fails = 0; others.wait = clamp(+r.wait || 8000, 1500, 120000); take(r.list || [], now());
+    others.ok = true; fails = 0; others.wait = clamp(+r.wait || 8000, 1500, 120000); take(r.list || [], now()); if (r.duel && app.duelAsk) app.duelAsk(r.duel);
   } catch { trail = was.slice(-6); others.ok = false; fails++; others.wait = Math.min(60000, 6000 * fails); }
   busy = false; const alone = !map.size; next = now() + (alone || idle < 45 ? others.wait : Math.max(others.wait, 7000));
 }

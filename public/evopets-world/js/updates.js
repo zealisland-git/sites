@@ -6,6 +6,7 @@ import { modal, closeModal } from './ui.js';
 import { learnUpdates, newCount, playNew } from './tutorial.js';
 import { esc } from './thumbs.js';
 import { sfx } from './audio.js';
+import { XMAS, holiday } from './winter.js';
 
 const FILE = new URL('../updates.json', import.meta.url), $ = s => document.querySelector(s);
 let mine = 0, list = [], asked = 0, waiting = false;
@@ -24,8 +25,10 @@ function ask() {
   $('#updGo').onclick = reload; $('#updLater').onclick = () => closeModal();
 }
 function whatsNew() { const fresh = list.filter(u => u.v > S.ver); if (!fresh.length) return; S.ver = mine; save(); sfx('goal'); modal(`<h2>What’s new</h2><div class="newslist">${notes(fresh)}</div><div class="row"><button class="btn" id="updOk">Let’s play</button>${newCount() ? '<button class="btn alt" id="updTut">Show me in the tutorial</button>' : ''}</div>`); $('#updOk').onclick = () => closeModal(); if ($('#updTut')) $('#updTut').onclick = () => { closeModal(); playNew(); }; }
+// a page that is left open on the day the holidays start or end still shows the town from before
+function season() { if (holiday().on === XMAS || Date.now() - asked < 10 * 60000) return; when(() => { asked = Date.now(); sfx('goal'); modal(`<h2>${XMAS ? 'The holidays are over' : 'It’s Christmas time!'}</h2><p>Reload the page to see the town ${XMAS ? 'without its Christmas decorations. You keep all your clothes' : 'with its Christmas decorations'}. Your game is saved first.</p><div class="row"><button class="btn" id="updGo">Reload now</button><button class="btn alt" id="updLater">Later</button></div>`); $('#updGo').onclick = reload; $('#updLater').onclick = () => closeModal(); }); }
 async function check() {
-  if (document.hidden) return; let l; try { l = await read(); } catch { return; } if (!l.length) return; list = l; learnUpdates(l);
+  if (document.hidden) return; season(); let l; try { l = await read(); } catch { return; } if (!l.length) return; list = l; learnUpdates(l);
   if (!mine) { mine = l[0].v; if (S.pets.length && S.ver < mine) when(whatsNew); else if (S.ver < mine) { S.ver = mine; if (S.pets.length) save(); } return; }
   if (l[0].v > mine && Date.now() - asked > 10 * 60000) when(ask);
 }

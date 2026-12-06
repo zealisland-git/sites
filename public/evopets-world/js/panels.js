@@ -3,6 +3,7 @@ import { app } from './app.js';
 import { S, pet, petDesc, spend, stat, save, craving, dyeOf, checkGoals, scentOn, scentName, scentColor, lovedNote } from './state.js';
 import { bathTime, blend, spray } from './spa.js';
 import { PIZZA, DEALS, inShop, WEAR, SLOTS, RARITY, DYES, DYE_PRICE, OUTFITS, HOMES, FURN, FSLOTS, DECO, WALLS, FOODS, KINDS, CAFE, BUILDS, SUPPLIES, NEEDS, BATHS, NOTES, SCENT, SPECIES, TOPPINGS } from './data.js';
+import { XMAS } from './winter.js';
 import { thumb, HOME_MODEL } from './models.js';
 import { cleanPet } from './pet.js';
 import { petThumb } from './thumbs.js';
@@ -11,11 +12,12 @@ import { standLeft, standStock, onSale } from './boutique.js';
 import { mute } from './gfx.js';
 import { acct, canAccount, checkUser, checkPass, cleanUser, cleanCode, signUp, signIn, signOut, resetPass, changePass, removeAccount, push, settle } from './account.js';
 import { sfx } from './audio.js';
+import { ARENA_ROOMS } from './arenaui.js';
 
 let K = null; const $ = s => document.querySelector(s), bg = {};
 const rows = k => Object.entries(BUILDS[k]).filter(([id]) => id !== 'hall').map(([id, r]) => `<div class="item roomrow" style="--pc:${r.color}"><span class="blot"></span><span><b>${r.name}</b><small>${r.line}</small></span><button class="btn sm" data-do="walk:${id}">Walk there</button></div>`).join('');
 export const roomRows = rows;
-export const FLAKE = '<svg class="flake" viewBox="0 0 24 24" role="img" aria-label="New for winter"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500M3.500 10.500l3.300-.9-.9-3.300M20.500 13.500l-3.300.9.9 3.300M3.500 13.500l3.300.9-.9 3.300M20.500 10.500l-3.300-.9.9-3.300"/></svg>';
+export const FLAKE = !XMAS ? '' : '<svg class="flake" viewBox="0 0 24 24" role="img" aria-label="New for winter"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500M3.500 10.500l3.300-.9-.9-3.300M20.500 13.500l-3.300.9.9 3.300M3.500 13.500l3.300.9-.9 3.300M20.500 10.500l-3.300-.9.9-3.300"/></svg>';
 // the Christmas deal of a shop, in the rooms it is about
 export const dealNote = (k, rm) => { const d = DEALS[k]; return d && d.indexOf(rm) > 0 ? `<p class="deal"><b>${k === 'school' || k === 'salon' || k === 'pizza' ? 'Christmas deal' : 'For the holidays'}</b>${d[0]}</p>` : ''; };
 const rp = id => `<i class="pill" style="--rc:${RARITY[WEAR[id].rar].color}">${RARITY[WEAR[id].rar].name}</i>`, wt = id => thumb('wear', id + (S.dye[id] || ''));
@@ -36,7 +38,7 @@ function decoGrid(kind, cur, cmd, ownedOnly) {
 const paintPanel = () => { const ui = K.ui, k = ui.dk || 'paint', d = draft(), cost = decoCost(), same = JSON.stringify(d) === JSON.stringify(S.deco); return `${K.chips(Object.fromEntries(Object.entries(DECO).map(([x, v]) => [x, v[0]])), k, 'dk')}<p>${{ paint: 'Choose a wall color. The sample room shows it at once.', paper: 'Wallpaper goes on over your wall color, so every pattern comes in every color.', floor: 'A new floor for every room.', trim: 'Skirting boards, beams and edges.', out: 'The color of your house, seen from town. The little model shows it.' }[k]}</p>${decoGrid(k, d[k], 'deco')}<div class="foot"><button class="btn alt sm" data-do="decoUndo" ${same ? 'disabled' : ''}>Undo</button><button class="btn" data-do="decoBuy" ${same || !K.can(cost) ? 'disabled' : ''}>${same ? 'This is your home now' : cost ? `Paint my home ${K.price(cost.toLocaleString('en'))}` : 'Use in my home'}</button></div>`; };
 
 export const ROOM_PANEL = {
-  get market() { return SHOP_ROOMS.market; }, get pizza() { return SHOP_ROOMS.pizza; },
+  get arena() { return ARENA_ROOMS.arena; }, get weapon() { return ARENA_ROOMS.weapon; }, get market() { return SHOP_ROOMS.market; }, get pizza() { return SHOP_ROOMS.pizza; },
   furn: {
     hall: () => `<p>Homes on the left, paint on the right, furniture straight ahead.</p>${rows('furn')}<p>Your home: <b>${HOMES[S.home].name}</b>.</p>`,
     homes: () => { const at = K.ui.at && K.ui.at[0] === 'home' ? +K.ui.at[1] : -1, l = HOMES.map((h, i) => [h, i]); if (at >= 0) l.sort((a, b) => (b[1] === at) - (a[1] === at)); return `<p>A better home makes every need pay more and has room for more pets.</p>${l.map(([h, i]) => K.homeRow(h, i)).join('')}`; },

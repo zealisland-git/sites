@@ -10,10 +10,11 @@
 //     Other players can answer an offer with a ready-made comment or with another idea (what they would give instead).
 //   - Houses: each player gets a numbered lot in the neighborhood, so everyone sees the same house in the same spot.
 //   - Where a pet is right now is kept only as its last few steps, and is dropped when the player leaves. Players can turn it off.
-// Tables: tt_players, tt_gifts, tt_trades, tt_ideas, tt_talk, tt_homes, tt_here (named when the game was called Tumbletail).
+// Tables: tt_players, tt_gifts, tt_trades, tt_ideas, tt_talk, tt_homes, tt_here, and tt_duels for battles in the Arena (named when the game was called Tumbletail).
 
 import { accounts } from './evopets-accounts.js';
 import { suggest } from './evopets-suggest.js';
+import { duels, DUEL_SCHEMA, waitingFor, asInvite } from './evopets-duel.js';
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -39,8 +40,8 @@ const AMOUNTS = [10, 25, 50, 100];
 const MAX_COINS = 1_000_000, MAX_ITEMS = 6, TALKS = 10, IDEAS_OPEN = 4, IDEAS_PER_DAY = 40;
 const PAT_COINS = 5, NAMES = 20, STICKERS = 6;
 const DAY = 86_400_000, STREET = 16;
-const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza']);
-const DOING = new Set(['', 'job', 'class', 'trick', 'bath', 'sleep', 'love', 'trade', 'shop', 'runway', 'evolve', 'story', 'busy']);
+const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza', 'arena', 'weapon']);
+const DOING = new Set(['', 'job', 'class', 'trick', 'bath', 'sleep', 'love', 'trade', 'shop', 'runway', 'evolve', 'story', 'duel', 'busy']);
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS tt_players (
@@ -119,7 +120,7 @@ const SCHEMA = [
 ];
 let schemaReady = null;
 function ensureSchema(db) {
-  if (!schemaReady) schemaReady = db.batch(SCHEMA.map(s => db.prepare(s))).catch(err => { schemaReady = null; throw err; });
+  if (!schemaReady) schemaReady = db.batch([...SCHEMA, ...DUEL_SCHEMA].map(s => db.prepare(s))).catch(err => { schemaReady = null; throw err; });
   return schemaReady;
 }
 
@@ -143,7 +144,7 @@ function cleanLook(v) {
   const out = { species: word(v.species) || 'dog', stage: int(v.stage, 1, 7) || 1, breed: word(v.breed) || '', rad: v.rad === true, look: {}, wear: {}, dye: {} };
   const l = v.look && typeof v.look === 'object' ? v.look : {}, w = v.wear && typeof v.wear === 'object' ? v.wear : {};
   for (const k of ['fur', 'belly', 'accent', 'eyes']) if (typeof l[k] === 'string' && COLOR.test(l[k])) out.look[k] = l[k];
-  for (const k of ['pattern', 'style']) if (word(l[k])) out.look[k] = l[k];
+  for (const k of ['pattern', 'style', 'skin']) if (word(l[k])) out.look[k] = l[k];
   const dy = v.dye && typeof v.dye === 'object' ? v.dye : {};
   for (const k of ['head', 'face', 'neck', 'body', 'back', 'feet', 'tail']) if (word(w[k])) { out.wear[k] = w[k]; if (typeof dy[k] === 'string' && COLOR.test(dy[k])) out.dye[k] = dy[k]; }
   if (typeof v.sc === 'string' && COLOR.test(v.sc)) out.sc = v.sc;
@@ -159,9 +160,10 @@ function cleanOne(v) {
   if (v.k !== 'pet' || !word(v.species)) return null;
   const l = JSON.parse(cleanLook(v)), t = v.tricks && typeof v.tricks === 'object' && !Array.isArray(v.tricks) ? v.tricks : {}, tricks = {};
   for (const k of Object.keys(t).slice(0, 12)) if (word(k) && int(t[k], 1, 60)) tricks[k] = t[k];
-  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks };
+  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks, ...(l.stage >= 7 && Array.isArray(v.skins) ? { skins: [...new Set(v.skins.filter(word))].slice(0, 24) } : {}) };
 }
-const wantOne = v => (v && v.k === 'pet' ? (word(v.species) ? { k: 'pet', species: v.species } : null) : cleanOne(v));
+// a request for a pet: its kind, and (if they mind) the lowest level it may have
+const wantOne = v => (v && v.k === 'pet' ? (word(v.species) ? { k: 'pet', species: v.species, ...(int(v.lv, 2, 7) ? { lv: v.lv } : {}) } : null) : cleanOne(v));
 function cleanSet(v, one) {
   if (!v || v.k !== 'set') return one(v);
   if (!Array.isArray(v.l) || v.l.length < 2 || v.l.length > MAX_ITEMS) return null;
@@ -170,9 +172,9 @@ function cleanSet(v, one) {
 }
 const cleanItem = v => cleanSet(v, cleanOne), cleanWant = v => cleanSet(v, wantOne);
 const listOf = v => (v.k === 'set' ? v.l : [v]);
-const meetsOne = (want, give) => want.k === give.k && (want.k === 'pet' ? want.species === give.species : want.k === 'coins' ? want.n === give.n : want.k === 'food' ? want.id === give.id && want.n === give.n : want.id === give.id);
+const meetsOne = (want, give) => want.k === give.k && (want.k === 'pet' ? want.species === give.species && give.stage >= (want.lv || 1) : want.k === 'coins' ? want.n === give.n : want.k === 'food' ? want.id === give.id && want.n === give.n : want.id === give.id);
 function meets(want, give) {
-  const w = listOf(want), g = [...listOf(give)]; if (w.length !== g.length) return false;
+  const w = [...listOf(want)].sort((x, y) => (y.lv || 0) - (x.lv || 0)), g = [...listOf(give)].sort((x, y) => (x.stage || 0) - (y.stage || 0)); if (w.length !== g.length) return false;
   return w.every(x => { const i = g.findIndex(y => meetsOne(x, y)); if (i < 0) return false; g.splice(i, 1); return true; });
 }
 const onlyCoins = v => listOf(v).every(x => x.k === 'coins');
@@ -283,17 +285,21 @@ export async function evopets(request, env, path) {
               pings = CASE WHEN tt_here.day = excluded.day THEN tt_here.pings + 1 ELSE 1 END, day = excluded.day
             WHERE tt_here.seen < excluded.seen - 900`).bind(me.id, at, room, doing, pos, lv, now, day),
       db.prepare('SELECT h.id, h.place, h.room, h.doing, h.pos, h.lv, h.n, h.seen, p.name_a, p.name_b, p.look FROM tt_here h JOIN tt_players p ON p.id = h.id WHERE h.seen > ? AND h.id <> ? ORDER BY h.seen DESC LIMIT 24').bind(gone, me.id),
+      waitingFor(db, me.id, now),
     ];
     if (stale) q.push(db.prepare('SELECT COALESCE(SUM(pings), 0) AS n FROM tt_here WHERE day = ?').bind(day));
-    const [, list, sum] = await db.batch(q);
+    const [, list, duel, sum] = await db.batch(q);
     if (sum) used = { day, n: sum.results[0].n, at: now };
     if (now % 60 === 0) await db.prepare('DELETE FROM tt_here WHERE day < ?').bind(day - 1).run();
     const know = new Set(Array.isArray(body.know) ? body.know.slice(0, 40) : []);
     return json({
-      wait: waitFor(list.results.length),
+      wait: waitFor(list.results.length), duel: asInvite(duel.results[0]),
       list: list.results.map(r => { const [p, tr] = parse(r.pos) || [[0, 0, 0], []]; return { id: r.id, a: r.name_a, b: r.name_b, at: r.place, rm: r.room, doing: r.doing, p, tr, lv: r.lv, n: r.n, age: Math.max(0, now - r.seen), ...(know.has(`${r.id}.${r.lv}`) ? {} : { look: parse(r.look) }) }; }),
     });
   }
+
+  // POST /duel -> battles in the Arena
+  if (path === 'duel') return duels(db, me, body, { json, fail, ID, publicCard });
 
   // POST /find { id } -> one player's public card, by friend code
   if (path === 'find') {
@@ -461,6 +467,7 @@ export async function evopets(request, env, path) {
       db.prepare('DELETE FROM tt_talk WHERE from_id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_homes WHERE id = ?').bind(me.id),
       db.prepare('DELETE FROM tt_here WHERE id = ?').bind(me.id),
+      db.prepare('DELETE FROM tt_duels WHERE a = ?1 OR b = ?1').bind(me.id),
       db.prepare('DELETE FROM tt_players WHERE id = ?').bind(me.id),
     ]);
     return json({ ok: true });

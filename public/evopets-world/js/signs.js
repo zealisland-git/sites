@@ -5,8 +5,8 @@ import { M, sign } from './arch.js';
 import { PLACES } from './data.js';
 import { BRIDGE } from './land.js';
 
-const NAME = { school: 'SCHOOL', market: 'SUPERMARKET', pizza: 'PIZZA SHOP', acc: 'ACCESSORIES', salon: 'SALON & SPA', cafe: 'CAFE', furn: 'FURNITURE', trade: 'TRADING POST', hood: 'NEIGHBORHOOD' };
-const WHAT = { school: 'School & Nursery', market: 'Supermarket', pizza: 'Pizza Shop', acc: 'Accessory Shop', salon: 'Salon & Spa', cafe: 'Cafe', furn: 'House & Furniture', trade: 'Trading Post', hood: 'Neighborhood' };
+const NAME = { school: 'SCHOOL', market: 'SUPERMARKET', pizza: 'PIZZA SHOP', acc: 'ACCESSORIES', salon: 'SALON & SPA', cafe: 'CAFE', furn: 'FURNITURE', arena: 'ARENA', weapon: 'WEAPON STORE', trade: 'TRADING POST', hood: 'NEIGHBORHOOD' };
+const WHAT = { school: 'School & Nursery', market: 'Supermarket', pizza: 'Pizza Shop', acc: 'Accessory Shop', salon: 'Salon & Spa', cafe: 'Cafe', furn: 'House & Furniture', arena: 'Arena', weapon: 'Weapon Store', trade: 'Trading Post', hood: 'Neighborhood' };
 const DARK = '#2a1d14';
 
 // where each path leaves the square, and which way it goes there
@@ -31,8 +31,8 @@ export function townSigns({ to, colliders, spots, avoid = [] }) {
   const face = s => canvasTex(540, 550, (c, w, h) => {
     const d = [-n[0] * s, -n[1] * s], r = [-d[1], d[0]]; c.fillStyle = '#efe2c4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7a5a38'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#3a2718'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '40px Marcellus, Georgia, serif'; c.fillText('Which way?', 34, 44);
     list.forEach((m, i) => {
-      const y = 98 + i * 49, v = [m.to[0] - bx, m.to[1] - bz], a = Math.atan2(v[0] * r[0] + v[1] * r[1], v[0] * d[0] + v[1] * d[1]); c.save(); c.translate(54, y); c.fillStyle = m.color; c.beginPath(); c.arc(0, 0, 21, 0, 7); c.fill(); c.rotate(a); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -15); c.lineTo(11, 0); c.lineTo(4, 0); c.lineTo(4, 14); c.lineTo(-4, 14); c.lineTo(-4, 0); c.lineTo(-11, 0); c.fill(); c.restore();
-      c.fillStyle = '#3a2718'; c.font = '34px Marcellus, Georgia, serif'; c.fillText(WHAT[m.id], 92, y + 1);
+      const y = 90 + i * 42, v = [m.to[0] - bx, m.to[1] - bz], a = Math.atan2(v[0] * r[0] + v[1] * r[1], v[0] * d[0] + v[1] * d[1]); c.save(); c.translate(54, y); c.fillStyle = m.color; c.beginPath(); c.arc(0, 0, 18.5, 0, 7); c.fill(); c.rotate(a); c.scale(0.86, 0.86); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -15); c.lineTo(11, 0); c.lineTo(4, 0); c.lineTo(4, 14); c.lineTo(-4, 14); c.lineTo(-4, 0); c.lineTo(-11, 0); c.fill(); c.restore();
+      c.fillStyle = '#3a2718'; c.font = '31px Marcellus, Georgia, serif'; c.fillText(WHAT[m.id], 92, y + 1);
     });
   });
   const g = grp(...[-1, 1].map(s => grp(cyl(0.09, 0.11, 3.5, M.wood('#4a3424'), s * (W / 2 + 0.1), 1.75, 0, 12), ball(0.14, M.brass(), s * (W / 2 + 0.1), 3.56, 0), cyl(0.28, 0.34, 0.14, M.stone('#a89c88'), s * (W / 2 + 0.1), 0.07, 0, 18))), box(W + 0.1, H + 0.1, 0.1, M.plank('#6b4a30', 1), 0, 1.95, 0, 0.02), box(W + 0.7, 0.12, 0.5, M.wood('#5a3f2a'), 0, 3.42, 0, 0.02));

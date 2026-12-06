@@ -2,6 +2,7 @@
 import T from './three.js';
 import { SPECIES, PATTERNS, STYLES, WEAR, SLOTS } from './data.js';
 import { BREEDS, breedsOf } from './breeds.js';
+import { MYSTERY, isMystery } from './skins.js';
 import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, rot, sc, ring, mat, glow, damp, dispose, canvasTex, rng } from './build.js';
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
@@ -32,7 +33,7 @@ export function cleanPet(d) {
     ...(Array.isArray(d.au) ? { au: [0, 1, 2].map(i => Math.max(0, Math.min(4, Math.round(+d.au[i] || 0)))) } : {}),
     look: {
       fur: hex(l.fur, base.fur), belly: hex(l.belly, base.belly), accent: hex(l.accent, base.accent), eyes: hex(l.eyes, base.eyes),
-      pattern: Object.hasOwn(PATTERNS, l.pattern) ? l.pattern : 'none', style: Object.hasOwn(STYLES, l.style) ? l.style : 'none',
+      pattern: Object.hasOwn(PATTERNS, l.pattern) ? l.pattern : 'none', style: Object.hasOwn(STYLES, l.style) ? l.style : 'none', ...(isMystery(l.skin) && +d.stage >= 7 ? { skin: l.skin } : {}),
     },
   };
 }
@@ -88,6 +89,38 @@ Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }), XWEAR); Object.a
 
 // ---- fur shader ----------------------------------------------------------------------
 const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3, zebra: 7, cheetah: 4, giraffe: 5, snowleopard: 6 };
+// mystery skins: what color the fur is, and the light it gives off (the numbers are MYSTERY[…].n in skins.js)
+const SKIN_FX = `
+  float twinkle(vec3 p, float k, float rare) { vec3 q = p * k; float h = h31(floor(q)); return step(rare, h) * smoothstep(.36, .05, length(fract(q) - .5)) * (1. + sin(uTime * 2.6 + h * 300.)); }
+  vec3 flow(vec3 p) { return .5 + .5 * cos(6.283 * (p.y * 1.1 + p.z * .5 + vn(p * 3.4) * .8 - uTime * .05 + vec3(.5, .12, .72))); }
+  vec3 skinColor(vec3 fc, vec3 p, vec3 hq, float be) {
+    float a = vn(p * 3.4), b = vn(p * 8. + 3.), l = clamp(dot(fc, vec3(.3, .6, .1)) * 1.4, 0., 1.);
+    if (uSkin == 1) { float s = sin((p.y * 1.3 + p.z) * 15. + a * 7.); vec3 c = mix(vec3(.95, .34, .56), vec3(.32, .84, .66), smoothstep(-.25, .25, s)); return mix(c, vec3(1., .93, .95), max(be * .8, smoothstep(.16, .02, abs(abs(s) - .3)) * .9)); }
+    if (uSkin == 2) { vec3 q = p * 9., i = floor(q), f = fract(q) - .5 - (h33(i) - .5) * .4; float an = atan(f.y, f.z), pt = smoothstep(.03, -.03, length(f) - .34 * (.5 + .5 * abs(cos(an * 2.5)))) * step(.5, h31(i)); return mix(mix(vec3(.86, .32, .48), vec3(.98, .7, .78), max(be, a)), vec3(1., .93, .95), pt * (1. - be * .7)); }
+    if (uSkin == 3) { float w = vn(p * vec3(5., 7., 5.) + vec3(0., uTime * .25, uTime * .15)); return mix(vec3(.004, .06, .19), vec3(.03, .42, .62), smoothstep(.2, .85, w + be * .4 - .12)); }
+    if (uSkin == 4) { float w = abs(vn(p * 6.) - vn(p * 6. + 13.)); return mix(vec3(.1, .36, .78), vec3(.7, .88, 1.), clamp(smoothstep(.0, .35, w) * .75 + be * .3, 0., 1.)); }
+    if (uSkin == 5) return mix(vec3(.016, .011, .011), vec3(.07, .035, .028), b);
+    if (uSkin == 6) return mix(vec3(.018, .024, .065), vec3(.1, .13, .26), smoothstep(.3, .75, a * .6 + b * .4) + be * .2);
+    if (uSkin == 7) return mix(vec3(.008, .035, .075), mix(flow(p), vec3(.03, .8, .45), .35) * .6, smoothstep(.2, .8, vn(p * vec3(3., 1.2, 3.) + vec3(uTime * .1, 0., 0.))));
+    if (uSkin == 8) return mix(vec3(.12, .15, .28), vec3(.56, .62, .82), smoothstep(.2, .8, a * .6 + l * .5 + be * .2));
+    if (uSkin == 9) return mix(vec3(.012, .009, .05), mix(vec3(.3, .03, .4), vec3(.02, .16, .5), vn(p * 2.4 + 7.)), smoothstep(.35, .85, a * .75 + b * .35));
+    if (uSkin == 10) return mix(vec3(.2, .065, .001), vec3(.8, .36, .02), clamp(.2 + a * .6 + l * .4, 0., 1.));
+    if (uSkin == 11) return mix(vec3(.004, .003, .007), vec3(.035, .016, .06), a);
+    return mix(.62 + .38 * cos(6.283 * (vn(p * 2.2) * 1.6 + p.y * .5 + vec3(0., .33, .67))), vec3(.95), .35);
+  }
+  vec3 skinGlow(vec3 p, float be, float fr, vec3 n) {
+    if (uSkin == 3) { float c = abs(vn(p * 7. + vec3(uTime * .5, 0., uTime * .3)) - vn(p * 7. + vec3(9., uTime * .4, 3.))); return vec3(.1, .7, .9) * smoothstep(.09, .0, c) * .7 + vec3(0., .25, .4) * fr * .6; }
+    if (uSkin == 4) return vec3(.7, .9, 1.) * (twinkle(p, 34., .93) * 1.1 + fr * .35);
+    if (uSkin == 5) { float k = smoothstep(.1, .0, abs(vn(p * 6.5) - vn(p * 6.5 + 17.))); return mix(vec3(1., .12, .01), vec3(1., .6, .1), k) * k * k * (1.6 + .9 * sin(uTime * 1.7 + p.y * 6. + p.z * 3.)) + vec3(.5, .06, 0.) * fr * .4; }
+    if (uSkin == 6) { float t = floor(uTime * 5.), fl = step(.6, h31(vec3(t, 3., 7.))); return vec3(1., .86, .25) * smoothstep(.04, .0, abs(vn(p * 5. + vec3(t * 1.7, 0., t)) - .5)) * (.25 + 2.2 * fl) + vec3(.1, .15, .45) * fr; }
+    if (uSkin == 7) return flow(p) * vec3(.5, 1., .9) * smoothstep(.35, .85, vn(p * vec3(3., 1.2, 3.) + vec3(uTime * .1, 0., 0.))) * .55 + vec3(.1, .7, .5) * fr * .5;
+    if (uSkin == 8) return vec3(.45, .55, .95) * fr + vec3(.07, .09, .16) * (.6 + .4 * sin(uTime * .9));
+    if (uSkin == 9) return vec3(.85, .8, 1.) * (twinkle(p, 30., .9) * 1.5 + twinkle(p + 5., 62., .93) * .8) + vec3(.35, .1, .7) * fr * .7;
+    if (uSkin == 10) return vec3(1., .68, .18) * (pow(max(0., sin(dot(n, vec3(4., 7., 3.)) + p.y * 3. + uTime * .6)), 8.) * .3 + fr * .2) + vec3(1., .9, .6) * twinkle(p, 36., .965) * 1.2;
+    if (uSkin == 11) return vec3(.4, .1, 1.) * (fr * 1.1 + smoothstep(.04, .0, abs(vn(p * 4. + vec3(0., -uTime * .3, 0.)) - .5)) * .16);
+    if (uSkin == 12) return (.5 + .5 * cos(6.283 * (fr * 1.2 + p.y * .6 + uTime * .06 + vec3(0., .33, .67)))) * (fr * .75 + .05) + vec3(1.) * twinkle(p, 34., .96) * .7;
+    return vec3(1., .5, .7) * fr * .25;
+  }`;
 function furMaterial(u, kind) {
   const scales = kind === 'scales', hide = kind === 'hide', bare = scales || hide, m = new T.MeshStandardMaterial({ roughness: bare ? 0.5 : 0.82, envMapIntensity: 0.9 }); m.alphaToCoverage = false;
   m.onBeforeCompile = s => {
@@ -108,7 +141,8 @@ function furMaterial(u, kind) {
       vec3 transformed = position + (normal * aS * (1. - .18 * aS) + (comb * 1.15 + sway + clump - normal * dot(clump, normal)) * aS * aS) * ln;
       vR = position; vM = aM; vQ = aN; vS = aS;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec3 uFur, uBelly, uAcc, uPink, uEyeR, uHead, uSunCol; uniform float uDens, uLen, uMud, uWetFur, uTime, uH, uLeg, uTip, uGal, uMarkK, uRad, uWool, uBurn; uniform vec3 uMarkC, uGalC; uniform vec4 uSh; uniform int uPat, uStyle, uMark, uCoat; varying vec3 vR; varying vec4 vM; varying vec3 vQ; varying float vS; ${NOISE}
+      uniform vec3 uFur, uBelly, uAcc, uPink, uEyeR, uHead, uSunCol; uniform float uDens, uLen, uMud, uWetFur, uTime, uH, uLeg, uTip, uGal, uMarkK, uRad, uWool, uBurn; uniform vec3 uMarkC, uGalC; uniform vec4 uSh; uniform int uPat, uStyle, uMark, uCoat, uSkin; varying vec3 vR; varying vec4 vM; varying vec3 vQ; varying float vS; ${NOISE}
+      ${SKIN_FX}
       float markF(vec3 p, vec3 hq, float be) {
         float m = 0.;
         if (uMark == 1) m = smoothstep(.055, .0, abs(vn(p * 4.4) + .5 * vn(p * 9.5) - .74));
@@ -148,6 +182,7 @@ function furMaterial(u, kind) {
       fc *= 1. - uWetFur * .42;
       if (uRad > 0.) { vec3 ir = .72 + .42 * cos(6.283 * (vn(vR * 2.1 + hq * .1) + vec3(0., .33, .67))); fc = mix(fc, fc * ir * 1.35 + ir * .06, .62); }
       if (uGal > 0.) { float gk = uGal * smoothstep(.15, .75, vR.y / (uLeg * 1.7) + vn(vR * 4.) * .3 - vM.x * .5); fc = mix(fc, uGalC * (.18 + .5 * vn(vR * 3.2)) + vec3(.02, .02, .06), gk * .85); }
+      if (uSkin > 0) fc = mix(fc, skinColor(fc, vR, hq, vM.x), .94 - vQ.x * .6);
       ${hide ? 'fc *= (.72 + .46 * wr) * (1. - crk * .32);' : scales ? 'fc *= mix(1.12, .55, smoothstep(.3, .62, sedge)) * (.8 + .4 * hs);' : 'fc *= mix(mix(.92, .46, smoothstep(.06, .6, vM.w)), 1.08, pow(vS, .65)) * (.8 + .4 * hs) * (.9 + .2 * vn(vR * 260.));'}
       diffuseColor.rgb = fc;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, uWetFur * .8); ${hide ? 'roughnessFactor = .72 + crk * .2;' : scales ? 'roughnessFactor = mix(.32, .7, smoothstep(.3, .6, sedge));' : ''}`)
@@ -155,6 +190,7 @@ function furMaterial(u, kind) {
       { float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); outgoingLight += fc * uSunCol * fr * ${bare ? '.25' : '(.25 + .75 * vS)'} * .9; }
       if (uTip > 0.) outgoingLight += uMarkC * vQ.y * pow(max(vS, ${bare ? '.6' : '0.'}), 3.) * uTip;
       if (uGal > 0. || uRad > 0.) { vec3 sp2 = vR * 30.; float sh2 = h31(floor(sp2)); float tw = step(.95, sh2) * smoothstep(.32, .05, length(fract(sp2) - .5)); outgoingLight += mix(uMarkC, vec3(1.), .55) * tw * (1.2 + sin(uTime * 2.4 + sh2 * 300.)) * max(uGal, uRad * .8) * 1.5; }
+      if (uSkin > 0) outgoingLight += skinGlow(vR, vM.x, pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.2), normal) * ${bare ? '.9' : '(.3 + .8 * vS)'};
       if (uMark > 0) { float mk = markF(vR, hq, vM.x); outgoingLight += uMarkC * mk * uMarkK * (.72 + .28 * sin(uTime * 2.3 + vR.z * 6. + vR.y * 4.)) * ${bare ? '1.' : '(.45 + .7 * vS)'}; }
       outgoingLight = mix(outgoingLight, uMarkC * 2.2 + 1.2, uBurn);
       #include <opaque_fragment>`);
@@ -232,7 +268,7 @@ export class Pet {
     bob.updateMatrixWorld(true); this.skel = new T.Skeleton(list, A.B.map(q => new T.Matrix4().makeTranslation(-q.p[0], -q.p[1], -q.p[2])));
     const bare = S.skin !== 'fur', scales = S.skin === 'scales', clothOn = !!CLOTHES[W.body] && !A.bird, cl = new T.Vector4(A.hz + (W.body === 'tutu' ? A.BL * 0.3 : A.BL * 0.12), A.cz + A.cr * 0.62, A.leg * 0.72, clothOn ? 1 : 0), auC = auraColor(evo, st), furL = A.fur * (st === 6 ? 1.15 : 1);
     const eR = b.eyes[1].p; this.u = { uFur: { value: C(Lk.fur) }, uBelly: { value: C(Lk.belly) }, uAcc: { value: C(Lk.accent) }, uPink: { value: C(scales ? Lk.belly : S.skin === 'hide' ? '#b08a84' : '#d8b0a4') }, uLen: { value: furL }, uTime: U.time, uMove: { value: 0 }, uCloth: { value: cl }, uStyle: { value: W.head && !OPEN_HAT.has(W.head) ? 0 : STY[Lk.style] || 0 }, uHead: { value: new T.Vector3(...A.hd) }, uH: { value: A.H }, uDens: { value: (this.lod ? 120 : 185) * (A.hd[1] > 1.3 ? 0.85 : 1) }, uMud: { value: 0 }, uWetFur: { value: 0 }, uLeg: { value: A.leg }, uPat: { value: PAT[Lk.pattern] || 0 }, uEyeR: { value: new T.Vector3((eR[0] - A.hd[0]) / A.H, (eR[1] - A.hd[1]) / A.H, (eR[2] - A.hd[2]) / A.H) }, uSunCol: U.sunCol,
-      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
+      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSkin: { value: st >= 7 && isMystery(Lk.skin) ? MYSTERY[Lk.skin].n : 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
     const layers = bare ? 1 : this.lod ? 10 : phone ? 14 : 26, fm = furMaterial(this.u, S.skin), fur = new T.SkinnedMesh(furGeo(b, layers), fm), bind = m => { m.bind(this.skel, new T.Matrix4()); m.frustumCulled = false; m.raycast = () => {}; bob.add(m); return m; };
     fur.receiveShadow = true; bind(fur); this.fur = fur;
     const sh = new T.SkinnedMesh(b.g, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; bind(sh);

@@ -1,6 +1,20 @@
 {
   "updates": [
     {
+      "v": 5,
+      "date": "December 6, 2026",
+      "title": "The Arena, the Weapon Store and Evo skins",
+      "notes": [
+        "There is an Arena! Battle the eight challengers, or battle other players. You can win trophies and coins.",
+        "The new Weapon Store sells weapons and shields for your battles.",
+        "Evo pets have skins. Every breed has its own colors, and there are 12 mystery skins that glow or move. Every Evo pet gets one mystery skin for free.",
+        "Evolving is harder. It takes more growth and coins, and higher levels also need tricks and good care. Your pets keep the levels they have.",
+        "New controls: W walks forward, S back, A left and D right. Hold Shift to run.",
+        "In trades, every pet shows its level, and a pet from the townsfolk is never the same level as the one you give. You can also ask for a pet of at least a certain level.",
+        "Christmas ends after January 6. You keep everything you have, and the winter clothes stay in the Accessory Shop."
+      ]
+    },
+    {
       "v": 4,
       "date": "December 4, 2026",
       "title": "Christmas in EvoPets:World",

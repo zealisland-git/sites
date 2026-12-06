@@ -1,7 +1,7 @@
 // Everything you can buy, wear, eat, hatch or become in EvoPets:World.
 import { XMAS } from './winter.js';
-// win: sold only in the holidays (what you own keeps working). prize: never sold
-export const inShop = x => !x.prize && (!x.win || XMAS);
+// win: sold only in the holidays (what you own keeps working), but winter clothes stay in the shops (only accessories have `rar`). prize: never sold
+export const inShop = x => !x.prize && (!x.win || XMAS || !!x.rar);
 
 // The seven levels every pet grows through. Each animal has its own name for the first six; the last is always Evo.
 export const LEVELS = ['Baby', 'Child', 'Pre-teen', 'Teenager', 'Adult', 'Senior', 'Evo'];
@@ -9,12 +9,13 @@ export const LEVELS = ['Baby', 'Child', 'Pre-teen', 'Teenager', 'Adult', 'Senior
 export const LEVEL_COLORS = ['#b4aea6', '#7fcf6a', '#5fb4f2', '#c08af0', '#f5a04a', '#f0695c', '#ffd24a'];
 export const STAGES = [
   { xp: 0, coins: 0 },
-  { xp: 35,  coins: 50,   line: 'A soft glow wakes up around your pet' },
-  { xp: 90,  coins: 130,  line: 'Glowing marks spread across the coat' },
-  { xp: 180, coins: 320,  line: 'A first special feature appears' },
-  { xp: 300, coins: 650,  line: 'Fully grown, with a strong aura' },
-  { xp: 460, coins: 1200, line: 'A grand elder with a blazing aura' },
-  { xp: 700, coins: 2400, line: 'Huge, wrapped in white light, with a power' },
+  // tricks: how many it must know · care: the lowest any of its needs may be, in percent
+  { xp: 60,   coins: 80,   line: 'A soft glow wakes up around your pet' },
+  { xp: 170,  coins: 240,  line: 'Glowing marks spread across the coat' },
+  { xp: 360,  coins: 600,  tricks: 1, line: 'A first special feature appears' },
+  { xp: 650,  coins: 1300, tricks: 2, line: 'Fully grown, with a strong aura' },
+  { xp: 1100, coins: 2600, tricks: 3, care: 60, line: 'A grand elder with a blazing aura' },
+  { xp: 1900, coins: 5500, tricks: 5, care: 75, line: 'Huge, wrapped in white light, with a power' },
 ];
 export const RARITY = {
   common:    { name: 'Common',    color: '#c9c1b4', bonus: 0 },
@@ -613,6 +614,8 @@ export const PLACES = {
   salon:   { name: 'Salon & Spa',      short: 'Spa', ang: -139, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
   cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 180,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
   furn:    { name: 'House & Furniture', short: 'Furniture', ang: 135,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
+  arena:   { name: 'Arena',            short: 'Arena',     ang: -11, dist: 44, color: '#b8402f', keeper: ['rhino', { neck: 'bandana' }], hello: 'Two pets, one ring. Who dares?' },
+  weapon:  { name: 'Weapon Store',     short: 'Weapons',   ang: 40, dist: 44, color: '#5f7086', keeper: ['badger', { neck: 'bandana' }], hello: 'Everything here is soft at the ends. Mostly.' },
   hatchery: { name: 'Hatchery',        short: 'Hatchery',  inside: 'school', color: '#a98bff', keeper: ['turtle', { face: 'glasses' }], hello: 'Every egg is warm and waiting. Choose one.' },
   trade:   { name: 'Trading Post',     short: 'Trading',   at: [-27, -12.5], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
   home:    { name: 'Home',             short: 'Home',      hood: 1, color: '#4f86c6' },
@@ -670,6 +673,14 @@ export const BUILDS = {
     kitchen: { name: 'Kitchen',        color: '#d98a2b', line: 'The big oven. Build your own pizza here.' },
     pantry:  { name: 'Topping pantry', color: '#6f9a4a', line: 'Every topping, and a clue to your pet’s favorite.' },
   },
+  arena: {
+    hall: { name: 'Lobby',       color: '#b8402f', line: 'Pick who you want to battle.' },
+    ring: { name: 'Battle ring', color: '#d09a2a', line: 'The sand, the crowd and the bell.' },
+  },
+  weapon: {
+    hall:   { name: 'Weapon hall', color: '#5f7086', line: 'Swords, bows, staffs and one really good stick.' },
+    shield: { name: 'Shield room', color: '#4f86c6', line: 'Shields, fresh from the forge.' },
+  },
 };
 // ---- goals that lead a new player through the town --------------------------
 export const GOALS = [
@@ -694,12 +705,15 @@ export const GOALS = [
   { t: 'Own 3 pieces of furniture',         s: 'furn',    n: 3, r: 40 },
   { t: 'Reach skill level 3 at School',     s: 'skill',   n: 3, r: 50 },
   { t: 'Work 5 shifts at any job',          s: 'jobs',    n: 5, r: 100 },
+  { t: 'Buy something at the Weapon Store', s: 'arms',    n: 1, r: 60 },
+  { t: 'Win a battle in the Arena',         s: 'wins',    n: 1, r: 100 },
   { t: 'Evolve a pet to Teenager',          s: 'stage',   n: 4, r: 150 },
   { t: 'Collect 5 kinds of animal',         s: 'kinds',   n: 5, r: 200 },
   { t: 'Evolve a pet to Adult',             s: 'stage',   n: 5, r: 300 },
   { t: 'Own the Cottage or better',         s: 'home',    n: 3, r: 250 },
   { t: 'Evolve a pet to Senior',            s: 'stage',   n: 6, r: 500 },
   { t: 'Evolve a pet to Evo',               s: 'stage',   n: 7, r: 1000 },
+  { t: 'Open a mystery skin on an Evo',     s: 'mystery', n: 1, r: 200 },
   { t: 'Use an Evo power',                  s: 'powers',  n: 1, r: 200 },
   { t: 'Collect 12 kinds of animal',        s: 'kinds',   n: 12, r: 600 },
   { t: 'Own the Castle or better',          s: 'home',    n: 8, r: 1000 },

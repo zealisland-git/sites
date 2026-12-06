@@ -13,8 +13,10 @@ import { BRIDGE, HOOD } from './land.js';
 import { sfx } from './audio.js';
 import { esc } from './thumbs.js';
 import { XMAS } from './winter.js';
+import { WEAPONS, SHIELDS, LADDER } from './battle.js';
+import { MYSTERY } from './skins.js';
 
-export const COVERS = 4;
+export const COVERS = 5;
 const $ = s => document.querySelector(s), num = o => Object.keys(o).length, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), low = s => s[0].toLowerCase() + s.slice(1);
 const town = async (x, z, yaw = 0) => { if (app.place !== app.town) await app.goTo('town'); const p = app.pet.root.position; p.set(x, 0, z); app.town.collide(p); app.target = null; app.path = null; app.pet.face(yaw + Math.PI); app.view.yaw = app.view.cy = yaw; app.snapView(); }, at = id => async () => { const s = app.town.spots[id]; if (s) await town(s.door.x + Math.sin(s.yaw) * 2, s.door.z + Math.cos(s.yaw) * 2, s.owner ? s.yaw : 0); }, inside = (k, room) => async () => { await app.goTo(k, room); };
 const T = (id, t, x, o = {}) => ({ id, t, x, ...o }), tab = (id, name, t, x, o) => T(id, t, x, { tab: name, ...o });
@@ -24,7 +26,7 @@ let more = []; // from updates.json, when it is ahead of this file
 export const chapters = () => [
   ['basics', 'First steps', [
     T('hello', 'Welcome to EvoPets:World!', `This is ${esc(pet().name)}. Look after your pet, earn coins, and raise it all the way to Evo. Use Next and Back, or stop whenever you like.`, { close: 1 }),
-    T('walk', 'Walk around', `${M()} the ground and your pet walks there. The arrow keys work too. Try it now.`, { close: 1, base: () => app.pet.root.position.clone(), done: b => app.pet.root.position.distanceTo(b) > 2.5, go: () => (app.place.walk ? null : app.goTo('town')) }),
+    T('walk2', 'Walk around', 'ontouchstart' in window && !matchMedia('(pointer: fine)').matches ? 'Tap the ground and your pet walks there. Try it now.' : 'Press <b>W</b> to walk forward, <b>S</b> back, <b>A</b> left and <b>D</b> right. Hold <b>Shift</b> as well to run. You can also click the ground. Try it now.', { close: 1, base: () => app.pet.root.position.clone(), done: b => app.pet.root.position.distanceTo(b) > 2.5, go: () => (app.place.walk ? null : app.goTo('town')) }),
     T('look', 'Look around', 'Drag across the screen to look around, and scroll or pinch to zoom. Try it now. The Reset view button puts it back.', { close: 1, base: () => [app.view.yaw, app.view.zoom, app.view.pitch], done: b => Math.abs(app.view.yaw - b[0]) > 0.4 || Math.abs(app.view.zoom - b[1]) > 0.12 || Math.abs(app.view.pitch - b[2]) > 0.2 }),
     T('needs', 'Needs', 'Your pet gets hungry, mucky and sleepy. Open Needs.', { close: 1, at: '#tabs [data-do="tab:needs"]', done: () => app.menu === 'needs' }),
     tab('needs2', 'needs', 'Fill them up', 'Fill a need to earn coins. The lower it was, the more you earn.', { at: '#pBody .need' }),
@@ -65,9 +67,16 @@ export const chapters = () => [
   ]],
   ['grow', 'Growing up and powers', [
     tab('levels:' + LEVELS.length, 'evolve', 'Levels', `Pets grow through ${LEVELS.length} levels: ${LEVELS.map((l, i) => app.lvPill ? app.lvPill(i + 1) : l).join(' ')}. Each has its own color, which everyone sees on name tags.`, { at: '.evoline' }),
-    tab('evolve', 'evolve', 'Evolving', 'Collect growth and coins, then evolve here. At Evo, your pet becomes a big mystery breed.'),
+    tab('evolve2', 'evolve', 'Evolving', 'Evolving takes growth and coins. From Pre-teen on, your pet also has to know tricks, and for the last two levels every need has to be well filled. This page shows what is missing.'),
+    tab('skins:' + num(MYSTERY), 'evolve', 'Evo skins', `At Evo, your pet becomes a big mystery breed, and every breed has its own skins in its own colors. There are also ${num(MYSTERY)} mystery skins that glow or move. Your first one is free.`, { at: '#skins' }),
     T('power', 'Powers', 'Every Evo pet has a power. Use the Power button, or press Q. Evo pets in your team have their own buttons on the right, so they can use their powers without leading.', { close: 1 }),
     T('tricks:' + Object.keys(TRICKS).join(), 'Tricks', `Teach ${num(TRICKS)} tricks in the trick hall: ${list(Object.values(TRICKS).map(t => low(t.name)))}. They make the aura sparkle.`, { go: inside('school', 'tricks') }),
+  ]],
+  ['battle', 'The Arena', [
+    T('arena', 'Battles', 'Pets battle here for trophies and coins. Nobody gets hurt: a pet that loses just sits down, dizzy.', { go: inside('arena') }),
+    tab('arena2', 'shop', 'How to battle', 'Attack beats Trick, Trick beats Block, and Block beats Attack. Tap when the marker is in the gold to hit harder. Three stars make a Power move.', { go: inside('arena'), at: '.rules' }),
+    tab('arena3:' + LADDER.length, 'shop', 'Who to battle', `There are ${LADDER.length} challengers, each better than the last. You can also find another player, or use Battle when you meet one in town. They can say no, and so can you.`, { go: inside('arena'), at: '[data-do=duelFind], .foe' }),
+    T('arms:' + num(WEAPONS) + ':' + num(SHIELDS), 'The Weapon Store', `It sells ${num(WEAPONS)} weapons and ${num(SHIELDS)} shields. Weapons make your hits stronger, and shields make theirs weaker.`, { go: inside('weapon') }),
   ]],
   ['style', 'Style and the spa', [
     T('wear:' + num(WEAR), 'Accessories', `The Accessory Shop has ${num(WEAR)} things to wear. The rare stands in front change every 10 minutes.`, { go: inside('acc') }),
@@ -84,6 +93,7 @@ export const chapters = () => [
   ]],
   ['trade', 'Trading', [
     tab('tr1', 'trade', 'The Trading Post', 'Townsfolk have new swaps every day. Players’ offers are under Players.', { set: ui => { ui.tr = 'npc'; } }),
+    tab('tr5', 'trade', 'Pet levels', 'Every pet in a trade shows its level, so you know what you get. A pet from the townsfolk has a different level from the one you give. When you ask for a pet in your own offer, you can choose the lowest level you want.', { set: ui => { ui.tr = 'npc'; }, at: '.swap2' }),
     tab('tr2', 'trade', 'Make an offer', 'Put up to six things on each side: pets, accessories, food, furniture, and any number of coins you type in.', { set: ui => { ui.tr = 'new'; ui.offer = null; }, at: '.basket' }),
     tab('tr3', 'trade', 'Who sees it', 'Townsfolk and other players both see your offer. They can take it, comment on it, or suggest something else. You say yes or no under My offers.', { set: ui => { ui.tr = 'mine'; } }),
     tab('tr4', 'trade', 'Other players’ offers', 'Not quite what you want? Use Another idea to offer something else, or leave a comment.', { set: ui => { ui.tr = 'players'; } }),
