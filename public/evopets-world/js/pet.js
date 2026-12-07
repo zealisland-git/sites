@@ -2,12 +2,14 @@
 import T from './three.js';
 import { SPECIES, PATTERNS, STYLES, WEAR, SLOTS } from './data.js';
 import { BREEDS, breedsOf } from './breeds.js';
-import { MYSTERY, isMystery } from './skins.js';
+import { skinNo } from './skins.js';
+import { ART_GLSL } from './furart.js';
 import { ball, cyl, cone, tor, cap, box, tube, star, heart, crescent, grp, at, rot, sc, ring, mat, glow, damp, dispose, canvasTex, rng } from './build.js';
 import { U, NOISE, surf, mute, phone } from './gfx.js';
 import { body, furGeo, surfacePoint, project, sdf, tall, SP } from './anatomy.js';
 import { moreWear, dyeModel } from './wearables.js';
 import { XWEAR, XCLOTHES } from './holiday.js';
+import { vipWear, VCLOTHES } from './vipitems.js';
 import { rig, step as gaitStep, style as gaitStyle } from './gait.js';
 import { buildEvo, buildAura, naturalHorns, crystal, horn, motes, softTex, MARK, MARK_K, LIGHT_K, auraColor, furAura } from './evo.js';
 
@@ -33,7 +35,7 @@ export function cleanPet(d) {
     ...(Array.isArray(d.au) ? { au: [0, 1, 2].map(i => Math.max(0, Math.min(4, Math.round(+d.au[i] || 0)))) } : {}),
     look: {
       fur: hex(l.fur, base.fur), belly: hex(l.belly, base.belly), accent: hex(l.accent, base.accent), eyes: hex(l.eyes, base.eyes),
-      pattern: Object.hasOwn(PATTERNS, l.pattern) ? l.pattern : 'none', style: Object.hasOwn(STYLES, l.style) ? l.style : 'none', ...(isMystery(l.skin) && +d.stage >= 7 ? { skin: l.skin } : {}),
+      pattern: Object.hasOwn(PATTERNS, l.pattern) ? l.pattern : 'none', style: Object.hasOwn(STYLES, l.style) ? l.style : 'none', ...(+d.stage >= 7 && skinNo(species, l.skin) ? { skin: l.skin } : {}),
     },
   };
 }
@@ -85,11 +87,11 @@ function featherWing(s, c1, c2, k, glowC) {
   for (const [num, L, z, c] of rows) for (let i = 0; i < num; i++) { const t = i / (num - 1), x = 0.02 + t * 0.76, y = 0.14 + Math.sin(0.25 + t * 2.1) * 0.25; E.set(0.1, 0, -s * (2.75 - t * 1.15) + (R() - 0.5) * 0.06); Q.setFromEuler(E); M.compose(new T.Vector3(s * x, y, z), Q, new T.Vector3(L * 0.95, L * (0.72 + t * 0.5), L)); m.setMatrixAt(j, M); m.setColorAt(j++, col.set(c).multiplyScalar(0.85 + R() * 0.3)); }
   m.castShadow = m.receiveShadow = true; const arm = tube([[0, 0.1, 0.05], [s * 0.2, 0.3, 0.06], [s * 0.48, 0.4, 0.05], [s * 0.8, 0.28, 0.03]], 0.022, surf('fabric', c1, { scale: 4 }), 'arm' + s + c1); const g = grp(m, arm); g.scale.setScalar(k); return g;
 }
-Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }), XWEAR); Object.assign(CLOTHES, XCLOTHES);
+Object.assign(WEAR_MODEL, moreWear({ petalWing, featherWing }), XWEAR, vipWear({ featherWing })); Object.assign(CLOTHES, XCLOTHES, VCLOTHES);
 
 // ---- fur shader ----------------------------------------------------------------------
 const PAT = { none: 0, patch: 1, spots: 2, stripes: 3, socks: 4, mask: 5 }, STY = { none: 0, poof: 1, swoop: 2, mohawk: 3, curls: 4 }, COATS = { tiger: 1, calf: 2, deer: 3, zebra: 7, cheetah: 4, giraffe: 5, snowleopard: 6 };
-// mystery skins: what color the fur is, and the light it gives off (the numbers are MYSTERY[…].n in skins.js)
+// the first mystery skins: what color the fur is, and the light it gives off (the numbers are MYSTERY[…].n in skins.js). Newer drawings are in furart.js
 const SKIN_FX = `
   float twinkle(vec3 p, float k, float rare) { vec3 q = p * k; float h = h31(floor(q)); return step(rare, h) * smoothstep(.36, .05, length(fract(q) - .5)) * (1. + sin(uTime * 2.6 + h * 300.)); }
   vec3 flow(vec3 p) { return .5 + .5 * cos(6.283 * (p.y * 1.1 + p.z * .5 + vn(p * 3.4) * .8 - uTime * .05 + vec3(.5, .12, .72))); }
@@ -142,7 +144,7 @@ function furMaterial(u, kind) {
       vR = position; vM = aM; vQ = aN; vS = aS;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec3 uFur, uBelly, uAcc, uPink, uEyeR, uHead, uSunCol; uniform float uDens, uLen, uMud, uWetFur, uTime, uH, uLeg, uTip, uGal, uMarkK, uRad, uWool, uBurn; uniform vec3 uMarkC, uGalC; uniform vec4 uSh; uniform int uPat, uStyle, uMark, uCoat, uSkin; varying vec3 vR; varying vec4 vM; varying vec3 vQ; varying float vS; ${NOISE}
-      ${SKIN_FX}
+      ${SKIN_FX}${ART_GLSL}
       float markF(vec3 p, vec3 hq, float be) {
         float m = 0.;
         if (uMark == 1) m = smoothstep(.055, .0, abs(vn(p * 4.4) + .5 * vn(p * 9.5) - .74));
@@ -176,13 +178,13 @@ function furMaterial(u, kind) {
       if (uPat == 4) ac = max(ac, smoothstep(uLeg * .5, uLeg * .4, vR.y + (pn - .7) * .05));
       if (uPat == 5) ac = max(ac, smoothstep(.12, .04, abs(hq.y - .12 + (pn - .7) * .1)) * step(.1, hq.z) * step(length(hq), 1.6));
       if (uStyle > 0) ac = max(ac, vM.z * .8);
-      fc = mix(fc, uAcc, clamp(ac, 0., 1.)); fc = mix(fc, uPink, vQ.x * .85);
+      fc = mix(fc, uAcc, clamp(ac, 0., 1.)); if (uSkin >= 100) fc = mix(coatArt(vR, hq, vM.x), uAcc, vM.y * .9); fc = mix(fc, uPink, vQ.x * .85);
       fc *= .84 + .32 * vn(vR * 5.) * (1. - vQ.x); fc = mix(fc, fc * fc * 1.15, .25 * vn(vR * 13.));
       float md = smoothstep(.62 - uMud * .34, .7 - uMud * .3, vn(vR * 7. + 9.) * .6 + vn(vR * 17.) * .4) * step(.02, uMud); fc = mix(fc, vec3(.11, .075, .045), md * .88);
       fc *= 1. - uWetFur * .42;
       if (uRad > 0.) { vec3 ir = .72 + .42 * cos(6.283 * (vn(vR * 2.1 + hq * .1) + vec3(0., .33, .67))); fc = mix(fc, fc * ir * 1.35 + ir * .06, .62); }
       if (uGal > 0.) { float gk = uGal * smoothstep(.15, .75, vR.y / (uLeg * 1.7) + vn(vR * 4.) * .3 - vM.x * .5); fc = mix(fc, uGalC * (.18 + .5 * vn(vR * 3.2)) + vec3(.02, .02, .06), gk * .85); }
-      if (uSkin > 0) fc = mix(fc, skinColor(fc, vR, hq, vM.x), .94 - vQ.x * .6);
+      if (uSkin > 0 && uSkin < 100) fc = mix(fc, uSkin >= 50 ? mystColor(vR, hq, vM.x) : skinColor(fc, vR, hq, vM.x), .94 - vQ.x * .6);
       ${hide ? 'fc *= (.72 + .46 * wr) * (1. - crk * .32);' : scales ? 'fc *= mix(1.12, .55, smoothstep(.3, .62, sedge)) * (.8 + .4 * hs);' : 'fc *= mix(mix(.92, .46, smoothstep(.06, .6, vM.w)), 1.08, pow(vS, .65)) * (.8 + .4 * hs) * (.9 + .2 * vn(vR * 260.));'}
       diffuseColor.rgb = fc;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, uWetFur * .8); ${hide ? 'roughnessFactor = .72 + crk * .2;' : scales ? 'roughnessFactor = mix(.32, .7, smoothstep(.3, .6, sedge));' : ''}`)
@@ -190,7 +192,7 @@ function furMaterial(u, kind) {
       { float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); outgoingLight += fc * uSunCol * fr * ${bare ? '.25' : '(.25 + .75 * vS)'} * .9; }
       if (uTip > 0.) outgoingLight += uMarkC * vQ.y * pow(max(vS, ${bare ? '.6' : '0.'}), 3.) * uTip;
       if (uGal > 0. || uRad > 0.) { vec3 sp2 = vR * 30.; float sh2 = h31(floor(sp2)); float tw = step(.95, sh2) * smoothstep(.32, .05, length(fract(sp2) - .5)); outgoingLight += mix(uMarkC, vec3(1.), .55) * tw * (1.2 + sin(uTime * 2.4 + sh2 * 300.)) * max(uGal, uRad * .8) * 1.5; }
-      if (uSkin > 0) outgoingLight += skinGlow(vR, vM.x, pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.2), normal) * ${bare ? '.9' : '(.3 + .8 * vS)'};
+      if (uSkin >= 50 && uSkin < 100) outgoingLight += mystGlow(vR, hq, vM.x, pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.2), normal) * ${bare ? '.9' : '(.3 + .8 * vS)'}; else if (uSkin > 0 && uSkin < 50) outgoingLight += skinGlow(vR, vM.x, pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.2), normal) * ${bare ? '.9' : '(.3 + .8 * vS)'};
       if (uMark > 0) { float mk = markF(vR, hq, vM.x); outgoingLight += uMarkC * mk * uMarkK * (.72 + .28 * sin(uTime * 2.3 + vR.z * 6. + vR.y * 4.)) * ${bare ? '1.' : '(.45 + .7 * vS)'}; }
       outgoingLight = mix(outgoingLight, uMarkC * 2.2 + 1.2, uBurn);
       #include <opaque_fragment>`);
@@ -268,7 +270,7 @@ export class Pet {
     bob.updateMatrixWorld(true); this.skel = new T.Skeleton(list, A.B.map(q => new T.Matrix4().makeTranslation(-q.p[0], -q.p[1], -q.p[2])));
     const bare = S.skin !== 'fur', scales = S.skin === 'scales', clothOn = !!CLOTHES[W.body] && !A.bird, cl = new T.Vector4(A.hz + (W.body === 'tutu' ? A.BL * 0.3 : A.BL * 0.12), A.cz + A.cr * 0.62, A.leg * 0.72, clothOn ? 1 : 0), auC = auraColor(evo, st), furL = A.fur * (st === 6 ? 1.15 : 1);
     const eR = b.eyes[1].p; this.u = { uFur: { value: C(Lk.fur) }, uBelly: { value: C(Lk.belly) }, uAcc: { value: C(Lk.accent) }, uPink: { value: C(scales ? Lk.belly : S.skin === 'hide' ? '#b08a84' : '#d8b0a4') }, uLen: { value: furL }, uTime: U.time, uMove: { value: 0 }, uCloth: { value: cl }, uStyle: { value: W.head && !OPEN_HAT.has(W.head) ? 0 : STY[Lk.style] || 0 }, uHead: { value: new T.Vector3(...A.hd) }, uH: { value: A.H }, uDens: { value: (this.lod ? 120 : 185) * (A.hd[1] > 1.3 ? 0.85 : 1) }, uMud: { value: 0 }, uWetFur: { value: 0 }, uLeg: { value: A.leg }, uPat: { value: PAT[Lk.pattern] || 0 }, uEyeR: { value: new T.Vector3((eR[0] - A.hd[0]) / A.H, (eR[1] - A.hd[1]) / A.H, (eR[2] - A.hd[2]) / A.H) }, uSunCol: U.sunCol,
-      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSkin: { value: st >= 7 && isMystery(Lk.skin) ? MYSTERY[Lk.skin].n : 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
+      uRuff: { value: 0 }, uWool: { value: S.wool || 0 }, uTip: { value: 0 }, uGal: { value: 0 }, uGalC: { value: C(evo.aura) }, uMark: { value: st >= 3 && !this.plain ? MARK[evo.mark] || 0 : 0 }, uMarkC: { value: C(evo.aura).lerp(C('#ffffff'), st >= 7 ? 0.3 : 0) }, uMarkK: { value: MARK_K[st - 1] }, uRad: { value: d.rad ? 1 : 0 }, uBurn: { value: 0 }, uSkin: { value: st >= 7 ? skinNo(sp, Lk.skin) : 0 }, uSh: { value: new T.Vector4(A.cz, A.cy, A.hz, A.hy) }, uCoat: { value: S.coat ?? (COATS[sp] && !(sp === 'deer' && st > 4) ? COATS[sp] : 0) } };
     const layers = bare ? 1 : this.lod ? 10 : phone ? 14 : 26, fm = furMaterial(this.u, S.skin), fur = new T.SkinnedMesh(furGeo(b, layers), fm), bind = m => { m.bind(this.skel, new T.Matrix4()); m.frustumCulled = false; m.raycast = () => {}; bob.add(m); return m; };
     fur.receiveShadow = true; bind(fur); this.fur = fur;
     const sh = new T.SkinnedMesh(b.g, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sh.castShadow = true; bind(sh);

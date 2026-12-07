@@ -76,8 +76,8 @@ Do not touch other sites' folders unless asked.
   Live positions (`/here`, table `tt_here`) are polled, not streamed: the server sets how often (2.5 s with others around, 14 s
   alone, slower as the day's `pingsPerDay` budget runs down, because every site shares 100,000 requests a day). Houses have a
   fixed lot number per player (`tt_homes`), so the lots in `js/land.js` (`PLAYER_LOTS`, 16 = `STREET` in the Worker) must not
-  be reordered. The town island grew in December 2026: players send `rm: GEO` (`'g2'`) with town positions, and positions from
-  older games are moved with `oldPos`. Every shop is walk-in, and its outside is sized to fit the rooms inside. Rooms are drawn
+  be reordered. The town was laid out again in December 2026, as a wheel (`js/town.js`): players send `rm: GEO` (`'g3'`) with town
+  positions, and positions from older games are moved with `oldPos` (`js/land.js`). Every shop is walk-in, and its outside is sized to fit the rooms inside. Rooms are drawn
   from a small plan that `js/building.js` scales up (`k` floor, `f` furniture); the Supermarket (`js/market.js`) and Pizza Shop
   (`js/pizzeria.js`) have their own files, and their rooms are listed in `BUILDS` in `data.js`.
   Winter needs no server: `js/winter.js` works out snow and hail days and the holidays (December 1 to January 6) from the date, and
@@ -90,8 +90,12 @@ Do not touch other sites' folders unless asked.
   players send a hidden move each round and wait for the other by asking again (long polling, up to 500 battles a day in all).
   `js/duel.js` shows a battle, `js/arenaui.js` has the menus and finds opponents, `js/arena.js` and `js/armory.js` are the two
   buildings. Losing pets only get dizzy: keep it cartoon, with no blood or real guns.
-  Evo skins are in `js/skins.js`: colors per breed, and `MYSTERY` skins (drawn by the shader in `js/pet.js`). Their ids are
-  saved and travel with traded pets, so do not rename or reorder them. How hard it is to evolve is set in `STAGES` in `data.js`.
+  Arena powers (`POWERS` in `js/battle.js`, up to two a battle, each used once) are part of those shared rules.
+  Evo skins are in `js/skins.js` (colors per breed) and `js/skinbook.js` (real and mystery skins of each animal; the drawings are in
+  `js/furart.js` and the shader in `js/pet.js`). Their ids are saved and travel with traded pets: never rename or reorder them. How hard it is to evolve is set in `STAGES` in `data.js`.
+  VIP Island: `js/viprules.js` has the prices and rules, `js/vipui.js` the gate, the menus and the bans, `js/vip.js` the island,
+  `js/harbor.js` the harbor in town and `js/vipitems.js` the models. In `data.js`, `vip: 1` is sold only there. `S.vip` holds the ticket,
+  the ban and the day the rules were read. A pet that loses a level (`demote` in `state.js`) keeps its Evo breed and skins in `was7`.
   A wanted pet in a trade can have `lv`, its lowest level (2 to 7), which the Worker checks.
   Kitclash uses `/api/kitclash/`. Table `kc_rooms` (code in `worker/kitclash.js`) only passes connection details
   between two players of a friend duel; the duel itself runs directly between the browsers (WebRTC). Rooms expire after

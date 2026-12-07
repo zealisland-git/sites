@@ -7,13 +7,14 @@ import { damp, dispose } from './build.js';
 import { phone } from './gfx.js';
 import { heightAt } from './land.js';
 import { pw } from './powers.js';
+import { mayCome } from './vipui.js';
 
 const SPOT = [[-1.25, 0.15], [1.25, 0.15], [-2.35, 0.75], [2.35, 0.75], [0, -1.7]], list = app.team = [];
 const key = p => { const d = petDesc(p); delete d.au; return JSON.stringify(d); };
 let soon = 0;
 // build or drop models so they match the saved team
 function sync() {
-  const want = team();
+  const want = team().filter(p => app.place.key !== 'isle' || mayCome(p)); // on VIP Island without a ticket, only legends
   for (const f of [...list]) if (!want.some(p => p.id === f.id)) { f.p.root.removeFromParent(); dispose(f.p.root); list.splice(list.indexOf(f), 1); }
   want.forEach(p => { const k = key(p); let f = list.find(x => x.id === p.id); if (!f) { f = { id: p.id, key: k, p: new Pet(cleanPet(petDesc(p)), 1) }; f.p.root.position.copy(app.pet.root.position); f.p.fit = f.p.fitTo = 1; list.push(f); } else if (f.key !== k) { f.key = k; f.p.set(cleanPet(petDesc(p))); } });
   list.sort((a, b) => S.team.indexOf(a.id) - S.team.indexOf(b.id));

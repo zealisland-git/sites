@@ -29,7 +29,7 @@ export function whereIs(o) {
   if (o.at === 'town') return (o.pos && islandOf(o.pos) === 'hood' ? 'In the neighborhood' : 'In town') + D;
   if (o.at === 'home') return 'At home' + D;
   if (o.at === 'visit') { const h = o.rm === S.online.me ? 'your house' : `${(FOLK.find(f => f.id === o.rm) || person(o.rm) || { name: 'someone' }).name}’s house`; return `Visiting ${h}`; }
-  const P = PLACES[o.at], B = BUILDS[o.at] && BUILDS[o.at][o.rm]; return P ? `At the ${P.name}${B && o.rm !== 'hall' ? ` (${B.name.toLowerCase()})` : ''}${D}` : '';
+  if (o.at === 'isle') return 'On VIP Island' + D; const P = PLACES[o.at], B = BUILDS[o.at] && BUILDS[o.at][o.rm]; return P ? `At the ${P.name}${B && o.rm !== 'hall' ? ` (${B.name.toLowerCase()})` : ''}${D}` : '';
 }
 
 // ---- sending where we are -----------------------------------------------------------------------
@@ -59,7 +59,7 @@ function take(list, t) {
     let o = map.get(id); if (!o) { o = { id, buf: [], n: -1, pos: new T.Vector3(), first: true }; map.set(id, o); tell(); }
     const moved = o.at !== r.at || (r.at === 'visit' && o.rm !== r.rm); Object.assign(o, { name: nick(r.a, r.b), at: r.at, rm: r.rm, doing: r.doing, age: r.age, look: looks.get(id)?.look || o.look });
     if (r.n !== o.n) {
-      o.n = r.n; const base = t - r.age, old = r.at === 'town' && r.rm !== GEO, M = (x, z) => (old ? oldPos(x / 10, z / 10) : [x / 10, z / 10]), P = r.p, lastT = o.buf.length ? o.buf[o.buf.length - 1].t : -1e9; if (moved) o.buf.length = 0;
+      o.n = r.n; const base = t - r.age, old = r.at === 'town' && r.rm !== GEO, M = (x, z) => (old ? oldPos(x / 10, z / 10, r.rm) : [x / 10, z / 10]), P = r.p, lastT = o.buf.length ? o.buf[o.buf.length - 1].t : -1e9; if (moved) o.buf.length = 0;
       for (const [a, x, z] of r.tr || []) if (base - a > lastT || moved) { const [X, Z] = M(x, z); o.buf.push({ t: base - a, x: X, z: Z }); }
       const [PX, PZ] = M(P[0], P[1]); o.buf.push({ t: base, x: PX, z: PZ }); o.buf.sort((a, b) => a.t - b.t); if (o.buf.length > 60) o.buf.splice(0, o.buf.length - 60); o.yaw = P[2] / 100; if (moved || o.first) { o.pos.set(PX, 0, PZ); o.first = false; }
     }

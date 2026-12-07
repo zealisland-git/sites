@@ -14,16 +14,16 @@ import { XFURN } from './holiday.js';
 import { XMAS } from './winter.js';
 
 // what is on the rare stands right now (the same for every player, and new every ten minutes)
-export function standStock(now = Date.now()) { const k = Math.floor(now / STAND_MS), R = rng(k * 7919 + 5), w = { rare: 10, epic: 5, legendary: 1.6 }, all = Object.keys(WEAR).filter(i => WEAR[i].rot && !WEAR[i].prize), out = []; while (out.length < STAND_N) { const pool = all.filter(i => !out.includes(i)); let r = R() * pool.reduce((a, i) => a + w[WEAR[i].rar], 0); for (const i of pool) { r -= w[WEAR[i].rar]; if (r <= 0) { out.push(i); break; } } } return out; }
+export function standStock(now = Date.now()) { const k = Math.floor(now / STAND_MS), R = rng(k * 7919 + 5), w = { rare: 10, epic: 5, legendary: 1.6 }, all = Object.keys(WEAR).filter(i => WEAR[i].rot && !WEAR[i].prize && !WEAR[i].vip), out = []; while (out.length < STAND_N) { const pool = all.filter(i => !out.includes(i)); let r = R() * pool.reduce((a, i) => a + w[WEAR[i].rar], 0); for (const i of pool) { r -= w[WEAR[i].rar]; if (r <= 0) { out.push(i); break; } } } return out; }
 export const standLeft = () => STAND_MS - Date.now() % STAND_MS;
-export const onSale = id => (!WEAR[id].rot && inShop(WEAR[id])) || standStock().includes(id);
+export const onSale = id => (WEAR[id].vip ? app.place.key === 'isle' : (!WEAR[id].rot && inShop(WEAR[id])) || standStock().includes(id));
 
 const X = 15, Z0 = -14, ZM = -3, Z1 = 8, C1 = '#4b5a50';
 const ROOM = { hats: { r: [-X, ZM, -5.5, Z1], floor: ['plank', '#6b4a34'], lamp: [-10.2, 3.2, 2.6, '#ffd0a0', 15] }, wardrobe: { r: [5.5, ZM, X, Z1], floor: ['rug', '#3f5a4c'], lamp: [10.2, 3.2, 2.6, '#ffe0b8', 15] }, charms: { r: [-X, Z0, -5, ZM], floor: ['plank', '#5a3f30'], lamp: [-10, 3.2, -8.5, '#ffc890', 15] }, studio: { r: [-5, Z0, 5, ZM], floor: ['tile', '#e0d8d4'], lamp: [0, 3.2, -8.5, '#fff0f4', 16] }, runway: { r: [5, Z0, X, ZM], floor: ['tile', '#3a3844'], lamp: [10, 3.4, -8.5, '#d8c8ff', 18] }, hall: { r: [-5.5, ZM, 5.5, Z1], floor: ['tile', '#d4c6b0'], lamp: [0, 3.2, 2.6, '#ffd9a8', 14] } };
 const WS = [['x', Z0, -X, -5, 4, '#7a5a44'], ['x', Z0, -5, 5, 4, '#cfa8b4'], ['x', Z0, 5, X, 4, '#4a4560'], ['z', -X, Z0, Z1, 3.2, '#6a5a4c'], ['z', X, Z0, Z1, 3.2, '#5a5560'], ['x', ZM, -X, -5.3, 2.8, C1, [[-10.2, 'hats', 'charms']]], ['x', ZM, -5.3, 5.3, 2.8, C1, [[0, 'hall', 'studio']]], ['x', ZM, 5.3, X, 2.8, C1, [[10.2, 'wardrobe', 'runway']]], ['z', -5.5, ZM, Z1, 2.8, C1, [[3.2, 'hall', 'hats']]], ['z', 5.5, ZM, Z1, 2.8, C1, [[3.2, 'hall', 'wardrobe']]], ['z', -5, Z0, ZM, 2.8, '#8a6a64', [[-8.5, 'studio', 'charms']]], ['z', 5, Z0, ZM, 2.8, '#7a6478', [[-8.5, 'studio', 'runway']]], ['x', Z1 + 0.15, -X, -1.5, 0.55, C1], ['x', Z1 + 0.15, 1.5, X, 0.55, C1]].map(([axis, at0, from, to, h, c, doors]) => ({ axis, at: at0, from, to, h, c, doors }));
 
 // a model sized to sit on a shelf
-function shelfModel(id, size = 0.62) {
+export function shelfModel(id, size = 0.62) {
   const w = WEAR[id]; let g; if (w.slot === 'body') return null; g = merge(WEAR_MODEL[id]()); if (w.slot === 'back') g.rotation.y = Math.PI; const h = grp(g), b = new T.Box3().setFromObject(h), s = b.getSize(new T.Vector3()), k = size / Math.max(s.x, s.y, s.z * 0.8); h.scale.setScalar(k); const b2 = new T.Box3().setFromObject(h), c = b2.getCenter(new T.Vector3()); g.position.set(-c.x / k, -b2.min.y / k, -c.z / k); return grp(h);
 }
 

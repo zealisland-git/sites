@@ -40,7 +40,7 @@ const AMOUNTS = [10, 25, 50, 100];
 const MAX_COINS = 1_000_000, MAX_ITEMS = 6, TALKS = 10, IDEAS_OPEN = 4, IDEAS_PER_DAY = 40;
 const PAT_COINS = 5, NAMES = 20, STICKERS = 6;
 const DAY = 86_400_000, STREET = 16;
-const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza', 'arena', 'weapon']);
+const PLACES = new Set(['town', 'home', 'visit', 'school', 'furn', 'cafe', 'acc', 'salon', 'market', 'pizza', 'arena', 'weapon', 'isle']);
 const DOING = new Set(['', 'job', 'class', 'trick', 'bath', 'sleep', 'love', 'trade', 'shop', 'runway', 'evolve', 'story', 'duel', 'busy']);
 
 const SCHEMA = [
@@ -160,7 +160,7 @@ function cleanOne(v) {
   if (v.k !== 'pet' || !word(v.species)) return null;
   const l = JSON.parse(cleanLook(v)), t = v.tricks && typeof v.tricks === 'object' && !Array.isArray(v.tricks) ? v.tricks : {}, tricks = {};
   for (const k of Object.keys(t).slice(0, 12)) if (word(k) && int(t[k], 1, 60)) tricks[k] = t[k];
-  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks, ...(l.stage >= 7 && Array.isArray(v.skins) ? { skins: [...new Set(v.skins.filter(word))].slice(0, 24) } : {}) };
+  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks, ...(l.stage >= 7 && Array.isArray(v.skins) ? { skins: [...new Set(v.skins.filter(word))].slice(0, 40) } : {}) };
 }
 // a request for a pet: its kind, and (if they mind) the lowest level it may have
 const wantOne = v => (v && v.k === 'pet' ? (word(v.species) ? { k: 'pet', species: v.species, ...(int(v.lv, 2, 7) ? { lv: v.lv } : {}) } : null) : cleanOne(v));

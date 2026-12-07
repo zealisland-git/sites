@@ -1,6 +1,9 @@
-// Evo skins. Every Evo pet has natural colors (real shades for its kind of animal) and can find mystery skins, which glow or move.
+// Evo skins. Every Evo pet has natural colors (real shades for its kind of animal), and can draw real coats with a pattern and mystery skins,
+// which glow or move. Those are different for every animal: see skinbook.js.
 // Ids are lowercase letters only (2 to 12), because they travel with traded pets. Never reorder either list: the place in it is the id.
 import { BREEDS } from './breeds.js';
+import { REAL, MYST } from './skinbook.js';
+import { REAL_ART, MYST_ART } from './furart.js';
 
 // each shade: name, fur, belly, markings. The breed keeps its own pattern and eyes.
 const SHADES = {
@@ -74,7 +77,7 @@ const OWN = {
   'penguin.fairy': ['Sky #74b0e0 #ffffff #a8cdf0', 'Indigo #3a3f94 #ffffff #6a70c8', 'Teal #2f9494 #ffffff #6cc4c0', 'Lavender #948ac8 #ffffff #c0b8ec'],
   'axolotl.leucistic': ['Albino #fff4f0 #ffffff #ff9aa8', 'Peach #ffd0ac #fff2e4 #ff7a5a', 'Bubblegum #ff9ac4 #ffe4f0 #e0307a', 'Lilac #dcc8f4 #f8f2ff #9a5ae0'],
 };
-// mystery skins. n: which effect to draw (see the fur shader in pet.js). look: fur, belly, markings, eyes
+// the first mystery skins, the same for every animal. Nobody can find them any more, but pets that have one keep it. n: see SKIN_FX in pet.js
 export const MYSTERY = {
   candy:   { n: 1,  name: 'Candy Swirl',   rar: 'rare', w: 15, look: ['#ffb0cf', '#fff4f8', '#8fe8cf', '#d83a7a'], line: 'Pink and mint, like a lollipop' },
   blossom: { n: 2,  name: 'Cherry Blossom', rar: 'rare', w: 15, look: ['#ffd8e2', '#fff6f8', '#e0688c', '#a8305a'], line: 'Pink, with petals all over' },
@@ -89,23 +92,42 @@ export const MYSTERY = {
   shadow:  { n: 11, name: 'Shadow',        rar: 'legendary', w: 3, look: ['#1a161f', '#2e2638', '#8a4aff', '#b06aff'], line: 'Dark as night, with a purple glow' },
   opal:    { n: 12, name: 'Rainbow Opal',  rar: 'legendary', w: 3, look: ['#f2eefc', '#ffffff', '#ffb0e0', '#5ac8ff'], line: 'Every color at once' },
 };
-export const SKIN_PRICE = 300, BOX_PRICE = 1200; // one natural color, and one more mystery skin
-const IDS = ['sa', 'sb', 'sc', 'sd', 'se', 'sf', 'sg', 'sh'], SHARED = {};
+export const SKIN_PRICE = 300, DRAW_PRICE = 1200, VIP_DRAW = 4000; // one natural color, one draw, and one draw on VIP Island
+const IDS = ['sa', 'sb', 'sc', 'sd', 'se', 'sf', 'sg', 'sh'], SHARED = {}, BOOK = {};
 const lum = h => (parseInt(h.slice(1, 3), 16) * 0.3 + parseInt(h.slice(3, 5), 16) * 0.59 + parseInt(h.slice(5, 7), 16) * 0.11) / 255;
 // the natural colors of one breed. White animals with dark markings stay white: their markings change color instead.
 function shades(sp, breed) {
   const key = sp + '.' + breed; if (SHARED[key]) return SHARED[key]; const b = BREEDS[sp]?.[breed]; if (!b) return []; const own = OWN[key], [f, l, a] = b[2], white = !own && lum(f) > 0.86 && lum(a) < 0.5;
   return (SHARED[key] = (own || SHADES[sp] || []).map((t, i) => { const m = t.match(/^(.*) (#\w{6}) (#\w{6}) (#\w{6})$/); let [, name, fur, belly, acc] = m; if (white) { const dark = lum(fur) < 0.62 ? fur : acc; acc = lum(dark) < 0.7 ? dark : fur; fur = f; belly = l; name += b[1].points ? ' points' : b[3] === 'spots' ? ' spots' : ' and white'; } return { id: IDS[i], name, look: [fur, belly, acc, b[2][3]] }; }).filter(s => Math.abs(lum(s.look[0]) - lum(f)) + Math.abs(lum(s.look[2]) - lum(a)) > 0.01));
 }
-export const isMystery = id => Object.hasOwn(MYSTERY, id);
+// this animal's own skins from the skin book: { real: […], myst: […] }
+const RAR = ['rare', 'rare', 'epic', 'epic', 'legendary', 'legendary'];
+function book(sp) {
+  if (BOOK[sp]) return BOOK[sp]; const read = (text, pre, arts, base, rar) => (text || '').split(';').filter(Boolean).map((t, i) => { const [name, art, a, b, c] = t.split(','); return { id: pre + 'abcdefghijkl'[i], name, n: base + arts.indexOf(art), rar: rar(i), look: ['#' + a, '#' + b, '#' + c, pre === 'm' ? '#' + c : ''] }; });
+  return (BOOK[sp] = { real: read(REAL[sp], 'r', REAL_ART, 100, () => 'uncommon'), myst: read(MYST[sp], 'm', MYST_ART, 50, i => RAR[i] || 'rare') });
+}
+const old = id => Object.hasOwn(MYSTERY, id), drawn = (sp, id) => (typeof id !== 'string' ? null : old(id) ? MYSTERY[id] : /^[rm][a-l]$/.test(id) ? book(sp)[id[0] === 'r' ? 'real' : 'myst'].find(s => s.id === id) : null);
+export const isMystery = id => old(id) || /^m[a-l]$/.test(id);
 export const naturals = (sp, breed) => [{ id: 'classic', name: 'Classic', look: BREEDS[sp][breed][2] }, ...shades(sp, breed)];
-const find = (sp, breed, id) => (isMystery(id) ? MYSTERY[id] : naturals(sp, breed).find(s => s.id === id));
+export const coats = sp => book(sp).real;
+export const mysteries = (sp, have = []) => [...book(sp).myst, ...Object.entries(MYSTERY).filter(([k]) => have.includes(k)).map(([id, m]) => ({ id, ...m }))];
+// the number of a skin's drawing (0 = no drawing, only colors)
+export const skinNo = (sp, id) => drawn(sp, id)?.n || 0;
+export const rarOf = (sp, id) => drawn(sp, id)?.rar || 'common';
+export const isLegend = p => !!p && p.stage >= 7 && [...(p.skins || []), p.look?.skin].some(k => k && rarOf(p.species, k) === 'legendary');
+const find = (sp, breed, id) => drawn(sp, id) || naturals(sp, breed).find(s => s.id === id);
 export const okSkin = (sp, breed, id) => !!BREEDS[sp]?.[breed] && typeof id === 'string' && !!find(sp, breed, id);
 export const skinName = (sp, breed, id) => find(sp, breed, id)?.name || '';
 // the part of a pet's look that a skin sets
-export function skinLook(sp, breed, id) { const s = find(sp, breed, id) || naturals(sp, breed)[0], [fur, belly, accent, eyes] = s.look; return { fur, belly, accent, eyes, pattern: BREEDS[sp][breed][3] || 'none', skin: isMystery(id) ? id : '' }; }
+export function skinLook(sp, breed, id) { const s = find(sp, breed, id) || naturals(sp, breed)[0], [fur, belly, accent, eyes] = s.look, art = !!drawn(sp, id); return { fur, belly, accent, eyes: eyes || BREEDS[sp][breed][2][3], pattern: art ? 'none' : BREEDS[sp][breed][3] || 'none', skin: art ? id : '' }; }
 // which natural color a new Evo turns out to be
 export const rollShade = (sp, breed, r = Math.random()) => { const l = naturals(sp, breed); return l[Math.floor(r * l.length)].id; };
-// a mystery skin this pet does not have yet. Rarer ones come up less often
-export function rollMystery(have, r = Math.random()) { const l = Object.entries(MYSTERY).filter(([k]) => !have.includes(k)); let x = r * l.reduce((a, [, m]) => a + m.w, 0); for (const [k, m] of l) { if (x < m.w) return k; x -= m.w; } return l.length ? l[l.length - 1][0] : ''; }
-export const skinCount = (sp, breed) => naturals(sp, breed).length + Object.keys(MYSTERY).length;
+// a skin this pet does not have yet: out of 100 draws about this many are a real skin, rare, epic or legendary. vip: the machine on VIP Island
+export const ODDS = { home: { real: 50, rare: 28, epic: 15, legendary: 7 }, vip: { real: 0, rare: 45, epic: 35, legendary: 20 } };
+export function drawPool(sp, breed, have, vip) {
+  const left = l => l.map(s => s.id).filter(id => !have.includes(id)), by = r => left(book(sp).myst.filter(s => s.rar === r)), pool = { real: left([...coats(sp), ...naturals(sp, breed)]), rare: by('rare'), epic: by('epic'), legendary: by('legendary') };
+  return Object.entries(pool).filter(([k, l]) => l.length && ODDS[vip ? 'vip' : 'home'][k]).map(([k, l]) => ({ k, l, w: ODDS[vip ? 'vip' : 'home'][k] }));
+}
+export function drawSkin(sp, breed, have, vip, rnd = Math.random) { const g = drawPool(sp, breed, have, vip); let x = rnd() * g.reduce((a, q) => a + q.w, 0); for (const q of g) { if (x < q.w) return q.l[Math.floor(rnd() * q.l.length)]; x -= q.w; } return g.length ? g[0].l[0] : ''; }
+export const skinCount = (sp, breed) => naturals(sp, breed).length + coats(sp).length + book(sp).myst.length;
+export const ALL_SKINS = [REAL, MYST].reduce((a, o) => a + Object.values(o).reduce((b, t) => b + t.split(';').length, 0), 0);

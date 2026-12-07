@@ -23,7 +23,7 @@ export function doTrick(p, k) {
 export const trickWait = k => Math.max(0, ((S.waves['t' + k] || 0) - Date.now()) / 1000);
 // show a trick: the whole team joins in if they know it
 export function showTrick(k) {
-  const p = app.pet, P = pet(), lv = trickLevel(P, k); if (!lv || app.act || app.frozen) return; doTrick(p, k);
+  const p = app.pet, P = pet(), lv = trickLevel(P, k); if (!lv || app.act || app.frozen) return; if (app.place.key === 'isle') { app.vipTempt('trick'); return; } doTrick(p, k);
   for (const f of app.team || []) { const q = team().find(x => x.id === f.id); if (q && trickLevel(q, k)) setTimeout(() => doTrick(f.p, k), 140 + Math.random() * 160); }
   app.fx.burst('spark', p.headPos(V), 8 + lv * 3, { vy: 0.9 });
   if (trickWait(k) <= 0) { S.waves['t' + k] = Date.now() + 45000; const n = earn(2 + lv * 2, 'trick'); P.needs.love = Math.min(100, P.needs.love + 1 + lv); stat('shows'); app.say(`${TRICKS[k].name}! +${n}`, 'coin'); save(); } else app.say(`${TRICKS[k].name}!`);

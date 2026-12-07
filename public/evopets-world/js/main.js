@@ -34,6 +34,7 @@ import { syncTrades } from './trade.js';
 import { breedName } from './breeds.js';
 import { skinName } from './skins.js';
 import { boot as bootAccount } from './account.js';
+import { makeIsle } from './vip.js';
 import { pw, usePower, powerTeam, updatePowers } from './powers.js';
 import { esc } from './thumbs.js';
 import './evo.js';
@@ -66,9 +67,9 @@ app.bigTitle = (small, big, line, color, cls = 'on') => { const el = $('#evotitl
 app.evoTitle = (st, sp, pt) => { const el = $('#evotitle'); if (st == null) { el.className = ''; return; } el.innerHTML = `<small>${esc(pt.name)} evolved</small><b>${st >= 7 ? `Evo ${breedName(pt.species, pt.breed)}` : sp.names[st - 1]}</b><i>${st >= 7 ? `${pt.fresh ? 'New breed! ' : ''}${pt.skin && pt.skin !== 'classic' ? `Color: ${esc(skinName(pt.species, pt.breed, pt.skin))}` : 'A mystery revealed'}` : `Level ${st}: ${LEVELS[st - 1]}`}</i>`; el.style.setProperty('--pc', app.pet.evo.aura); el.className = st >= 7 ? 'on evo' : 'on'; };
 
 // ---- places ---------------------------------------------------------------------
-const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa, market: makeMarket, pizza: makePizzeria, weapon: makeArmory, arena: makeArena }; let homePlace = null, guestPlace = null;
+const shops = {}, WALKIN = { school: makeSchool, cafe: makeCafe, furn: makeStore, acc: makeBoutique, salon: makeSpa, market: makeMarket, pizza: makePizzeria, weapon: makeArmory, arena: makeArena, isle: makeIsle }; let homePlace = null, guestPlace = null;
 function setPlace(pl) {
-  app.place = pl; if (pl.scene !== app.sky.mesh.parent && (pl.key === 'town' || pl.key === 'game' || pl.key === 'choose')) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
+  app.place = pl; if (pl.scene !== app.sky.mesh.parent && ['town', 'game', 'choose', 'isle'].includes(pl.key)) pl.scene.add(app.sky.mesh); if (app.pet && pl.key !== 'choose') pl.scene.add(app.pet.root); app.fx.clear(); app.fx.moveTo(pl.scene); app.target = null; app.path = null; app.autoEnter = null; app.autoPoint = null; snap = true; pw.y = 0; app.fitPet(true); if (pl.key !== 'game') resetView(true);
 }
 // someone else's house: a townsperson's or another player's
 app.visit = id => { const f = FOLK.find(x => x.id === id), p = f ? null : person(id); if (!f && !p) return Promise.resolve(); const live = others.get(id), own = f ? { id, name: f.name, folk: f, home: f.home, deco: { paint: '', paper: '', floor: '', trim: '', out: f.out, ...f.deco }, placed: { ...f.placed }, look: folkLook(f) } : { id, name: p.name, home: 0, deco: { paint: '', paper: '', floor: '', trim: '', out: '' }, placed: { bed: 'mat', tub: 'bucket' }, ...(p.house || {}), look: (live && live.look) || p.look }; return app.goTo('visit', own); };
@@ -77,7 +78,8 @@ const freshHome = () => { if (!homePlace || homePlace.level !== S.home) { if (ho
 let moving = null;
 app.goTo = (id, room) => {
   if (id === 'hatchery') { id = 'school'; room = 'hatchery'; }
-  const stall = id === 'trade' || id === 'advent' ? id : ''; if (stall) id = 'town'; if (stall && !app.town.spots[stall]) return Promise.resolve(); // these two stand outside
+  if (id === 'isle' && !app.vipPass && app.place.key !== 'isle') { app.vipGate(); return Promise.resolve(); }
+  const stall = id === 'trade' || id === 'advent' || id === 'vip' ? id : ''; if (stall) id = 'town'; if (stall && !app.town.spots[stall]) return Promise.resolve(); // these stand outside
   if (app.place.key === id && app.place.building) { if (room && app.place.room !== room) { app.pet.root.position.copy(app.place.at(room)); snap = true; app.target = null; app.path = null; resetView(true); } return Promise.resolve(); }
   if (app.place.key === id && id === 'visit' && app.place.own.id !== room.id) { /* on to another house */ } else if (app.place.key === id && (id !== 'town' || stall)) { if (stall) { const d = app.town.spots[stall]; app.pet.root.position.copy(d.door); app.pet.face(d.yaw + Math.PI); snap = true; app.target = null; } return Promise.resolve(); }
   if (moving) return moving;
@@ -181,7 +183,7 @@ addEventListener('keydown', e => {
   if (KEY[e.code]) { app.keys[KEY[e.code]] = true; if (!$('#panel').contains(e.target)) e.preventDefault(); if (app.act && app.act.dir) { if (!e.repeat) app.act.dir(KEY[e.code]); } else if (app.act && app.act.key_ && KEY[e.code] === 'up') app.act.key_(); }
   if (e.code === 'KeyQ' && !app.act) { usePower(); hud(); return; } if (!app.act && /^Digit[1-5]$/.test(e.code)) { const q = powerTeam()[+e.code.slice(5) - 1]; if (q) { usePower(q.id); hud(); } return; }
   if (!app.act && TURN[e.code]) app.keys[TURN[e.code]] = true; if (!app.act && e.code === 'KeyR') resetView();
-  if (app.act) { if (app.padKey && /^Digit[1-4]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
+  if (app.act) { if (app.padKey && /^Digit[1-6]$/.test(e.code)) app.padKey(+e.code.slice(5) - 1); if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); app.act.key_ && app.act.key_(); } return; }
   if ((e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON')) && !$('#prompt').hidden && !app.frozen) { e.preventDefault(); $('#prompt').click(); }
 });
 addEventListener('keyup', e => { app.keys.run = e.shiftKey; if (TURN[e.code]) app.keys[TURN[e.code]] = false; if (KEY[e.code]) app.keys[KEY[e.code]] = false; });
@@ -190,7 +192,7 @@ addEventListener('blur', () => { app.keys = {}; });
 // ---- walking -----------------------------------------------------------------------
 const before = new T.Vector3(); let stuck = 0, held = 0, pace = 0;
 function walk(dt) {
-  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0, sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1) * more(pet(), 'run');
+  const p = app.pet, pos = p.root.position, k = app.keys; let dx = 0, dz = 0; const isle = app.place.key === 'isle'; let sp = (app.place.key === 'home' || app.place.key === 'visit' ? 2.6 : app.place.building ? 5.8 : 7.2) * (app.place === app.town ? pw.speed : 1) * more(pet(), 'run');
   if (pw.on && (pw.on.kind === 'leap' || pw.on.kind === 'blink')) return;
   if (app.frozen || app.act) { if (!app.act || !app.act.game) p.speed = damp(p.speed, 0, 10, dt); return; }
   const keyed = k.up || k.down || k.left || k.right, run = keyed && k.run; p.stroll = keyed && !run && !(pw.speed > 1);
@@ -199,8 +201,8 @@ function walk(dt) {
   const l = Math.hypot(dx, dz);
   if (l > 0.01) {
     if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; }
-    held += dt; if (keyed) { sp = run ? sp * 1.15 : sp * (app.place === app.town ? 0.36 : app.place.building ? 0.42 : 0.62); sp = pace = damp(Math.max(pace, 1), sp, run ? 5 : 8, dt); } // keys: a walk, or a run while Shift is down
-    else { pace = sp = Math.min(sp, 1.9 + held * held * 5 + held * 2.5); } // tapped the ground: set off at a walk, then trot and run
+    held += dt; if (keyed) { sp = run ? sp * 1.15 : sp * (app.place === app.town ? 0.36 : isle ? 0.6 : app.place.building ? 0.42 : 0.62); sp = pace = damp(Math.max(pace, 1), sp, run ? 5 : 8, dt); } // keys: a walk, or a run while Shift is down
+    else { pace = sp = Math.min(isle ? sp * 0.6 : sp, 1.9 + held * held * 5 + held * 2.5); } // tapped the ground: set off at a walk, then trot and run
     before.copy(pos); pos.x += dx / l * sp * dt; pos.z += dz / l * sp * dt; if (pw.fly && app.place === app.town) keepOnLand(pos, 6); else { app.place.assist && app.place.assist(pos, dx / l, dz / l, dt); app.place.collide(pos); }
     const went = before.distanceTo(pos); if (app.target && went < sp * dt * 0.3) { stuck += dt; if (stuck > 0.6) { const end = app.path && app.path.length ? app.path[app.path.length - 1] : app.target; stuck = 0; if (app.place.route && !app.retry) { aim(end); app.retry = 1; } else { app.target = null; app.path = null; } } } else stuck = 0;
     let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);
@@ -213,13 +215,13 @@ function prompts() {
     if (app.place === app.town) {
       const q = app.pet.root.position; let best = null, bd = 3.0;
       for (const [id, s] of Object.entries(app.town.spots)) { const d = s.door.distanceTo(q); if (d < bd) { bd = d; best = id; } }
-      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best === 'suggest' ? 'Open the suggestion box' : best === 'advent' ? (ready() ? `Open door ${ready()} of the advent calendar` : 'Look at the advent calendar') : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
+      if (best && pw.y < 1) { if (app.autoEnter === best && bd < 1.0) { app.autoEnter = null; enter(best); return; } text = best === 'home' ? 'Go home' : best === 'trade' ? 'Trade at the Trading Post' : best === 'suggest' ? 'Open the suggestion box' : best === 'vip' ? 'VIP ticket booth' : best === 'vipboat' ? 'Sail to VIP Island' : best === 'advent' ? (ready() ? `Open door ${ready()} of the advent calendar` : 'Look at the advent calendar') : best.startsWith('lot:') ? `Visit ${app.town.spots[best].owner.name}` : `Go into the ${PLACES[best].name}`; fn = () => enter(best); }
     } else if (app.place.points) { const pt = app.place.nearPoint(app.pet.root.position), ap = app.autoPoint; if (ap && !app.target) { app.autoPoint = null; if (Math.hypot(ap.x - app.pet.root.position.x, ap.z - app.pet.root.position.z) < ap.r + 1.0) { ap.go(); return; } } if (pt) { text = typeof pt.label === 'function' ? pt.label() : pt.label || (pt.id.startsWith('egg:') ? `Look at the ${EGGS[pt.id.slice(4)].name}` : ''); fn = () => pt.go(); } }
     else if (app.place.key !== 'choose' && app.place.key !== 'game') { text = app.place.key === 'visit' ? `Leave ${app.place.own.name}’s house` : app.place.key === 'home' ? 'Go outside' : 'Back to town'; fn = () => { closePanel(true); app.goTo('town'); }; }
   }
   if (el.textContent !== text) el.textContent = text; el.hidden = !fn; el.onclick = fn;
 }
-function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'trade' || id === 'suggest' || id === 'advent') { app.target = null; app.path = null; openTab(id === 'suggest' ? 'help' : id); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
+function enter(id) { closePanel(true); if (id.startsWith('lot:')) { app.target = null; app.visit(app.town.spots[id].owner.id); return; } if (id === 'vip' || id === 'vipboat') { app.vipGate(); return; } if (id === 'trade' || id === 'suggest' || id === 'advent') { app.target = null; app.path = null; openTab(id === 'suggest' ? 'help' : id); return; } app.goTo(id).then(() => { if (id !== 'home' && !app.place.building) openTab('shop'); }); }
 // the walk-in buildings call these when you use something in a room
 app.openShop = (sub, id) => { app.target = null; app.path = null; if (sub != null) ui.at = [sub, id]; openTab('shop'); render(true); };
 app.openTab = t => openTab(t);

@@ -1,4 +1,4 @@
-// The Arena: a lobby with the challengers' board in front, and the sand ring with its stands behind it.
+// The Arena: a lobby with the challengers' board in front, the sand ring with its stands behind it, and the Power Room at the side.
 import T from './three.js';
 import { app } from './app.js';
 import { PLACES } from './data.js';
@@ -8,14 +8,16 @@ import { M, sign, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
 import { worker } from './pet.js';
 import { armModel } from './weapons.js';
+import { POWERS } from './battle.js';
+import { S } from './state.js';
 
-const X = 9, Z0 = -9, ZM = 2.4, Z1 = 8, RZ = -3.4, RR = 4.1;
-const ROOM = { ring: { r: [-X, Z0, X, ZM], floor: ['stone', '#8f7c66'], lamp: [0, 4.6, RZ + 0.6, '#ffdcae', 7] }, hall: { r: [-X, ZM, X, Z1], floor: ['cobble', '#7d7468'], lamp: [0, 3.2, 5.2, '#ffc78e', 14] } };
-const WS = [['x', Z0, -X, X, 4.4, '#a8947a'], ['z', -X, Z0, Z1, 3.4, '#9a876e'], ['z', X, Z0, Z1, 3.4, '#9a876e'], ['x', ZM, -X, X, 3.2, '#a08c72', [[0, 'hall', 'ring']]], ['x', Z1 + 0.15, -X, -1.5, 0.55, '#7d6c56'], ['x', Z1 + 0.15, 1.5, X, 0.55, '#7d6c56']].map(([axis, at0, from, to, h, c, doors]) => ({ axis, at: at0, from, to, h, c, doors }));
+const X = 9, X2 = 17.4, Z0 = -9, ZM = 2.4, Z1 = 8, ZP = -3.4, RZ = -3.4, RR = 4.1;
+const ROOM = { powers: { r: [X, ZP, X2, Z1], floor: ['tile', '#4a3f66'], lamp: [13.2, 3.4, 2.4, '#c8a8ff', 13] }, ring: { r: [-X, Z0, X, ZM], floor: ['stone', '#8f7c66'], lamp: [0, 4.6, RZ + 0.6, '#ffdcae', 7] }, hall: { r: [-X, ZM, X, Z1], floor: ['cobble', '#7d7468'], lamp: [0, 3.2, 5.2, '#ffc78e', 14] } };
+const WS = [['x', Z0, -X, X, 4.4, '#a8947a'], ['z', -X, Z0, Z1, 3.4, '#9a876e'], ['z', X, Z0, Z1, 3.4, '#9a876e', [[5.3, 'hall', 'powers']]], ['x', ZP, X, X2, 3.6, '#5a4c7a'], ['z', X2, ZP, Z1, 3.4, '#524570'], ['x', ZM, -X, X, 3.2, '#a08c72', [[0, 'hall', 'ring']]], ['x', Z1 + 0.15, -X, -1.5, 0.55, '#7d6c56'], ['x', Z1 + 0.15, 1.5, X2, 0.55, '#7d6c56']].map(([axis, at0, from, to, h, c, doors]) => ({ axis, at: at0, from, to, h, c, doors }));
 const BAN = ['#a8323c', '#2f5a8a', '#d09a2a', '#4a7a3f'];
 
 export function makeArena() {
-  const B = makeBuilding({ key: 'arena', hall: 'hall', rooms: ROOM, walls: WS, bounds: [-X, Z0, X, Z1], stand: new T.Vector3(0, 0, 6.6), trim: '#3f2f22', k: 1.45, f: 1.14, h: 1.25 }), { api, scene, add, hang, block, walls, point, pick, trim } = B, K = B.k;
+  const B = makeBuilding({ key: 'arena', hall: 'hall', rooms: ROOM, walls: WS, bounds: [-X, Z0, X2, Z1], stand: new T.Vector3(0, 0, 6.6), trim: '#3f2f22', k: 1.45, f: 1.14, h: 1.25 }), { api, scene, add, hang, block, walls, point, pick, trim } = B, K = B.k;
   const open = () => app.openShop && app.openShop();
   add(box(2.6, 0.012, 5.0, FL.rug('#7a2430'), 0, 0.007, 5.4, 0), ...[-1, 1].map(s => grp(cyl(0.12, 0.15, 0.8, trim, s * 1.6, 0.4, Z1 + 0.15, 12), ball(0.13, lampMat, s * 1.6, 0.92, Z1 + 0.15)))); walls.push([-1.5, Z1 + 0.35, 1.5, Z1 + 0.8]); point('exit', 0, 7.3, 'Back to town', () => app.goTo('town'), 1.5);
   // --- lobby: the desk, the trophy shelf and the board of challengers
@@ -37,14 +39,24 @@ export function makeArena() {
   hang(at(sign('THE ARENA', 4.4, { h: 0.9, bg: '#3a1f1c' }), 0, 4.6, Z0 + 0.3));
   point('ring', 0, RZ, 'Battle here', open, 2.4);
   api.ringSpot = C; api.ringSize = RR * K;
+  // --- the Power Room: a crystal on a stand for every Arena power, round a glowing circle
+  const gems = []; { const at0 = [[10.7, -2.3], [12.3, -2.6], [13.9, -2.6], [15.5, -2.3], [16.4, -0.5], [16.4, 1.3], [16.4, 3.1], [16.4, 4.9], [10.1, -0.6], [10.1, 1.2]];
+    POWERS.forEach((w, n) => { if (!w) return; const [x, z] = at0[n - 1], g = grp(cyl(0.36, 0.46, 0.8, M.stone('#3f3654'), 0, 0.4, 0, 8), cyl(0.44, 0.44, 0.07, M.brass(), 0, 0.83, 0, 8), tor(0.36, 0.022, glow(w.color, 1.3), 0, 0.88, 0).rotateX(Math.PI / 2)), gem = new T.Mesh(new T.OctahedronGeometry(0.3, 0), new T.MeshStandardMaterial({ color: w.color, emissive: w.color, emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.92 })); gem.scale.set(0.8, 1.35, 0.8); gem.position.y = 1.42; g.add(gem); g.position.set(x, 0, z); pick(g, 'pow:' + w.id); block(x, z, 0.5); gems.push([gem, w, n]);
+      const dx = x > 16 ? -0.85 : x < 10.5 ? 0.85 : 0, dz = z < -2 ? 0.85 : 0; point('pow:' + w.id, x + dx, z + dz, () => `${S.pows.includes(w.id) ? 'Look at' : 'Get'} ${w.name}`, () => app.openShop('pow', w.id), 1.1); });
+    for (const [R, w, c] of [[2.6, 0.07, '#c8a8ff'], [2.2, 0.04, '#8ad4ff'], [0.7, 0.05, '#ffd88a']]) { const m = B.keep(flat(R, w, c)); m.material = glow(c, 1); m.position.copy(B.v(13.2, 0, 2.4)).setY(0.03); scene.add(m); }
+    hang(at(sign('POWER ROOM', 3.4, { h: 0.7, bg: '#2a1f44' }), 13.2, 3.1, ZP + 0.25)); for (const x of [10.2, 16.2]) hang(at(grp(box(0.9, 1.9, 0.05, M.cloth('#4a2f7a'), 0, 0, 0, 0.01), rot(cone(0.45, 0.4, M.cloth('#4a2f7a'), 0, -1.12, 0, 3), Math.PI), star(0.26, 0.03, M.brass(), 0, 0.2, 0.05)), x, 2.5, ZP + 0.2)); point('circle', 13.2, 2.4, 'See the Arena powers', open, 1.4); }
+  const orb = B.keep(new T.Mesh(new T.IcosahedronGeometry(0.42, 0), new T.MeshStandardMaterial({ color: '#e8dcff', emissive: '#a878ff', emissiveIntensity: 1, roughness: 0.05 }))); orb.position.copy(B.v(13.2, 0, 2.4)).setY(2.6); scene.add(orb);
   // --- people: the keeper, and the crowd on the steps
   const crowd = [['bunny', -3.2, -7.9, 0, 0.55, {}, 3], ['pony', -0.9, -8.5, 0, 1.0, { neck: 'ribbon' }, 3], ['koala', 1.4, -7.9, 0, 0.55, { head: 'beret' }, 3], ['penguin', 3.6, -8.5, 0, 1.0, { neck: 'scarf' }, 2], ['monkey', -8.2, -4.6, Math.PI / 2, 0.5, {}, 4], ['frog', 8.2, -3.4, -Math.PI / 2, 0.5, { neck: 'bowtie' }, 3], ['capybara', -8.2, -1.2, Math.PI / 2, 0.5, {}, 3], ['duck', 8.2, -5.8, -Math.PI / 2, 0.5, {}, 2]].slice(0, phone ? 4 : 8);
   const cast = [['rhino', -5.2, 3.6, 0, 0, PLACES.arena.keeper[1], 7], ...crowd], seats = [];
   cast.forEach(([sp, x, z, yaw, y, wear, st], i) => { const p = worker(sp, st, wear, sp === 'rhino' ? 'blackrhino' : ''); p.fit = p.fitTo = Math.min(1, (i ? 0.95 : 1.3) / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = i ? 'sit' : 'stand'; scene.add(p.root); B.cast.push(p); if (i) { p.sit0 = yaw; seats.push(p); } else api.keeper = p; });
-  const lamp = new T.PointLight('#ff9a4a', 0, 14); lamp.position.set(0, 3.4, RZ + 2); add(lamp);
+  { const p = worker('owl', 7, { head: 'wizard' }, ''); p.fit = p.fitTo = Math.min(1, 1.15 / p.size); p.root.position.copy(B.v(13.2, 0, 0.2)); p.face(0); p.pose = 'stand'; B.keep(p.root); scene.add(p.root); B.cast.push(p); block(13.2, 0.2, 0.5); }
+  const spin = new T.Vector3(), lamp = new T.PointLight('#ff9a4a', 0, 14); lamp.position.set(0, 3.4, RZ + 2); add(lamp);
   return Object.assign(api, {
     // everybody on the steps jumps up and shouts
     cheer(big) { for (const p of seats) { p.joy = big ? 2.4 : 1.1; if (big || Math.random() < 0.5) p.jump(big ? 2.6 : 1.8); } },
-    tick(dt, t) { for (let i = 0; i < torches.length; i++) { const f = torches[i]; f.scale.set(1, 0.9 + Math.sin(t * 9 + i * 2) * 0.16, 1); f.rotation.y = t * 2 + i; } lamp.intensity = api.room === 'ring' ? 7 + Math.sin(t * 7) * 0.5 : 2; },
+    // a crystal flares up when its power is learned
+    glowPower(id) { const g = gems.find(q => q[1].id === id); if (!g) return; g[0].getWorldPosition(spin); for (let i = 0; i < 40; i++) app.fx.add(i % 2 ? 'glow' : 'spark', spin, { vx: (Math.random() - 0.5) * 4, vz: (Math.random() - 0.5) * 4, vy: Math.random() * 3, size: 0.4, life: 1.2, color: g[1].color }); },
+    tick(dt, t) { if (api.room === 'powers' || api.room === 'hall') { for (const [g, w, i] of gems) { const own = S.pows.includes(w.id), use = S.pow2.includes(w.id); g.rotation.y = t * (use ? 2 : 0.8) + i; g.position.y = 1.42 + Math.sin(t * 1.6 + i) * 0.06; g.material.emissiveIntensity = (own ? 0.9 : 0.35) + (use ? 0.6 + Math.sin(t * 4) * 0.3 : 0); } orb.rotation.set(t * 0.5, t * 0.8, 0); orb.position.y = 2.6 + Math.sin(t) * 0.12; if (Math.random() < dt * 4) app.fx.add('glow', spin.copy(orb.position), { vy: 0.2, size: 0.3, life: 1, color: '#c8a8ff' }); } for (let i = 0; i < torches.length; i++) { const f = torches[i]; f.scale.set(1, 0.9 + Math.sin(t * 9 + i * 2) * 0.16, 1); f.rotation.y = t * 2 + i; } lamp.intensity = api.room === 'ring' ? 7 + Math.sin(t * 7) * 0.5 : 2; },
   });
 }

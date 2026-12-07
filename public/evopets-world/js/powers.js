@@ -54,7 +54,7 @@ export function updatePickups(dt) {
 
 // ---- using it ------------------------------------------------------------------------------
 export function usePower(id) {
-  const Q = id ? petById(id) : pet(), P = powerOf(Q); if (!P || app.act || app.frozen) return; if (pw.on) { app.say('One power at a time!'); return; }
+  const Q = id ? petById(id) : pet(), P = powerOf(Q); if (!P || app.act || app.frozen) return; if (app.place.key === 'isle') { app.vipTempt('power'); return; } if (pw.on) { app.say('One power at a time!'); return; }
   if (coolLeft(Q.id) > 0) { app.say(`${P.name} will be ready in ${Math.ceil(coolLeft(Q.id))} s.`); sfx('no'); return; }
   if (OUT[P.kind] && app.place !== app.town) { app.say(`Go outside to use ${P.name}.`); sfx('no'); return; }
   // the leader moves; the look and the sound come from the pet whose power it is

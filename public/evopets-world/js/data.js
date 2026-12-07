@@ -1,7 +1,8 @@
 // Everything you can buy, wear, eat, hatch or become in EvoPets:World.
 import { XMAS } from './winter.js';
 // win: sold only in the holidays (what you own keeps working), but winter clothes stay in the shops (only accessories have `rar`). prize: never sold
-export const inShop = x => !x.prize && (!x.win || XMAS || !!x.rar);
+// vip: sold only on VIP Island
+export const inShop = x => !x.prize && !x.vip && (!x.win || XMAS || !!x.rar);
 
 // The seven levels every pet grows through. Each animal has its own name for the first six; the last is always Evo.
 export const LEVELS = ['Baby', 'Child', 'Pre-teen', 'Teenager', 'Adult', 'Senior', 'Evo'];
@@ -145,6 +146,7 @@ export const EGGS = {
   dragon:   { name: 'Dragon Egg',   price: 6500, radiant: 10, look: ['#5a1f2a', '#ff7a2a', 'scale'], odds: { dragon: 62, rhino: 16, tiger: 12, lion: 10 } },
   mythic:   { name: 'Mythic Egg',   price: 8000, radiant: 14, look: ['#4a1a5a', '#ffb0f0', 'rune'], odds: { unicorn: 40, phoenix: 34, dragon: 14, rhino: 12 } },
   cosmic:   { name: 'Cosmic Egg',   price: 10000, radiant: 35, look: ['#1a1440', '#a98bff', 'galaxy'], odds: { dragon: 16, unicorn: 16, phoenix: 14, tiger: 12, lion: 12, rhino: 10, axolotl: 8, wolf: 6, snowleopard: 6 } },
+  royalegg: { name: 'Royal Egg',    price: 14000, radiant: 60, vip: 1, look: ['#f6e6b0', '#d8a02a', 'galaxy'], odds: { unicorn: 22, phoenix: 22, dragon: 20, snowleopard: 12, lion: 12, tiger: 12 } }, // only on VIP Island
 };
 
 export const NEEDS = {
@@ -227,6 +229,17 @@ export const FOODS = {
   sugarcookie: { name: 'Sugar cookie', price: 0, fill: 24, kind: 'sweet', shop: 'oven' },
   ginger: { name: 'Gingerbread cookie', price: 0, fill: 26, kind: 'sweet', shop: 'oven' },
   berrycookie: { name: 'Berry jam cookie', price: 0, fill: 26, kind: 'sweet', shop: 'oven' },
+  // the Golden Table on VIP Island: very filling, and it makes pets feel loved too
+  goldnuts: { name: 'Golden nuts', price: 60, fill: 55, kind: 'crunchy', shop: 'vip', vip: 1, love: 10 },
+  royalsalad: { name: 'Royal salad', price: 70, fill: 60, kind: 'veg', shop: 'vip', vip: 1, love: 12 },
+  honeybugs: { name: 'Honey beetles', price: 75, fill: 65, kind: 'bugs', shop: 'vip', vip: 1, love: 12 },
+  jeweljelly: { name: 'Jewel jelly', price: 80, fill: 60, kind: 'sweet', shop: 'vip', vip: 1, love: 20 },
+  cheesetower: { name: 'Cheese tower', price: 85, fill: 70, kind: 'dairy', shop: 'vip', vip: 1, love: 14 },
+  caviar: { name: 'Pearl caviar', price: 95, fill: 70, kind: 'fish', shop: 'vip', vip: 1, love: 16 },
+  rosecake: { name: 'Rose cake', price: 100, fill: 75, kind: 'sweet', shop: 'vip', vip: 1, love: 25 },
+  truffle: { name: 'Truffle pasta', price: 110, fill: 85, kind: 'meal', shop: 'vip', vip: 1, love: 18 },
+  lobster: { name: 'Royal lobster', price: 140, fill: 100, kind: 'fish', shop: 'vip', vip: 1, love: 20 },
+  goldsteak: { name: 'Golden steak', price: 150, fill: 100, kind: 'meat', shop: 'vip', vip: 1, love: 22 },
 };
 export const KINDS = { fruit: 'Fruit', veg: 'Veggies', crunchy: 'Crunchy', meat: 'Meat', bugs: 'Bugs', fish: 'From the water', dairy: 'Dairy', sweet: 'Sweet', meal: 'Meals' };
 // what each animal really eats: its favorite food is one of these
@@ -424,6 +437,24 @@ export const WEAR = {
   tailgem: wr('Tail gem', 'tail', 420, 'rare'),
   taillamp: wr('Tail lantern', 'tail', 490, 'epic'),
   tailflame: wr('Tail flame', 'tail', 950, 'epic'),
+  // the Diamond Boutique on VIP Island
+  emperor: wr('Emperor crown', 'head', 4200, 'legendary', { vip: 1 }),
+  diadem: wr('Diamond tiara', 'head', 2800, 'legendary', { vip: 1 }),
+  plume: wr('Phoenix plume', 'head', 2200, 'epic', { vip: 1 }),
+  diaspecs: wr('Diamond glasses', 'face', 2100, 'epic', { vip: 1 }),
+  goldmask: wr('Golden mask', 'face', 1900, 'epic', { vip: 1 }),
+  rubycollar: wr('Ruby collar', 'neck', 1800, 'epic', { vip: 1 }),
+  goldchain: wr('Grand gold chain', 'neck', 1500, 'epic', { vip: 1 }),
+  auroragown: wr('Aurora gown', 'body', 2600, 'legendary', { vip: 1 }),
+  goldsuit: wr('Golden suit', 'body', 2400, 'legendary', { vip: 1 }),
+  velvetrobe: wr('Velvet robe', 'body', 2000, 'epic', { vip: 1 }),
+  diawings: wr('Diamond wings', 'back', 4800, 'legendary', { vip: 1 }),
+  goldwings: wr('Golden wings', 'back', 3600, 'legendary', { vip: 1 }),
+  empcape: wr('Emperor cape', 'back', 2600, 'legendary', { vip: 1 }),
+  diaboots: wr('Diamond boots', 'feet', 2200, 'legendary', { vip: 1 }),
+  rubyshoes: wr('Ruby shoes', 'feet', 1600, 'epic', { vip: 1 }),
+  comettail: wr('Comet tail', 'tail', 2600, 'legendary', { vip: 1 }),
+  diaring: wr('Diamond tail ring', 'tail', 1500, 'epic', { vip: 1 }),
 };
 export const DYES = ['#c9404f', '#e6788a', '#e0853a', '#e0b84a', '#8fb04a', '#3f8a5a', '#3f9aa8', '#5f9ad8', '#3a4aa0', '#8a5ab0', '#c98ad0', '#f4f0e6', '#8a8580', '#2a262c', '#7a4a2a', '#d9c09a'];
 export const DYE_PRICE = 25, STAND_MS = 600000, STAND_N = 6, OUTFITS = 4;
@@ -477,6 +508,15 @@ export const FURN = {
   starlight: { name: 'Star lamp',    slot: 'lamp', price: 140, cozy: 5, win: 1 },
   snowglobe: { name: 'Snow globe',   slot: 'table', price: 320, cozy: 9, prize: 1 },
   stockings: { name: 'Stockings',    slot: 'wall', price: 260, cozy: 7, prize: 1 },
+  // Palace Furniture on VIP Island
+  goldbed:  { name: 'Golden bed',    slot: 'bed',  price: 3200, cozy: 16, rate: 28, vip: 1 },
+  marblepool: { name: 'Marble pool', slot: 'tub',  price: 2800, cozy: 14, rate: 2.8, vip: 1 },
+  redcarpet: { name: 'Royal carpet', slot: 'rug',  price: 1400, cozy: 12, vip: 1 },
+  chandelier: { name: 'Crystal lamp', slot: 'lamp', price: 1600, cozy: 12, vip: 1 },
+  goldpalm: { name: 'Golden palm',   slot: 'plant', price: 1300, cozy: 11, vip: 1 },
+  unirocker: { name: 'Rocking unicorn', slot: 'toy', price: 1800, cozy: 13, vip: 1 },
+  portrait: { name: 'Royal portrait', slot: 'wall', price: 1500, cozy: 12, vip: 1 },
+  piano:    { name: 'Grand piano',   slot: 'table', price: 3000, cozy: 15, vip: 1 },
 };
 export const WALLS = [
   { id: '', name: 'As built', price: 0, color: null },
@@ -607,17 +647,19 @@ export const EXTRAS = { cream: 'Cream', choc: 'Chocolate', cherry: 'Cherry', min
 
 // ---- places, west to east along the bay -----------------------------------
 export const PLACES = {
-  school:  { name: 'School & Nursery', short: 'School',    ang: -38, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: '' },
-  market:  { name: 'Supermarket',      short: 'Market',    ang: 17,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
-  pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: 62,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
-  acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: -93, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: '' },
-  salon:   { name: 'Salon & Spa',      short: 'Spa', ang: -139, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
-  cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 180,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
-  furn:    { name: 'House & Furniture', short: 'Furniture', ang: 135,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
-  arena:   { name: 'Arena',            short: 'Arena',     ang: -11, dist: 44, color: '#b8402f', keeper: ['rhino', { neck: 'bandana' }], hello: 'Two pets, one ring. Who dares?' },
-  weapon:  { name: 'Weapon Store',     short: 'Weapons',   ang: 40, dist: 44, color: '#5f7086', keeper: ['badger', { neck: 'bandana' }], hello: 'Everything here is soft at the ends. Mostly.' },
+  school:  { name: 'School & Nursery', short: 'School',    ang: 153.6, color: '#c8574a', keeper: ['panda', { face: 'glasses', neck: 'bowtie' }], hello: '' },
+  market:  { name: 'Supermarket',      short: 'Market',    ang: 23,  color: '#5c9c4c', keeper: ['bunny', { head: 'straw' }], hello: 'Fresh this morning, all of it.' },
+  pizza:   { name: 'Pizza Shop',       short: 'Pizza',     ang: 51,  color: '#e0643a', keeper: ['raccoon', { head: 'chef', neck: 'bandana' }], hello: 'Pick your toppings, I do the rest!' },
+  acc:     { name: 'Accessory Shop',   short: 'Accessories', ang: 206.4, color: '#8a63b8', keeper: ['cat', { head: 'tophat', neck: 'pearls' }], hello: '' },
+  salon:   { name: 'Salon & Spa',      short: 'Spa', ang: 245.5, color: '#e0729a', keeper: ['llama', { head: 'flowers' }], hello: '' },
+  cafe:    { name: 'Cafe',             short: 'Cafe',      ang: 75,   color: '#2f9690', keeper: ['redpanda', { neck: 'scarf' }], hello: '' },
+  furn:    { name: 'House & Furniture', short: 'Furniture', ang: 111.7,  color: '#d98a2b', keeper: ['capybara', { neck: 'bandana' }], hello: '' },
+  arena:   { name: 'Arena',            short: 'Arena',     ang: 330, color: '#b8402f', keeper: ['rhino', { neck: 'bandana' }], hello: 'Two pets, one ring. Who dares?' },
+  weapon:  { name: 'Weapon Store',     short: 'Weapons',   ang: 295, color: '#5f7086', keeper: ['badger', { neck: 'bandana' }], hello: 'Everything here is soft at the ends. Mostly.' },
   hatchery: { name: 'Hatchery',        short: 'Hatchery',  inside: 'school', color: '#a98bff', keeper: ['turtle', { face: 'glasses' }], hello: 'Every egg is warm and waiting. Choose one.' },
-  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-27, -12.5], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
+  trade:   { name: 'Trading Post',     short: 'Trading',   at: [-40.6, -16.8], color: '#c98a3a', hello: 'Swap pets, outfits and coins. Fair trades only!' },
+  vip:     { name: 'VIP Harbor',       short: 'VIP Harbor', at: [7.4, -110.5], color: '#d8a63a' },
+  isle:    { name: 'VIP Island',       short: 'VIP Island', inside: 'vip', color: '#d8a63a' },
   home:    { name: 'Home',             short: 'Home',      hood: 1, color: '#4f86c6' },
 };
 
@@ -676,6 +718,15 @@ export const BUILDS = {
   arena: {
     hall: { name: 'Lobby',       color: '#b8402f', line: 'Pick who you want to battle.' },
     ring: { name: 'Battle ring', color: '#d09a2a', line: 'The sand, the crowd and the bell.' },
+    powers: { name: 'Power Room', color: '#9a6ae8', line: 'Get powers that work only in the ring.' },
+  },
+  isle: {
+    hall:    { name: 'Royal Gardens',    color: '#d8a63a', line: 'The fountain, the lawns and the Diamond Pool.' },
+    dine:    { name: 'Golden Table',     color: '#e0864a', line: 'Ten dishes you can eat nowhere else.' },
+    style:   { name: 'Diamond Boutique', color: '#8fc4f0', line: 'Crowns, wings and robes made of gold and gems.' },
+    gallery: { name: 'Skin Gallery',     color: '#c07ae8', line: 'The VIP skin draw, and the royal treatment.' },
+    home:    { name: 'Palace Furniture', color: '#b8c26a', line: 'A golden bed, a marble pool and more for your home.' },
+    palace:  { name: 'Throne Hall',      color: '#d0485c', line: 'The throne, the royal feast and the Royal Egg.' },
   },
   weapon: {
     hall:   { name: 'Weapon hall', color: '#5f7086', line: 'Swords, bows, staffs and one really good stick.' },

@@ -41,6 +41,11 @@ const G = {
   // tail
   tailbow: ['Wag and it waves.', { love: 6 }], tailflower: ['One flower, always fresh.', { bath: 8 }], tailribbon: ['Draws circles when you spin.', { trick: 5 }], tailbells: ['Rings when you are happy.', { love: 8 }], tailring: ['Pure gold, very lucky.', { coin: 1 }], tailplume: ['Balances every jump.', { trick: 8 }], tailstar: ['Points to the good jobs.', { job: 8 }], tailgem: ['Worth a lot, and it shows.', { coin: 3 }], taillamp: ['A small light for late study.', { school: 12 }], tailflame: ['A warm campfire that follows you.', { warm: 60 }],
   tailbaub: ['Shiny, round and full of cheer.', { love: 8 }], candytail: ['Sweet, but please don’t lick it.', { food: 15 }],
+  // from VIP Island
+  emperor: ['Only one animal in a thousand owns one.', { coin: 9, job: 10, love: 15 }], diadem: ['Thirteen diamonds, all real.', { coin: 7, love: 20 }], plume: ['Feathers that never burn out.', { warm: 70, run: 10 }], goldmask: ['Who could it be?', { trick: 18, coin: 3 }], diaspecs: ['See everything, in every color.', { school: 18, coin: 4 }],
+  rubycollar: ['Glows when your pet is happy.', { love: 30, coin: 3 }], goldchain: ['Heavy, loud and proud.', { coin: 5, job: 8 }], goldsuit: ['Woven from real gold thread.', { coin: 6, hard: 60 }], velvetrobe: ['The softest cloth in the world.', { rest: 30, warm: 50 }], auroragown: ['The northern lights, sewn into a dress.', { trick: 20, warm: 60 }],
+  empcape: ['Trimmed with snow-white wool.', { warm: 70, coin: 5 }], goldwings: ['They shine like the morning sun.', { run: 16, coin: 5 }], diawings: ['They ring like bells in the wind.', { run: 20, trick: 15, coin: 5 }], rubyshoes: ['Click your heels together!', { run: 12, trick: 10 }], diaboots: ['They leave sparkling footprints.', { run: 16, coin: 4, wet: 40 }],
+  diaring: ['It catches every bit of light.', { coin: 4 }], comettail: ['A little comet that stayed.', { run: 12, coin: 4, school: 8 }],
 };
 const CAP = { run: 40, rest: 100, school: 40, trick: 40, job: 35, coin: 15, food: 50, bath: 50, sleep: 50, love: 50, wet: 100, warm: 100, hard: 100, shade: 60 };
 const TEXT = {

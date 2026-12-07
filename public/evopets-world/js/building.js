@@ -29,7 +29,7 @@ export function makeBuilding(o0) {
     g.position.set(C0.x * (K - fx) + fx * g.position.x, F * g.position.y, C0.z * (K - fz) + fz * g.position.z); g.scale.set(g.scale.x * fx, g.scale.y * F, g.scale.z * fz); return g;
   };
   const add = (...l) => scene.add(...l.map(fitIn)), block = (x, z, r) => solid.push([x * K, z * K, r * F]), boxed = ([x1, z1, x2, z2]) => { const cx = (x1 + x2) / 2 * K, cz = (z1 + z2) / 2 * K, hx = (x2 - x1) / 2 * (x2 - x1 > LONG ? K : F), hz = (z2 - z1) / 2 * (z2 - z1 > LONG ? K : F); return [cx - hx, cz - hz, cx + hx, cz + hz]; }, blockBox = (x1, z1, x2, z2) => walls.push(boxed([x1, z1, x2, z2]));
-  const wm = c => dress(new T.MeshStandardMaterial({ color: c, roughness: 0.94 }), 'plaster', 0.26, 0.035, 0), trim = M.wood(o.trim || '#4a3424');
+  const wm = c => dress(new T.MeshStandardMaterial({ color: c, roughness: 0.94 }), 'plaster', 0.26, 0.035, 0), trim = o.trimMat || M.wood(o.trim || '#4a3424');
   const roomAt = (x, z) => { for (const k in rooms) { const r = rooms[k].r; if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return k; } return o.hall; };
 
   for (const k in rooms) for (const r of rooms[k].areas || [rooms[k].r]) { const { floor } = rooms[k]; const b = new T.Mesh(new T.BoxGeometry(r[2] - r[0], 0.3, r[3] - r[1]), FL[floor[0]](floor[1])); b.position.set((r[0] + r[2]) / 2, -0.15, (r[1] + r[3]) / 2); b.receiveShadow = true; scene.add(b); }

@@ -3,7 +3,7 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S, pet, finishNeed, stat, save, evolve, classPay, gotSkin } from './state.js';
-import { MYSTERY } from './skins.js';
+import { skinName, rarOf, isMystery } from './skins.js';
 import { RARITY, SKILLS, FURN, FOODS, CAFE, STAGES, SPECIES, LEVELS } from './data.js';
 import { cleanPet, evoLook } from './pet.js';
 import { more } from './gear.js';
@@ -51,7 +51,7 @@ export async function bath(extra) {
     cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.25 : 1; pos.set(t[0] - 0.5, 1.9, t[2] + 3.5 * k); look.set(t[0], 0.95, t[2]); },
     start() {
       p.fit = p.fitTo = Math.min(1, 1.15 / (p.size / p.fit));
-      p.root.position.set(t[0], { bucket: 0.71, clawfoot: 0.86, spa: 0.77 }[S.placed.tub] - 0.36 * p.size, t[2] - 0.1); p.face(-0.15); p.pose = 'sit'; p.mud = clamp((100 - from) / 100, 0.15, 1); p.wetTo = 1; sfx('splash'); app.fx.burst('drop', V.set(t[0], 0.9, t[2]), 14, { vy: 2, g: 7, size: 0.12 });
+      p.root.position.set(t[0], { bucket: 0.71, clawfoot: 0.86, spa: 0.77, marblepool: 0.77 }[S.placed.tub] - 0.36 * p.size, t[2] - 0.1); p.face(-0.15); p.pose = 'sit'; p.mud = clamp((100 - from) / 100, 0.15, 1); p.wetTo = 1; sfx('splash'); app.fx.burst('drop', V.set(t[0], 0.9, t[2]), 14, { vy: 2, g: 7, size: 0.12 });
     },
     down(e) { this.on = true; this.lx = e.clientX; this.ly = e.clientY; }, up() { this.on = false; },
     move(e) { if (!this.on) return; const d = Math.hypot(e.clientX - this.lx, e.clientY - this.ly); this.lx = e.clientX; this.ly = e.clientY; if (rayPet(e)) this.scrub(Math.min(50, d), app.raycaster.intersectObject(app.pet.root, true)[0].point); },
@@ -73,7 +73,7 @@ export async function sleep() {
   app.setAct({
     key: 'sleep', title: 'Bedtime', hint: 'Shh. Tap the fireflies to help your pet drift off.', value: () => N.sleep,
     cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.25 : 1; pos.set(b[0] + 0.7, 1.7, b[2] + 3.6 * k); look.set(b[0], 0.7, b[2]); },
-    start() { p.fit = p.fitTo = Math.min(1, 1.2 / (p.size / p.fit)); p.root.position.set(b[0] + 0.1, { mat: 0.13, cushion: 0.3, bunk: 0.5, canopy: 0.55 }[S.placed.bed], b[2]); p.face(0.35); p.pose = 'lie'; home.dimTo = 1; },
+    start() { p.fit = p.fitTo = Math.min(1, 1.2 / (p.size / p.fit)); p.root.position.set(b[0] + 0.1, { mat: 0.13, cushion: 0.3, bunk: 0.5, canopy: 0.55, goldbed: 0.56 }[S.placed.bed], b[2]); p.face(0.35); p.pose = 'lie'; home.dimTo = 1; },
     down(e) {
       let best = null, bd = 52; for (const d of dreams) { const s = app.toScreen(d.m.position); const q = Math.hypot(s.x - e.clientX, s.y - e.clientY); if (q < bd) { bd = q; best = d; } }
       if (best) this.pop(best);
@@ -108,9 +108,9 @@ export async function eat(model, fills, opt = {}) {
 }
 
 // ---- evolve ----------------------------------------------------------------------
-// opening a mystery skin: the pet glows brighter and brighter, and comes out in its new coat
+// a skin from the draw: the pet glows brighter and brighter, and comes out in its new coat (it already has the skin)
 export function skinShow(id) {
-  const p = app.pet, pt = pet(), m = MYSTERY[id], c = RARITY[m.rar].color, q = p.root.position.clone(), T0 = m.rar === 'legendary' ? 3 : 2.2; let t = 0, done = false; gotSkin(pt, id);
+  const p = app.pet, pt = pet(), m = { name: skinName(pt.species, pt.breed, id), rar: rarOf(pt.species, id), line: isMystery(id) ? `Only a ${SPECIES[pt.species].name.toLowerCase()} can find it` : 'A real coat' }, c = RARITY[m.rar].color, q = p.root.position.clone(), T0 = m.rar === 'legendary' ? 3 : 2.2; let t = 0, done = false;
   app.setAct({
     key: 'evolve', title: '', hint: '', value: null, locked: true, dark: true,
     cam(pos, look) { const k = innerWidth < innerHeight * 0.8 ? 1.5 : 1, a = -0.5 + t * 0.28, s = Math.max(0.6, p.size), d = done ? 4.6 : 4.2 - Math.min(1, t / T0) * 0.6; pos.set(q.x + Math.sin(a) * d * s * k * 0.82, q.y + 0.9 * s, q.z + Math.cos(a) * d * s * k * 0.82); look.set(q.x, q.y + 0.66 * s, q.z); },
@@ -118,7 +118,7 @@ export function skinShow(id) {
     update(dt) {
       t += dt; const k = Math.min(1, t / T0);
       if (!done) { p.burn = Math.pow(k, 2); p.surge = 1 + k; p.root.rotation.y = k * k * 6.283; for (let i = 0; i < 2; i++) { const a = t * 5 + i * 3.14, r = (1.6 - k) * p.size; app.fx.add('glow', V.set(q.x + Math.cos(a) * r, q.y + (0.1 + (t * 0.8 + i * 0.5) % 1.3) * p.size, q.z + Math.sin(a) * r), { vy: 0.3, size: 0.3 * p.size, life: 0.6, color: i ? c : '#ffffff' }); } if (k > 0.85) app.shake = (k - 0.85); }
-      if (t > T0 && !done) { done = true; app.refreshPet(); app.fitPet(true); p.burn = 1; p.joy = 4; p.root.rotation.y = 0.2; app.flashWhite(); sfx('evo'); voice(pt.species); shock(q, c, 6, 1.1); for (let i = 0; i < 46; i++) app.fx.add(i % 3 ? 'spark' : 'glow', V.set(q.x + Math.random() - 0.5, q.y + 0.4 + Math.random() * p.size, q.z + Math.random() - 0.5), { vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, vy: Math.random() * 4, g: 2, size: 0.4, life: 1.5, color: i % 2 ? c : '#ffffff' }); app.bigTitle('Mystery skin', m.name, `${RARITY[m.rar].name} · ${m.line}`, c, 'on evo'); }
+      if (t > T0 && !done) { done = true; app.refreshPet(); app.fitPet(true); p.burn = 1; p.joy = 4; p.root.rotation.y = 0.2; app.flashWhite(); sfx('evo'); voice(pt.species); shock(q, c, 6, 1.1); for (let i = 0; i < 46; i++) app.fx.add(i % 3 ? 'spark' : 'glow', V.set(q.x + Math.random() - 0.5, q.y + 0.4 + Math.random() * p.size, q.z + Math.random() - 0.5), { vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, vy: Math.random() * 4, g: 2, size: 0.4, life: 1.5, color: i % 2 ? c : '#ffffff' }); app.bigTitle(isMystery(id) ? 'Mystery skin' : 'Real skin', m.name, isMystery(id) ? `${RARITY[m.rar].name} · ${m.line}` : m.line, c, 'on evo'); }
       if (done) p.burn = Math.max(0, p.burn - dt); if (t > T0 + 4.4) app.endAct();
     },
     end() { p.burn = 0; p.face(0); p.root.position.copy(q); document.body.classList.remove('cine'); app.evoTitle(null); if (!done) { app.refreshPet(); app.fitPet(); } app.say(`New skin: ${m.name}!`, 'goal'); },

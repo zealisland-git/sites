@@ -1,6 +1,19 @@
 {
   "updates": [
     {
+      "v": 6,
+      "date": "December 6, 2026",
+      "title": "VIP Island, Arena powers and a tidier town",
+      "notes": [
+        "VIP Island is open! The golden boat leaves from the new VIP Harbor, north of the town square. You need a ticket for one day (3,000 coins) or an Evo pet with a legendary skin. If you go without, your leading pet goes down one level.",
+        "The shops on VIP Island sell food, accessories, furniture and an egg that you can get nowhere else. Its skin draw finds legendary skins far more often.",
+        "Read the rules when you get there. Break even one, and you are banned for a week and your leading pet goes down one level.",
+        "The Arena has a Power Room. Get powers that work only in battles, and take two into each battle.",
+        "Every animal has its own mystery skins now, and its own real skins with patterns drawn on the fur. Pets keep the skins they already have.",
+        "The town is bigger and tidier. The shops stand around a ring road, eight streets lead to them from the square, and every street has a sign."
+      ]
+    },
+    {
       "v": 5,
       "date": "December 6, 2026",
       "title": "The Arena, the Weapon Store and Evo skins",
