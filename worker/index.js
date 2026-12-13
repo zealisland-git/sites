@@ -12,6 +12,7 @@
 // /api/brain-blast/* saves Brain Blast Arena progress: see brain-blast.js.
 // /api/amc8/* keeps the online copy of the AMC 8 Prep site's practice results: see amc8.js.
 // /api/evopets/* lets EvoPets:World players pat and gift each other: see evopets.js.
+// /api/evopets/ring is a WebSocket to the battle two of them are in: see evopets-ring.js.
 // (/api/tumbletail/* is the same thing under the game's old name, for pages still open from before.)
 // /api/kitclash/* passes connection details between two Kitclash players: see kitclash.js.
 
@@ -19,6 +20,8 @@ import { brainBlast } from './brain-blast.js';
 import { amc8 } from './amc8.js';
 import { evopets } from './evopets.js';
 import { kitclash } from './kitclash.js';
+import { ringSide } from './evopets-duel.js';
+export { EvoRing } from './evopets-ring.js'; // the Durable Object for battles in EvoPets:World (see wrangler.jsonc)
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -212,6 +215,13 @@ async function asciiArt(request, env, path) {
   return fail(404, 'Unknown request.');
 }
 
+// two EvoPets:World players in a battle are connected to the same ring, if they have a pass for it
+async function evoRing(request, env, q) {
+  if (request.headers.get('upgrade') !== 'websocket' || !env.EVO_RING) return fail(426, 'This needs a WebSocket.');
+  const id = q.get('id'), me = await ringSide(env.DB, id, q.get('p')); if (!me) return fail(403, 'That battle is over.');
+  return env.EVO_RING.get(env.EVO_RING.idFromName(id)).fetch(new Request('https://ring/', { headers: { upgrade: 'websocket', 'x-ring-id': id, 'x-ring-side': String(me.side), 'x-ring-pet': JSON.stringify(me.f) } }));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -239,6 +249,7 @@ export default {
     const tt = /^\/api\/(?:evopets|tumbletail)\/(.+)$/.exec(url.pathname);
     if (tt) {
       try {
+        if (tt[1] === 'ring') return await evoRing(request, env, url.searchParams);
         return await evopets(request, env, tt[1].replace(/\/+$/, ''));
       } catch (err) {
         console.error('evopets api error', err && err.stack || err);

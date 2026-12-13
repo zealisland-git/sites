@@ -18,15 +18,16 @@ const face = p => `<img src="${K.petThumb(K.petDesc(p))}" alt="">`;
 let agreed = false, busy = false, ticks = new Set(), used = { run: 0, lawn: 0, bare: 0 }, warned = {};
 
 // ---- the ticket booth and the boat -------------------------------------------------------------
+const bannedBox = () => { K.modal(`<h2>You are banned</h2><p>You broke a rule on VIP Island. The guards will let you back in <b>${span(banLeft())}</b>, on ${when(S.vip.ban)}.</p><div class="row"><button class="btn" data-do="closeModal">OK</button></div>`); sfx('no'); };
 export function vipGate() {
   app.target = null; app.path = null; if (app.act || busy) return; const ban = banLeft(), left = ticketLeft(), l = legends(), p = pet(), poor = S.coins < VIP_PRICE;
-  if (ban) { K.modal(`<h2>You are banned</h2><p>You broke a rule on VIP Island. The guards will let you back in <b>${span(ban)}</b>, on ${when(S.vip.ban)}.</p><div class="row"><button class="btn" data-do="closeModal">OK</button></div>`); sfx('no'); return; }
-  const row = (ok, t, s, btn = '') => `<div class="need ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i><span><b>${t}</b><small>${s}</small></span>${btn}</div>`;
+  if (ban) return bannedBox(); const free = S.vip.free > 0;
+  const row = (ok, t, s, btn = '') => `<div class="vneed ${ok ? 'ok' : ''}"><i>${ok ? '✓' : '✗'}</i><span><b>${t}</b><small>${s}</small></span>${btn}</div>`;
   K.modal(`<h2>VIP Island</h2><p>You need one of these two things.</p><div class="vipneed">
-    ${row(left, 'A ticket for one day', left ? `Yours for another ${span(left)}. All your pets can come.` : 'All your pets can come.', left ? '' : `<button class="btn sm" data-do="vipTicket" ${poor ? 'disabled' : ''}>${K.price(coins(VIP_PRICE))}</button>`)}
+    ${row(left, 'A ticket for one day', left ? `Yours for another ${span(left)}. All your pets can come.` : free ? `You have a free one from the advent calendar. It is good for ${VIP_HOURS} hours from when you use it.` : 'All your pets can come.', left ? '' : free ? '<button class="btn sm leaf" data-do="vipFree">Use it</button>' : `<button class="btn sm" data-do="vipTicket" ${poor ? 'disabled' : ''}>${K.price(coins(VIP_PRICE))}</button>`)}
     ${row(l.length, 'An Evo pet with a legendary skin', l.length ? `You have ${names(l)}. Without a ticket, your other pets stay in your house.` : 'You don’t have one yet. Legendary skins come from the skin draw.')}</div>
-    ${left || l.length ? `<div class="vipwho">${(left ? [p, ...team()] : [...(isLegend(p) ? [p] : [l[0]]), ...team().filter(q => isLegend(q) && q !== l[0])]).slice(0, 6).map(face).join('')}</div>` : `<p class="warn">If you go without one, the guard takes a level away from your leading pet, ${K.esc(p.name)}.</p>`}
-    <div class="row"><button class="btn alt" data-do="closeModal">Not now</button>${left || l.length ? '<button class="btn leaf" data-do="vipSail">Sail to VIP Island</button>' : '<button class="btn berry" data-do="vipSneak">Go without</button>'}</div>`);
+    ${left || l.length ? `<div class="vipwho">${(left ? [p, ...team()] : [...(isLegend(p) ? [p] : [l[0]]), ...team().filter(q => isLegend(q) && q !== l[0])]).slice(0, 6).map(face).join('')}</div>` : `<p class="warn">If you get on the boat without one, the guard takes a level away from your leading pet, ${K.esc(p.name)}.</p>`}
+    <div class="row"><button class="btn alt" data-do="closeModal">Not now</button>${left || l.length ? '<button class="btn leaf" data-do="vipSail">Sail to VIP Island</button>' : ''}</div>`);
 }
 async function sail() {
   if (banLeft() || app.act || busy) return vipGate(); const l = legends(); if (!ticketLeft() && !l.length) return vipGate();
@@ -34,11 +35,15 @@ async function sail() {
   if (!Object.keys(pet().wear).length) { const none = !S.wear.length; K.modal(`<h2>Dress code</h2><p>Everybody on VIP Island wears something nice, and ${K.esc(pet().name)} is wearing nothing at all. ${none ? 'Buy something at the Accessory Shop first.' : 'Dress up first.'}</p><div class="row"><button class="btn alt" data-do="closeModal">Not now</button><button class="btn" data-do="${none ? 'go:acc' : 'vipDress'}">${none ? 'Go to the shop' : 'Dress up'}</button></div>`); return; }
   K.closeModal(); K.closePanel(true); agreed = false; used = { run: 0, lawn: 0, bare: 0 }; warned = {}; app.vipPass = true; try { await app.goTo('isle'); } finally { app.vipPass = false; } if (app.place.key === 'isle') rulesBox();
 }
-const down = p => (p.stage > 1 ? `go down one level, from ${LEVELS[p.stage - 1]} to ${LEVELS[p.stage - 2]}` : 'lose all its growth');
+// the boat itself: anybody can try to get on. What happens without a ticket is written at the booth, not here
+export function vipBoard() {
+  app.target = null; app.path = null; if (app.act || busy) return; if (banLeft()) return bannedBox(); if (ticketLeft() || legends().length) return sail();
+  if (S.vip.free > 0) { K.modal(`<h2>The boat to VIP Island</h2><p>You have a free ticket from the advent calendar. It is good for ${VIP_HOURS} hours from when you use it.</p><div class="row"><button class="btn alt" data-do="closeModal">Not now</button><button class="btn leaf" data-do="vipFree:sail">Use it and sail</button></div>`); return; }
+  K.modal(`<h2>The boat to VIP Island</h2><p>The boat is about to leave. Tickets are sold at the booth next to it.</p><div class="row"><button class="btn alt" data-do="closeModal">Not now</button><button class="btn leaf" data-do="vipSneak">Get on board</button></div>`);
+}
 function sneak() {
-  const p = pet(); K.ask('Go without?', `There is a guard at the boat. ${K.esc(p.name)} will ${down(p)}.`, 'Go anyway', () => {
-    const was = p.stage, low = demote(p); app.refreshPet(); app.fitPet(); app.shake = 0.8; sfx('no'); K.refreshAll(); K.modal(`<h2>Caught!</h2>${fell(p, was, low)}<p>You can’t get in without a ticket or an Evo pet with a legendary skin.</p><div class="row"><button class="btn" data-do="closeModal">OK</button></div>`);
-  }, 'berry');
+  if (banLeft() || ticketLeft() || app.act || busy) return; const p = pet(), was = p.stage, low = demote(p); app.refreshPet(); app.fitPet(); app.shake = 0.8; sfx('no'); K.refreshAll();
+  K.modal(`<h2>Caught!</h2><p>The guard asks for your ticket, and you don’t have one.</p>${fell(p, was, low)}<p>You can only come along with a ticket, or with an Evo pet that has a legendary skin.</p><div class="row"><button class="btn" data-do="closeModal">OK</button></div>`);
 }
 const fell = (p, was, low) => `<div class="vipwho">${face(p)}</div><p>${low ? `<b>${K.esc(p.name)}</b> went down one level: ${K.lvPill(was)} → ${K.lvPill(p.stage)}${was >= 7 ? '<br>Its breed and skins come back when it is Evo again.' : ''}` : `<b>${K.esc(p.name)}</b> is a baby and can’t go down a level, so it lost all its growth.`}</p>`;
 
@@ -69,7 +74,7 @@ async function breakRule(id, line) {
   app.frozen = false; await app.goTo('town'); app.refreshPet(); app.fitPet(true); K.refreshAll(); busy = false;
   K.modal(`<h2>Banned for a week</h2><p>${RULES[n].w} That breaks rule ${n + 1}: <b>${RULES[n].t}</b></p>${fell(p, was, low)}<p>You can come back on <b>${when(S.vip.ban)}</b>.</p><div class="row"><button class="btn" data-do="closeModal">OK</button></div>`);
 }
-app.vipGate = vipGate; app.vipTempt = tempt;
+app.vipGate = vipGate; app.vipBoard = vipBoard; app.vipTempt = tempt;
 
 // ---- the menus on the island -----------------------------------------------------------------------
 const pass = () => { const l = ticketLeft(); return l ? `Your ticket is good for another <b>${span(l)}</b>.` : `You are here because <b>${K.esc(pet().name)}</b> has a legendary skin.`; };
@@ -83,6 +88,7 @@ export const VIP_ROOMS = {
   palace: () => { const e = EGGS.royalegg, left = roomLeft(); return `<p>The throne, the feast and the presents belong to the palace. The egg is for sale.</p><div class="evohero" style="--pc:${e.look[1]}"><img src="${K.thumb('egg', 'royalegg')}" alt=""><h3>${e.name}</h3><div class="odds">${Object.entries(e.odds).map(([k, w]) => { const t = Object.values(e.odds).reduce((a, b) => a + b, 0); return `<div><span>${SPECIES[k].name}</span>${K.pill(k)}<b>${Math.round(w / t * 100)}%</b></div>`; }).join('')}<div><span>Radiant coat</span><i class="pill rad">Shiny</i><b>${e.radiant}%</b></div></div><button class="btn wide" data-do="vipEgg" ${S.coins >= e.price && left > 0 && !S.egg ? '' : 'disabled'}>${S.egg ? 'Hatch your other egg first' : left > 0 ? `Buy for ${K.price(coins(e.price))}` : 'Your home is full'}</button></div>`; },
 };
 export const VIP_DO = {
+  vipFree: then => { if (ticketLeft() || banLeft() || !(S.vip.free > 0)) return; S.vip.free--; S.vip.until = Date.now() + VIP_HOURS * 3600000; save(); sfx('buy'); K.hud(); if (then === 'sail') sail(); else vipGate(); },
   vipTicket: () => { if (ticketLeft() || banLeft() || !spend(VIP_PRICE)) return; S.vip.until = Date.now() + VIP_HOURS * 3600000; save(); sfx('buy'); K.hud(); vipGate(); },
   vipSail: () => sail(), vipSneak: () => { if (!ticketLeft() && !legends().length) sneak(); }, vipDress: () => { K.closeModal(); K.openTab('dress'); },
   vipTick: i => { const b = $(`#modal [data-do="vipTick:${i}"]`), ok = $('#modal [data-do="vipAgree"]'); if (!b || ticks.has(i)) return; ticks.add(i); b.setAttribute('aria-pressed', 'true'); sfx('tap'); const all = ticks.size === RULES.length; ok.textContent = all ? 'I promise' : `I promise (${ticks.size} of ${RULES.length})`; ok.disabled = !all; },

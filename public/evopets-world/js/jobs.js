@@ -12,6 +12,7 @@ import { body } from './anatomy.js';
 import { petThumb, esc } from './thumbs.js';
 import { sfx, voice } from './audio.js';
 import { bakeCookies } from './bake.js';
+import { smith, snacks } from './jobs3.js';
 import { sorter, painter, stylist, stretch, topIt } from './jobs2.js';
 
 const V = new T.Vector3(), $ = s => document.querySelector(s), pickN = (a, n) => { const b = [...a]; const o = []; while (o.length < n && b.length) o.push(b.splice(Math.floor(Math.random() * b.length), 1)[0]); return o; };
@@ -22,7 +23,7 @@ export function startJob(id) {
   if (id === 'school') { app.goTo('school', 'hatchery').then(() => eggKeeper()); return; }
   if (id === 'baker') { app.goTo('cafe', 'kitchen').then(() => bakeCookies()); return; }
   const again = () => startJob(id);
-  if (id === 'market') sorter(again); else if (id === 'furn') painter(again); else if (id === 'acc') stylist(shift, finish, customer, pickN(SPECS, 6)); else if (id === 'salon') app.goTo('salon', 'style').then(groomer); else counterJob(id);
+  if (id === 'weapon') app.goTo('weapon', 'shield').then(() => smith(again)); else if (id === 'arena') app.goTo('arena', 'ring').then(() => snacks(again)); else if (id === 'market') sorter(again); else if (id === 'furn') painter(again); else if (id === 'acc') stylist(shift, finish, customer, pickN(SPECS, 6)); else if (id === 'salon') app.goTo('salon', 'style').then(groomer); else counterJob(id);
 }
 
 // ---- the job panel on screen -----------------------------------------------------------------

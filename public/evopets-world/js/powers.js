@@ -1,8 +1,8 @@
 // Evo powers: one per animal, used with the Power button (or Q) once a pet is Evo.
 import T from './three.js';
 import { app } from './app.js';
-import { S, pet, team, petById, stat, save, earn, finishNeed } from './state.js';
-import { SPECIES, POWERS } from './data.js';
+import { S, pet, team, petById, stat, save, earn, fillNeeds, HOLD } from './state.js';
+import { SPECIES, POWERS, NEEDS, LEVELS } from './data.js';
 import { cyl, tor, ball, box, grp, at, rot, sc, ring, glow, star, clamp, damp, dispose } from './build.js';
 import { U, NOISE, surf } from './gfx.js';
 import { M, bush } from './arch.js';
@@ -53,8 +53,12 @@ export function updatePickups(dt) {
 }
 
 // ---- using it ------------------------------------------------------------------------------
+// what the needs powers fill: some animals are good at two needs, the others do all four
+const GIVES = { koala: ['sleep', 'love'], deer: ['food', 'love'], giraffe: ['food', 'love'] }, SKYGIVES = { night: 'sleep', rain: 'bath' };
+export const powerFills = sp => { const k = SPECIES[sp].evo.power.kind; return k === 'heal' ? GIVES[sp] || Object.keys(NEEDS) : k === 'sky' ? [SKYGIVES[SPECIES[sp].sky] || 'love'] : k === 'calm' ? Object.keys(NEEDS) : null; };
+const mins = `${HOLD / 60} minutes`, named = l => (l.length > 3 ? 'Every need' : l.map(k => NEEDS[k].name).join(' and '));
 export function usePower(id) {
-  const Q = id ? petById(id) : pet(), P = powerOf(Q); if (!P || app.act || app.frozen) return; if (app.place.key === 'isle') { app.vipTempt('power'); return; } if (pw.on) { app.say('One power at a time!'); return; }
+  const Q = id ? petById(id) : pet(), P = powerOf(Q); if (app.act || app.frozen) return; if (!P) { app.noPower && app.noPower(); return; } if (app.place.key === 'isle') { app.vipTempt('power'); return; } if (pw.on) { app.say('One power at a time!'); return; }
   if (coolLeft(Q.id) > 0) { app.say(`${P.name} will be ready in ${Math.ceil(coolLeft(Q.id))} s.`); sfx('no'); return; }
   if (OUT[P.kind] && app.place !== app.town) { app.say(`Go outside to use ${P.name}.`); sfx('no'); return; }
   // the leader moves; the look and the sound come from the pet whose power it is
@@ -71,13 +75,13 @@ function fly(p, c, el) { p.flying = true; pw.fly = true; start('fly', 13, (k, dt
 function nova(p, c, el) { p.roar = 1.6; sfx('boom'); app.shake = 0.7; const q = p.root.position.clone(); for (let i = 0; i < 3; i++) setTimeout(() => app.place === app.town && shock(q, i % 2 ? '#ffffff' : c, 8 + i * 2, 1.1), i * 160); spray(q, c, 40, { v: 5, vy: 2.4, r: 1 }); if (el === 'earth') for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, m = new T.Mesh(new T.DodecahedronGeometry(0.35 + Math.random() * 0.35), M.stone('#6d6052')); m.position.set(q.x + Math.cos(a) * 2.4, -0.6, q.z + Math.sin(a) * 2.4); m.castShadow = true; fxMesh(m, 2.4, k => { m.position.y = -0.6 + Math.sin(Math.min(1, k * 2.4) * Math.PI / 2) * 0.8 - Math.max(0, k - 0.7) * 3; }); } if (el === 'crystal') for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28, m = new T.Mesh(new T.OctahedronGeometry(0.14), crystal(c, 1.2)); m.scale.y = 3; m.rotation.z = Math.PI / 2; m.rotation.y = -a; fxMesh(m, 1, k => { m.position.set(q.x + Math.cos(a) * (1 + k * 8), 0.8, q.z + Math.sin(a) * (1 + k * 8)); m.material = m.material; m.scale.setScalar(1 - k); }); } dropCoins(V.set(q.x, 1, q.z).clone(), 14, 5.5, 4); app.say('Coins! Run and grab them.', 'coin'); start('nova', 0.8, () => {}, () => {}); }
 function hunt(p, c, el) { const q = p.root.position, to = new T.Vector3(); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = 10 + Math.random() * 24; to.set(q.x + Math.cos(a) * r, 0, q.z + Math.sin(a) * r); const b = to.clone(); app.town.collide(to, 0.8); if (to.distanceTo(b) < 0.3 && to.distanceTo(q) > 9) break; } treasure(to, 72); spray(q, c, 20, { vy: 2 }); start('treasure', 1.6, k => { V.lerpVectors(q, to, k); for (let i = 0; i < 2; i++) app.fx.add('glow', W.set(V.x + (Math.random() - 0.5), 0.6 + Math.sin(k * 9) * 0.3 + Math.random() * 0.5, V.z + (Math.random() - 0.5)), { vy: 0.3, size: 0.5, life: 1.8, color: c }); }, () => {}); app.say('Follow the beam of light to the treasure!'); }
 function heal(p, c, el, sp) {
-  const N = pet().needs, give = caster().species === 'koala' ? { sleep: 40, love: 25 } : ['deer', 'giraffe'].includes(caster().species) ? { food: 40, love: 25 } : { food: 22, bath: 22, sleep: 22, love: 22 }; for (const [k, v] of Object.entries(give)) { const a = N[k]; N[k] = Math.min(100, a + v); finishNeed(k, a, N[k], 0.4); }
+  const give = powerFills(caster().species); fillNeeds(give); p.mud = 0;
   const q = p.root.position.clone(); beam(q, c, 10, 2.2, 1.6); spray(q, c, 40, { vy: 1.4, r: 1.6, life: 2.2 }); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = 0.8 + Math.random() * 2.2, s = 0.5 + Math.random() * 0.6, f = el === 'sand' ? (i % 3 ? bush(0, 0, 0, 1) : sc(cyl(0.4, 0.4, 0.03, new T.MeshStandardMaterial({ color: '#2f8a9a', roughness: 0.05 }), 0, 0.02, 0), 1)) : el === 'dream' ? star(0.1, 0.03, glow(c, 1.6), 0, 0.4, 0) : grp(cyl(0.012, 0.014, 0.4, '#5f8a3a', 0, 0.2, 0, 6), ...ring(6, b => ball(0.06, glow(i % 2 ? c : '#ffd0e0', 0.7), Math.cos(b) * 0.07, 0.4, Math.sin(b) * 0.07, 1, 0.4, 1))); f.position.set(q.x + Math.cos(a) * r, 0, q.z + Math.sin(a) * r); fxMesh(f, 4, k => f.scale.setScalar(s * Math.min(1, k * 4) * (1 - Math.max(0, k - 0.75) * 4))); }
-  app.say(Object.keys(give).length > 2 ? 'Every need feels better!' : `${Object.keys(give).map(k => k[0].toUpperCase() + k.slice(1)).join(' and ')} refilled!`, 'goal'); start('heal', 1.2, () => {}, () => {});
+  app.say(`${named(give)} ${give.length > 1 && give.length < 4 ? 'are' : 'is'} full, and ${give.length > 1 && give.length < 4 ? 'stay' : 'stays'} full for ${mins}!`, 'goal'); start('heal', 1.2, () => {}, () => {});
 }
-function sky(p, c, el, sp) { const N = pet().needs, mode = sp.sky, k = mode === 'night' ? 'sleep' : mode === 'rain' ? 'bath' : 'love', a = N[k]; N[k] = Math.min(100, a + 40); finishNeed(k, a, N[k], 0.4); p.roar = 2; pw.sky = { mode, t: 60 }; beam(p.root.position.clone(), c, 26, 2, 1.4); app.say(mode === 'night' ? 'Night falls. Sleep goes up!' : mode === 'rain' ? 'Here comes the rain! Bath goes up!' : 'The sky is dancing. Love goes up!', 'goal'); start('sky', 1.2, () => {}, () => {}); }
+function sky(p, c, el, sp) { const mode = sp.sky, k = SKYGIVES[mode] || 'love'; fillNeeds([k]); p.roar = 2; pw.sky = { mode, t: 60 }; beam(p.root.position.clone(), c, 26, 2, 1.4); app.say(`${mode === 'night' ? 'Night falls.' : mode === 'rain' ? 'Here comes the rain!' : 'The sky is dancing.'} ${NEEDS[k].name} is full, and stays full for ${mins}!`, 'goal'); start('sky', 1.2, () => {}, () => {}); }
 let bubble = null;
-function calm(p, c) { S.calm = Date.now() + 90000; shock(p.root.position.clone(), c, 6); spray(p.root.position, c, 30, { life: 2 }); app.say('Needs will not drop for 90 seconds.', 'goal'); start('calm', 1, () => {}, () => {}); }
+function calm(p, c) { S.calm = Date.now() + HOLD * 1000; shock(p.root.position.clone(), c, 6); spray(p.root.position, c, 30, { life: 2 }); app.say(`No need drops for ${mins}!`, 'goal'); start('calm', 1, () => {}, () => {}); }
 
 const auroraM = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false, uniforms: { uTime: U.time, k: { value: 0 } }, vertexShader: 'varying vec2 vUv; uniform float uTime; void main(){ vUv = uv; vec3 p = position; p.z += sin(p.x * .05 + uTime * .25) * 9. + sin(p.x * .12 - uTime * .4) * 3.; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: `varying vec2 vUv; uniform float uTime, k; ${NOISE} void main(){ float n = vn(vec3(vUv.x * 26. + uTime * .3, vUv.y * .8, uTime * .25)) * .7 + vn(vec3(vUv.x * 70., vUv.y * 2., uTime * .5)) * .3; float a = pow(1. - vUv.y, 1.6) * smoothstep(0., .12, vUv.y) * smoothstep(.25, .8, n) * smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x); vec3 c = mix(vec3(.15, 1., .55), vec3(.55, .25, 1.), smoothstep(.15, .8, vUv.y + vn(vec3(vUv.x * 5., 1., uTime * .1)) * .3)); gl_FragColor = vec4(c * 1.5, a * k * .85); }` }); auroraM.userData.shared = true;
 let aurora = null;

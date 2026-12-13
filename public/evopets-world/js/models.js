@@ -8,6 +8,7 @@ import { wearThumb } from './pet.js';
 import { crystal, flame } from './evo.js';
 import { XFOOD, XFURN } from './holiday.js';
 import { VFOOD, VFURN } from './vipitems.js';
+import { MORE_HOMES } from './homes.js';
 
 const WOOD = M.wood('#85603f'), DWOOD = M.wood('#4f3826'), CREAM = '#e9dfca', INK = '#26201f', GREEN = '#5f7a3c', KNIT = c => surf('knit', c, { scale: 1.6, bump: 0.02, roughness: 1 }), CLO = c => M.cloth(c), GOLD = () => M.brass();
 
@@ -81,6 +82,7 @@ Object.assign(FURN_MODEL, XFURN, VFURN);
 const lampGlass = () => mat('#fff0cc', { transparent: true, opacity: 0.35, roughness: 0.05 });
 // ---- homes seen from outside (front faces +z) -------------------------------------
 export const HOME_MODEL = {
+  ...MORE_HOMES,
   box: () => { const c = surf('fabric', '#a37c4f', { scale: 0.9, bump: 0.02, roughness: 0.95 }); return grp(box(3.0, 1.9, 2.6, c, 0, 0.95, 0, 0.01), box(1.2, 1.25, 0.06, '#2b1c11', 0, 0.63, 1.3, 0.01), rot(box(3.0, 0.03, 1.0, c, 0, 2.05, 1.6, 0), -0.7), rot(box(3.0, 0.03, 1.0, c, 0, 2.05, -1.6, 0), 0.7), rot(box(1.0, 0.03, 2.6, c, 1.85, 2.0, 0, 0), 0, 0, 0.6), rot(box(1.0, 0.03, 2.6, c, -1.85, 2.0, 0, 0), 0, 0, -0.6), box(0.26, 1.92, 2.62, '#bfa27a', 1.0, 0.95, 0, 0.005), box(1.3, 0.05, 1.0, KNIT('#6d5a4a'), 0, 0.03, 1.7, 0.02)); },
   hut: () => grp(...Array.from({ length: 11 }, (_, i) => [-1, 1].map(k => rot(cyl(0.15, 0.15, 4.4, M.wood(i % 2 ? '#7a5a3d' : '#6d4f35', 1), 0, 0.2 + i * 0.27, k * 1.9, 10), 0, 0, Math.PI / 2))).flat(), ...Array.from({ length: 11 }, (_, i) => [-1, 1].map(k => rot(cyl(0.15, 0.15, 4.0, M.wood('#735438', 1), k * 2.1, 0.33 + i * 0.27, 0, 10), Math.PI / 2))).flat(), at(gable(4.3, 4.0, 1.7, { mat: M.plank('#5f6b44'), wall: M.plank('#6d4f35', 1), over: 0.6 }), 0, 3.0, 0), door('#6b4a30', 0, 2.08, 2.1, 1.1), pane(0.8, 0.8, -1.35, 1.7, 2.05), pane(0.8, 0.8, 1.35, 1.7, 2.05), lantern(0.85, 2.1, 2.15), chimney(1.3, 3.2, -0.8, 1.6), bush(-2.5, 0, 1.9, 1.5), bush(2.6, 0, 1.6, 1.3)),
   cottage: () => grp(box(5.6, 3.0, 4.4, M.plaster('#ddd0b6'), 0, 1.5, 0, 0.03), box(5.8, 0.6, 4.6, M.stone('#9c8f7a'), 0, 0.3, 0, 0.04), ...[-2.75, -0.95, 0.95, 2.75].map(x => box(0.16, 2.5, 0.06, M.wood('#4a3424', 1), x, 1.8, 2.21, 0.01)), box(5.6, 0.16, 0.06, M.wood('#4a3424'), 0, 2.95, 2.21, 0.01), at(gable(5.6, 4.4, 2.3, { mat: M.tiles('#9a5238'), wall: M.plaster('#ddd0b6') }), 0, 3.0, 0), chimney(1.8, 4.0, -0.5, 1.9), door('#3f5a6b', 0, 2.24, 2.2, 1.2), pane(1.0, 1.1, -1.85, 1.65, 2.22, { box: '#a8626a' }), pane(1.0, 1.1, 1.85, 1.65, 2.22, { box: '#c9a24a' }), lantern(0.85, 2.15, 2.35), ...[-2.6, -1.9, 1.9, 2.6].map(x => bush(x, 0, 2.8, 1.2)), bush(-2.9, 1.0, 1.8, 1.5, '#6b7d3a'), bush(-2.9, 2.0, 1.6, 1.3, '#6b7d3a')),

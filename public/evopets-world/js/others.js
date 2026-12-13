@@ -80,9 +80,9 @@ function show(o, dt) {
   if (o.p.root.parent !== app.place.scene) app.place.scene.add(o.p.root);
   const text = o.name + (o.doing && DOING[o.doing] ? ` · ${DOING[o.doing]}` : ''); const tk = text + o.look.stage; if (o.tagText !== tk || !o.tag) { if (o.tag) dropTag(o.tag); o.tag = tagSprite(text, true, GREEN, 0.34, o.look.stage); o.tagText = tk; } if (o.tag.parent !== app.place.scene) app.place.scene.add(o.tag);
   const p = o.p, k = app.place.key, max = k === 'town' ? 9 : k === 'home' || k === 'visit' ? 1.5 : 1.75; p.fitTo = Math.min(1, max / (p.size / p.fit));
-  const y = k === 'town' ? heightAt(o.pos.x, o.pos.z) : 0, inWay = app.act && !app.act.game && away < 3.5; p.root.visible = !inWay; o.tag.visible = !inWay; p.root.position.set(o.pos.x, y, o.pos.z);
+  const y = k === 'town' ? heightAt(o.pos.x, o.pos.z) : 0, inWay = app.act && (app.act.key === 'duel' ? away < 10 : !app.act.game && away < 3.5); p.root.visible = !inWay; o.tag.visible = !inWay; p.root.position.set(o.pos.x, y, o.pos.z);
   if (far > 0.03 && sp > 0.2) { let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 8); } else if (o.yaw != null && far < 0.05) { let dy = o.yaw - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 3); }
-  p.speed = damp(p.speed, Math.min(sp, 8), 8, dt); p.pose = p.hold > 0 ? p.pose : o.doing === 'sleep' ? 'lie' : o.doing === 'story' || o.doing === 'love' ? 'sit' : 'stand'; p.update(dt); o.tag.position.set(o.pos.x, y + 1.45 * p.size + 0.35, o.pos.z); fitTag(o.tag, app.camera, 4);
+  p.speed = damp(p.speed, Math.min(sp, 12), 8, dt); p.pose = p.hold > 0 ? p.pose : o.doing === 'sleep' ? 'lie' : o.doing === 'story' || o.doing === 'love' ? 'sit' : 'stand'; p.update(dt); o.tag.position.set(o.pos.x, y + 1.45 * p.size + 0.35, o.pos.z); fitTag(o.tag, app.camera, 4);
 }
 // pets of players who are not in the game rest in front of their own houses
 const yard = new Map(); let yardT = 0;

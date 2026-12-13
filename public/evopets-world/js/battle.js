@@ -1,5 +1,5 @@
-// Battles in the Arena: what the Weapon Store sells, the rules of one round, the ranks and the challengers. No drawing here.
-// The rules (hit, GRID, take and clash) are copied in worker/evopets-duel.js for battles between players. Keep the two the same.
+// The Arena: what the Weapon Store sells, the powers and who can learn them, the ranks and the challengers. No drawing here.
+// How a battle works is in brawl.js. The server uses both files too (worker/evopets-ring.js), so never import anything here.
 
 // kind: how it is used. swing = run up and hit, shoot = fire something, throw = it flies out and comes back, cast = magic
 export const WEAPONS = {
@@ -24,76 +24,72 @@ export const SHIELDS = {
   crystal:  { name: 'Crystal Shield', price: 2200, pow: 6, color: '#8fe0f0', line: 'Clear as ice, hard as rock.' },
   sunsh:    { name: 'Sun Shield',     price: 4800, pow: 8, color: '#ffc84a', line: 'It glows like the morning.' },
 };
-// ---- Arena powers: found in the Power Room, and used only in the ring. A pet takes two into a battle, and each works once ------
-// The place in this list is the power's number, which the server knows too (worker/evopets-duel.js). wins: how many battles you need to have won first
+// ---- Arena powers: every pet learns its own, by training in the Power Room. They are used only in the ring -----------------------
+// The place in this list is the power's number, which saves, trades and the server know: add new ones at the end. lv: the lowest level that can train.
+// What each one does, and how long it needs to rest, is in POW in brawl.js
 export const POWERS = [null,
-  { id: 'fire',   name: 'Fire Burst',    price: 400,  wins: 0,  color: '#ff6a3a', line: 'Your hit does much more this round.' },
-  { id: 'ice',    name: 'Ice Wall',      price: 400,  wins: 0,  color: '#8ad4ff', line: 'Their hit does much less this round.' },
-  { id: 'heal',   name: 'Healing Light', price: 700,  wins: 1,  color: '#8aff9a', line: 'Gives you 20 health back.' },
-  { id: 'zap',    name: 'Lightning Zap', price: 900,  wins: 2,  color: '#ffe14a', line: 'Takes 14 health, whatever they do.' },
-  { id: 'star',   name: 'Star Rain',     price: 1100, wins: 3,  color: '#ffc8f0', line: 'Gives you two stars at once.' },
-  { id: 'freeze', name: 'Deep Freeze',   price: 1400, wins: 5,  color: '#5aa8ff', line: 'Takes all their stars away.' },
-  { id: 'mirror', name: 'Magic Mirror',  price: 1800, wins: 8,  color: '#d8e4f4', line: 'Half of their hit bounces back.' },
-  { id: 'vine',   name: 'Life Vine',     price: 2200, wins: 10, color: '#5ad07a', line: 'Half of what you hit comes back as health.' },
-  { id: 'shadow', name: 'Shadow Step',   price: 3000, wins: 15, color: '#b06aff', line: 'Nothing can hit you this round.' },
-  { id: 'comet',  name: 'Comet Crash',   price: 4500, wins: 20, color: '#ff9a4a', line: 'Takes 24 health, whatever they do.' },
+  { id: 'fire',   name: 'Fire Burst',    lv: 1, color: '#ff6a3a', line: 'Flames burst out all around you, and it keeps burning a little.' },
+  { id: 'ice',    name: 'Ice Coat',      lv: 1, color: '#8ad4ff', line: 'For a few seconds, hits do very little to you.' },
+  { id: 'heal',   name: 'Healing Light', lv: 1, color: '#8aff9a', line: 'Gives you 20 health back.' },
+  { id: 'zap',    name: 'Lightning Zap', lv: 2, color: '#ffe14a', line: 'Lightning strikes where the other pet stands.' },
+  { id: 'star',   name: 'Star Rain',     lv: 2, color: '#ffc8f0', line: 'Stars fall all around the other pet.' },
+  { id: 'freeze', name: 'Deep Freeze',   lv: 3, color: '#5aa8ff', line: 'A ball of ice. Who it hits can’t move for a moment.' },
+  { id: 'mirror', name: 'Magic Mirror',  lv: 3, color: '#d8e4f4', line: 'For a few seconds, shots fly back and half of every hit bounces off.' },
+  { id: 'vine',   name: 'Life Vine',     lv: 3, color: '#5ad07a', line: 'Vines hold the other pet and give you some of its health. Stand near.' },
+  { id: 'shadow', name: 'Shadow Step',   lv: 4, color: '#b06aff', line: 'You turn into a fast shadow that nothing can hit.' },
+  { id: 'comet',  name: 'Comet Crash',   lv: 5, color: '#ff9a4a', line: 'A huge comet lands where the other pet stands. It is slow, but WOW.' },
+  { id: 'gust',   name: 'Wind Gust',     lv: 1, color: '#a8f0e0', line: 'Blows the other pet away, and everything that is flying at you.' },
+  { id: 'wave',   name: 'Water Wave',    lv: 2, color: '#4aa8ff', line: 'A wide wave rolls across the ring.' },
+  { id: 'quake',  name: 'Earthquake',    lv: 4, color: '#c8945a', line: 'The ground shakes around you. Who is near gets dizzy, shield or not.' },
+  { id: 'roar',   name: 'Mighty Roar',   lv: 2, color: '#ffb84a', line: 'The other pet gets scared: its hits are weak for 5 seconds.' },
+  { id: 'turbo',  name: 'Turbo Paws',    lv: 2, color: '#ffe86a', line: 'You run and hit much faster for 4 seconds.' },
+  { id: 'song',   name: 'Sleepy Song',   lv: 3, color: '#d0a0ff', line: 'A slow tune that follows the other pet and sends it to sleep.' },
+  { id: 'bubble', name: 'Bubble Shield', lv: 1, color: '#9ae8ff', line: 'A bubble around you that takes the next hits.' },
+  { id: 'leaf',   name: 'Leaf Storm',    lv: 1, color: '#9ad85a', line: 'Five sharp leaves fly out like a fan.' },
+  { id: 'giant',  name: 'Giant Size',    lv: 4, color: '#ff8ac0', line: 'You grow huge for 5 seconds: harder hits, longer reach, and nothing stops you.' },
+  { id: 'beam',   name: 'Sun Beam',      lv: 4, color: '#ffd24a', line: 'Wait for it… then a beam of light shoots right across the ring.' },
 ];
-export const powNo = id => POWERS.findIndex(x => x && x.id === id);
-export const MOVES = [
-  { name: 'Attack', line: 'Beats Trick' }, { name: 'Block', line: 'Beats Attack' }, { name: 'Trick', line: 'Beats Block' }, { name: 'Power', line: 'Needs 3 stars' },
-];
-export const HP = 100, ROUNDS = 12, STARS = 3;
-
-// ---- one round -------------------------------------------------------------------------------
-// a fighter: { hp, en (stars), atk 0-12, def 0-8, lv 1-7, tk tricks 0-8 }. s: how well the bar was timed, 0 to 100
-const hit = (x, y, s, trick) => (18 + x.atk * 0.9 + x.lv * 0.6) * (0.6 + 0.006 * s) * (1 - y.def * 0.02) * (trick ? 1 + 0.03 * x.tk : 1);
-// GRID[your move][their move] = [how much of your hit lands, how much of theirs lands, who came out on top (1 you, -1 them, 0 nobody)]
-const GRID = [
-  [[0.6, 0.6, 0], [0.15, 0.5, -1], [1, 0, 1], [0.5, 1.6, -1]],
-  [[0.5, 0.15, 1], [0, 0, 0], [0, 0.9, -1], [0, 0.7, -1]],
-  [[0, 1, -1], [0.9, 0, 1], [0.35, 0.35, 0], [0, 1.6, -1]],
-  [[1.6, 0.5, 1], [0.7, 0, 1], [1.6, 0, 1], [1.1, 1.1, 0]],
-];
-// an Arena power is used up when it is played. f.pw: the numbers of the two powers this pet brought; k: 0 = none, 1 = the first, 2 = the second
-const take = (f, k) => { const n = (k && f.pw && f.pw[k - 1]) || 0; if (n) { f.pw = [...f.pw]; f.pw[k - 1] = 0; } return n; };
-// plays one round and changes both fighters. Gives back [damage done to a, damage done to b, who came out on top, a's move, b's move, a's power, b's power]
-export function clash(a, b, ma, sa, mb, sb, ka = 0, kb = 0) {
-  if (ma === 3 && a.en < STARS) ma = 0; if (mb === 3 && b.en < STARS) mb = 0; const na = take(a, ka), nb = take(b, kb);
-  const [pa, pb, top] = GRID[ma][mb]; let toB = hit(a, b, sa, ma === 2) * pa, toA = hit(b, a, sb, mb === 2) * pb;
-  // Arena powers
-  if (na === 1) toB *= 1.8; if (nb === 1) toA *= 1.8; if (na === 4) toB += 14; if (nb === 4) toA += 14; if (na === 10) toB += 24; if (nb === 10) toA += 24;
-  { const ba = na === 7 ? toA / 2 : 0, bb = nb === 7 ? toB / 2 : 0; toA += bb - ba; toB += ba - bb; } if (na === 2) toA *= 0.3; if (nb === 2) toB *= 0.3; if (na === 9) toA = 0; if (nb === 9) toB = 0;
-  toA = Math.round(toA); toB = Math.round(toB); if (na === 3) a.hp = Math.min(HP, a.hp + 20); if (nb === 3) b.hp = Math.min(HP, b.hp + 20);
-  a.hp = Math.max(0, a.hp - toA); b.hp = Math.max(0, b.hp - toB); if (na === 8 && a.hp > 0) a.hp = Math.min(HP, a.hp + Math.round(toB / 2)); if (nb === 8 && b.hp > 0) b.hp = Math.min(HP, b.hp + Math.round(toA / 2));
-  const steal = (x, y, m, n, w) => { if (w > 0 && m === 2 && n === 1 && y.en > 0) { y.en--; x.en++; } }; steal(a, b, ma, mb, top); steal(b, a, mb, ma, -top);
-  a.en = ma === 3 ? 0 : Math.min(STARS, a.en + 1 + (top > 0 ? 1 : 0)); b.en = mb === 3 ? 0 : Math.min(STARS, b.en + 1 + (top < 0 ? 1 : 0));
-  if (na === 5) a.en = Math.min(STARS, a.en + 2); if (nb === 5) b.en = Math.min(STARS, b.en + 2); if (na === 6) b.en = 0; if (nb === 6) a.en = 0;
-  return [toA, toB, top, ma, mb, na, nb];
-}
-// 0 = still going, 1 = a won, -1 = b won, 2 = a draw. r = rounds played
-export const over = (a, b, r) => (a.hp <= 0 && b.hp <= 0 ? 2 : b.hp <= 0 ? 1 : a.hp <= 0 ? -1 : r < ROUNDS ? 0 : a.hp > b.hp ? 1 : a.hp < b.hp ? -1 : 2);
-
-// ---- how a computer opponent thinks ------------------------------------------------------------
-// likes: how much it likes each move; wit: how often it guesses from what you did last; aim: how well it times the bar
-export function think(me, you, bot, last, rnd = Math.random) {
-  const w = [...bot.likes]; if (me.en < STARS) w[3] = 0; else w[3] = Math.max(w[3], 1);
-  if (last != null && rnd() < bot.wit) { const guess = you.en >= STARS && rnd() < 0.5 ? 3 : last; const good = [1, 2, 0, 1][guess]; w[good] += 2.2; }
-  let t = rnd() * w.reduce((x, y) => x + y, 0), m = 0; for (let i = 0; i < 4; i++) { t -= w[i]; if (t <= 0) { m = i; break; } }
-  // an Arena power now and then: healing only when it helps
-  let k = 0; (me.pw || []).forEach((n, i) => { if (!n || k) return; const good = n === 3 ? me.hp < 72 : n === 6 ? you.en >= 2 : n === 5 ? me.en < 2 : n === 9 || n === 2 || n === 7 ? you.en >= STARS || rnd() < 0.2 : true; if (good && rnd() < 0.4) k = i + 1; });
-  return [m, Math.max(0, Math.min(100, Math.round(bot.aim + (rnd() - 0.5) * 50))), k];
-}
+export const powNo = id => POWERS.findIndex(x => x && x.id === id), TAKE = 4; // how many powers a pet takes into a battle
+// what a pet does to learn one: the harder the power, the more lessons
+export const LESSONS = { dodge: 'Keep out of the way', block: 'Hold your shield', use: 'Try the power', spar: 'Practice battle' };
+export const lessonsOf = w => (w.lv < 2 ? ['dodge', 'use'] : w.lv < 4 ? ['dodge', 'block', 'use'] : ['dodge', 'block', 'use', 'spar']);
+// who can't learn what, and why. Everybody can learn Healing Light
+const CANT = {
+  fire: ['loves cold water too much to play with fire', 'otter capybara penguin duck beaver frog crocodile axolotl hippo polarbear snowleopard turtle'],
+  ice: ['comes from a hot place, and ice makes it shiver', 'camel lion meerkat giraffe zebra kangaroo crocodile cheetah monkey hippo rhino elephant phoenix'],
+  zap: ['is always wet, and lightning and water don’t mix', 'frog axolotl duck otter flamingo beaver'],
+  star: ['digs under the ground and hardly ever sees the stars', 'badger meerkat hamster piglet bunny'],
+  freeze: ['has too much fire inside to freeze anything', 'phoenix dragon camel lion redpanda fox'],
+  mirror: ['barks at mirrors or hides from them', 'dog hedgehog deer turtle skunk badger sloth'],
+  vine: ['is a hunter and has no patience for plants', 'crocodile penguin polarbear snowleopard lion tiger cheetah wolf owl'],
+  shadow: ['is too big to hide in a shadow', 'elephant giraffe hippo rhino polarbear bear camel calf pony unicorn donkey zebra llama'],
+  comet: ['is too small to pull a comet out of the sky', 'mouse hamster chinchilla hedgehog duck frog bunny squirrel axolotl ferret'],
+  gust: ['is too heavy to dance with the wind', 'elephant hippo rhino turtle bear crocodile capybara panda'],
+  wave: ['does not like to get wet', 'cat lamb chinchilla camel fox phoenix llama meerkat goat squirrel owl'],
+  quake: ['is too light to shake the ground', 'mouse hamster chinchilla hedgehog duck frog bunny squirrel axolotl ferret owl flamingo cat meerkat koala penguin redpanda'],
+  roar: ['has a voice that is much too soft', 'mouse hamster bunny lamb hedgehog squirrel chinchilla deer giraffe turtle axolotl duck'],
+  turbo: ['is never in a hurry', 'sloth turtle koala capybara panda elephant hippo polarbear axolotl'],
+  song: ['can’t sing in tune', 'crocodile rhino raccoon badger goat donkey tiger hippo skunk beaver polarbear'],
+  bubble: ['pops every bubble with its horns, spikes or claws', 'hedgehog goat rhino cat owl snowleopard tiger calf lion bear'],
+  leaf: ['eats the leaves before it can throw them', 'giraffe koala panda goat lamb camel hippo elephant llama'],
+  giant: ['is huge already', 'elephant giraffe hippo rhino'],
+  beam: ['is a night animal, asleep when the sun is out', 'owl raccoon koala hedgehog skunk badger chinchilla wolf snowleopard'],
+};
+export const cantLearn = (species, id) => { const c = CANT[id]; return c && c[1].split(' ').includes(species) ? c[0] : ''; };
+// what the powers cost when they were still sold (until December 13, 2026). Every player gets these coins back once
+export const OLD_PRICE = { fire: 400, ice: 400, heal: 700, zap: 900, star: 1100, freeze: 1400, mirror: 1800, vine: 2200, shadow: 3000, comet: 4500 };
 
 // ---- the ladder: beat one to meet the next ------------------------------------------------------
+// sk: how well it plays (0 to 1), dm: how hard it hits (1 = as hard as a player), hit: how eager it is to attack, guard: how often it hides behind its shield, pw: the numbers of its powers
 export const LADDER = [
-  { id: 'pip',    name: 'Pip',            species: 'mouse',    stage: 2, wear: { neck: 'bandana' },                 w: 'stick',     s: '',       tk: 0, likes: [5, 1, 1, 1],   wit: 0,    aim: 35, win: 60,  line: 'Attack, attack, attack! Pip never thinks of anything else.' },
-  { id: 'bonk',   name: 'Bonkers',        species: 'hamster',  stage: 3, wear: { head: 'chef' },                    w: 'pan',       s: 'potlid', tk: 1, likes: [1, 5, 1, 1],   wit: 0.05, aim: 40, win: 90,  line: 'Hides behind a pot lid most of the time.' },
-  { id: 'dizzy',  name: 'Dizzy Lizzy',    species: 'ferret',   stage: 4, wear: { neck: 'scarf' },                   w: 'slingshot', s: 'potlid', tk: 4, likes: [1, 1, 5, 1],   wit: 0.1,  aim: 48, win: 130, line: 'Trick after trick after trick.' },
-  { id: 'fig',    name: 'Captain Fig',    species: 'otter',    stage: 5, wear: { neck: 'bandana', face: 'eyepatch' }, w: 'boomerang', s: 'woodsh', pw: [1, 0], tk: 3, likes: [3, 1, 2, 2],  wit: 0.2,  aim: 55, win: 180, line: 'Sails in fast. Watch for the boomerang.' },
-  { id: 'nana',   name: 'Nana Thistle',   species: 'hedgehog', stage: 6, wear: { neck: 'pearls' },                  w: 'bow',       s: 'ironsh', pw: [3, 0], tk: 5, likes: [1, 3, 2, 2],   wit: 0.35, aim: 62, win: 260, line: 'Sweet as honey, until the bell rings.' },
-  { id: 'prof',   name: 'Professor Wriggle', species: 'ferret', stage: 7, breed: 'stoat', wear: { face: 'glasses' }, w: 'icestaff', s: 'ironsh', pw: [6, 2], tk: 8, likes: [1, 1, 2, 2],   wit: 0.6,  aim: 68, win: 360, line: 'Remembers your last move. Surprise the Professor.' },
-  { id: 'ember',  name: 'Sir Ember',      species: 'tiger',    stage: 7, breed: 'siberian', skin: 'ember', wear: {},                                  w: 'firestaff', s: 'crystal', pw: [1, 4], tk: 6, likes: [3, 1, 1, 3],  wit: 0.35, aim: 62, win: 500, line: 'Saves up stars, then BOOM. Block it!' },
-  { id: 'nova',   name: 'Nova the Champion', species: 'wolf',  stage: 7, breed: 'arcticwolf', skin: 'galaxy', wear: { head: 'crown' },                   w: 'starblade', s: 'sunsh', pw: [9, 10], tk: 8, likes: [2, 2, 2, 3],   wit: 0.6,  aim: 84, win: 900, line: 'Nobody has ever beaten Nova twice.' },
+  { id: 'pip',    name: 'Pip',            species: 'mouse',    stage: 2, wear: { neck: 'bandana' },                 w: 'stick',     s: '',       tk: 0, sk: 0.05, hit: 0.9, dm: 0.65, guard: 0,   win: 60,  line: 'Attack, attack, attack! Pip never thinks of anything else.' },
+  { id: 'bonk',   name: 'Bonkers',        species: 'hamster',  stage: 3, wear: { head: 'chef' },                    w: 'pan',       s: 'potlid', tk: 1, sk: 0.2, hit: 0.3, dm: 1.2, guard: 1,   win: 90,  line: 'Hides behind a pot lid most of the time.' },
+  { id: 'dizzy',  name: 'Dizzy Lizzy',    species: 'ferret',   stage: 4, wear: { neck: 'scarf' },                   w: 'slingshot', s: 'potlid', pw: [11], tk: 4, sk: 0.26, hit: 0.6, dm: 0.6, guard: 0.3, win: 130, line: 'Runs around and shoots berries from far away. Get close!' },
+  { id: 'fig',    name: 'Captain Fig',    species: 'otter',    stage: 5, wear: { neck: 'bandana', face: 'eyepatch' }, w: 'boomerang', s: 'woodsh', pw: [12], tk: 3, sk: 0.4, hit: 0.7, dm: 0.98, guard: 0.4, win: 180, line: 'The boomerang comes back, so watch your tail. And mind the wave!' },
+  { id: 'nana',   name: 'Nana Thistle',   species: 'hedgehog', stage: 6, wear: { neck: 'pearls' },                  w: 'bow',       s: 'ironsh', pw: [3, 18], tk: 5, sk: 0.46, hit: 0.5, dm: 0.48, guard: 0.5, win: 260, line: 'Sweet as honey, until the bell rings.' },
+  { id: 'prof',   name: 'Professor Wriggle', species: 'ferret', stage: 7, breed: 'stoat', wear: { face: 'glasses' }, w: 'icestaff', s: 'ironsh', pw: [6, 2, 16], tk: 8, sk: 0.55, hit: 0.6, dm: 0.52, guard: 0.45, win: 360, line: 'Freezes you, or sings you to sleep. Step aside in time.' },
+  { id: 'ember',  name: 'Sir Ember',      species: 'tiger',    stage: 7, breed: 'siberian', skin: 'ember', wear: {},                                  w: 'firestaff', s: 'crystal', pw: [1, 4, 14], tk: 6, sk: 0.72, hit: 0.9, dm: 0.9, guard: 0.4, win: 500, line: 'Roars, burns and never stands still.' },
+  { id: 'nova',   name: 'Nova the Champion', species: 'wolf',  stage: 7, breed: 'arcticwolf', skin: 'galaxy', wear: { head: 'crown' },                   w: 'starblade', s: 'sunsh', pw: [9, 10, 15, 3], tk: 8, sk: 0.86, hit: 0.8, dm: 0.64, guard: 0.6, win: 900, line: 'Nobody has ever beaten Nova twice.' },
 ];
 export const RANKS = [['Bronze', 0, '#c98a5a'], ['Silver', 30, '#c4ccd6'], ['Gold', 80, '#f0c24a'], ['Platinum', 160, '#8fe0d8'], ['Champion', 300, '#c79aff']];
 export const rankOf = n => RANKS.reduce((a, r) => (n >= r[1] ? r : a), RANKS[0]);

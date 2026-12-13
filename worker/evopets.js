@@ -160,7 +160,7 @@ function cleanOne(v) {
   if (v.k !== 'pet' || !word(v.species)) return null;
   const l = JSON.parse(cleanLook(v)), t = v.tricks && typeof v.tricks === 'object' && !Array.isArray(v.tricks) ? v.tricks : {}, tricks = {};
   for (const k of Object.keys(t).slice(0, 12)) if (word(k) && int(t[k], 1, 60)) tricks[k] = t[k];
-  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks, ...(l.stage >= 7 && Array.isArray(v.skins) ? { skins: [...new Set(v.skins.filter(word))].slice(0, 40) } : {}) };
+  return { k: 'pet', species: l.species, stage: l.stage, breed: l.breed, rad: l.rad, xp: int(v.xp, 0, 100_000) || 0, look: l.look, tricks, ...(l.stage >= 7 && Array.isArray(v.skins) ? { skins: [...new Set(v.skins.filter(word))].slice(0, 40) } : {}), ...(Array.isArray(v.pows) && v.pows.length ? { pows: [...new Set(v.pows.filter(word))].slice(0, 30) } : {}) };
 }
 // a request for a pet: its kind, and (if they mind) the lowest level it may have
 const wantOne = v => (v && v.k === 'pet' ? (word(v.species) ? { k: 'pet', species: v.species, ...(int(v.lv, 2, 7) ? { lv: v.lv } : {}) } : null) : cleanOne(v));

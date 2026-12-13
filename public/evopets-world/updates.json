@@ -1,6 +1,23 @@
 {
   "updates": [
     {
+      "v": 7,
+      "date": "December 13, 2026",
+      "title": "Real arena battles, training and new homes",
+      "notes": [
+        "Arena battles are live now. Run around the ring, swing your weapon, hold up your shield and use your powers. Battles with other players work the same way.",
+        "Powers for the Arena are not sold any more. Each pet learns its own by training with Master Hoot in the Power Room, and takes up to four into a battle. There are 20 powers now, and some animals can’t learn all of them. If you bought powers, your coins are back in your purse.",
+        "Your Evo pet’s own power does more: a need it fills stays full for 5 minutes. So after Dream Mist, Sleep and Love really stay full. The Power button is always there too, and it tells you when a pet has no power yet.",
+        "The bars in Needs show how full each need is again.",
+        "Pets walk and run faster.",
+        "The weather changes slowly now. Clouds gather before it rains, and the sun comes back bit by bit.",
+        "There are eight new homes, such as a gingerbread house for Christmas, an igloo and a star dome. You keep every home you buy, and can move back into an old one if all your pets fit.",
+        "Two new jobs: weapon smith at the Weapon Store, and snack thrower at the Arena.",
+        "One Sunday door in the advent calendar hides a free ticket to VIP Island.",
+        "Anyone can try to board the boat to VIP Island. What happens without a ticket is on the sign at the ticket booth."
+      ]
+    },
+    {
       "v": 6,
       "date": "December 6, 2026",
       "title": "VIP Island, Arena powers and a tidier town",

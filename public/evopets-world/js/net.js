@@ -19,6 +19,13 @@ export async function call(path, body) {
     net.ok = true; return j;
   } catch (e) { if (!e.status) { net.ok = false; e.message = 'Could not reach the Town Square. Check your connection.'; } throw e; } finally { clearTimeout(t); }
 }
+// the line to the ring in a battle with another player (worker/evopets-ring.js). d: the answer that said somebody was found
+export function ringLink(d) {
+  const url = new URL('ring', API); url.protocol = url.protocol.replace('http', 'ws'); url.searchParams.set('id', d.id); url.searchParams.set('p', d.pass); let ws = null, h = null, over = false, tries = 0;
+  const dial = () => { ws = new WebSocket(url); ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } tries = 0; if (m.gone) { over = true; h.gone(m.gone, m.win); } else { if (m.w) over = true; h.state(m); } }; ws.onclose = () => { if (over) return; if (++tries > 6) { over = true; h.gone('lost'); return; } setTimeout(() => { if (!over) dial(); }, 700); }; ws.onerror = () => {}; };
+  const send = t => { if (ws && ws.readyState === 1) ws.send(t); };
+  return { side: d.side, open(on) { h = on; dial(); }, send: i => send(JSON.stringify([i.mx, i.mz, i.atk, i.blk, i.pow].map(v => Math.round(v * 100) / 100))), leave() { over = true; send('"leave"'); }, close() { over = true; try { ws && ws.close(); } catch { /* closed already */ } } };
+}
 const has = (o, k) => Object.hasOwn(o, k);
 // what a house looks like, checked against the lists in this game
 export function cleanHome(v) {

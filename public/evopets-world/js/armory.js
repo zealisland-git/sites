@@ -35,7 +35,8 @@ export function makeArmory() {
   // --- the shield room: five shields and the forge
   Object.keys(SHIELDS).forEach((id, i) => stand(id, -2.6 + i * 1.95, -6.9, { dz: 0.8, h: 0.5 }));
   add(box(2.2, 1.0, 1.5, M.brick('#5a3a30'), -5.7, 0.5, -6.9, 0.03), box(1.6, 0.14, 1.0, glow('#ff6a1f', 1.6), -5.7, 1.02, -6.9, 0.03), box(2.0, 1.6, 1.2, M.brick('#4a3028'), -5.7, 2.7, -7.1, 0.03), ...Array.from({ length: 7 }, (_, i) => ball(0.13, glow(i % 2 ? '#ff8a2a' : '#c9401f', 1.4), -6.2 + i * 0.17, 1.1, -6.9 + (i % 3 - 1) * 0.2, 1, 0.7, 1))); walls.push([-6.9, -7.8, -4.5, -6.0]);
-  add(grp(cyl(0.34, 0.4, 0.55, M.plank('#6b4c30', 1), -4.2, 0.28, -4.7, 20), box(0.4, 0.14, 0.3, M.iron(), -4.2, 0.5, -4.7, 0.03), box(0.95, 0.2, 0.4, M.iron(), -4.2, 0.66, -4.7, 0.04), rot(cone(0.18, 0.5, M.iron(), -3.5, 0.68, -4.7, 12), 0, 0, -Math.PI / 2), at(rot(sc(armModel('hammer'), 0.5), 0, 0.4, 1.4), -4.25, 0.86, -4.6))); block(-4.2, -4.7, 0.6);
+  add(grp(cyl(0.34, 0.4, 0.55, M.plank('#6b4c30', 1), -4.2, 0.28, -4.7, 20), box(0.4, 0.14, 0.3, M.iron(), -4.2, 0.5, -4.7, 0.03), box(0.95, 0.2, 0.4, M.iron(), -4.2, 0.66, -4.7, 0.04), rot(cone(0.18, 0.5, M.iron(), -3.5, 0.68, -4.7, 12), 0, 0, -Math.PI / 2), at(rot(sc(armModel('hammer'), 0.5), 0, 0.4, 1.4), -4.25, 0.86, -4.6))); block(-4.2, -4.7, 0.6); point('job', -2.9, -4.2, 'Work as a weapon smith', () => app.startJob('weapon'), 1.25);
+  api.forge = { anvil: B.v(-4.2, 0.95, -4.7), fire: B.v(-5.7, 1.2, -6.6), tub: B.v(6.1, 0.9, -7.1), stand: B.v(-2.75, 0, -5.0) };
   add(grp(cyl(0.45, 0.42, 0.7, M.plank('#5a4028', 1), 6.1, 0.35, -7.1, 22), cyl(0.4, 0.4, 0.04, surf('grain', '#3f6f86', { roughness: 0.1 }), 6.1, 0.68, -7.1, 22))); block(6.1, -7.1, 0.5);
   hang(at(pane(1.6, 1.2, 0, 0, 0, { nx: 3, ny: 2 }), 2, 3.0, Z0 + 0.2)); add(box(6.4, 0.012, 1.6, FL.rug('#4a3a5a'), 1.3, 0.007, -5.4, 0));
   // --- people

@@ -31,7 +31,7 @@ export function updateTeam(dt) {
     p.fitTo = Math.min(1, (pl.key === 'home' || pl.key === 'visit' ? 1.1 : pl.building ? 1.4 : 9) / (p.size / p.fit));
     const wi = Math.max(w, 0.5 + p.size * 0.5), tx = q.x + SPOT[i][0] * wi, tz = q.z + SPOT[i][1] * wi, pos = p.root.position, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
     if (d > 15) { pos.set(tx, 0, tz); pl.collide(pos); } else if (d > (p.going ? 0.15 : 0.55)) {
-      p.going = true; if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; } const sp = Math.min(Math.max(1.2, d * 3.2), 5.4 + Math.max(0, d - 2.5) * 3), st = Math.min(d, sp * dt); pos.x += dx / d * st; pos.z += dz / d * st; pl.collide(pos);
+      p.going = true; if (p.hold > 0) { p.hold = 0; p.pose = 'stand'; } const sp = Math.min(Math.max(1.4, d * 4), 8.5 + Math.max(0, d - 2.5) * 4), st = Math.min(d, sp * dt); pos.x += dx / d * st; pos.z += dz / d * st; pl.collide(pos);
       // keep out of each other's way
       for (const o of list) if (o !== f) { const ox = pos.x - o.p.root.position.x, oz = pos.z - o.p.root.position.z, od = Math.hypot(ox, oz); if (od < 0.7 && od > 1e-3) { pos.x += ox / od * (0.7 - od) * 0.5; pos.z += oz / od * (0.7 - od) * 0.5; } }
       p.speed = damp(p.speed, sp, 6, dt); let dy = Math.atan2(dx, dz) - p.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.root.rotation.y += dy * Math.min(1, dt * 7);

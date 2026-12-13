@@ -31,6 +31,7 @@ export function room({ w = 11, d = 8.4, h = 4.6, floor = ['plank', '#8a6746'], w
   return { scene, hemi, sun, lamp, wm, w, d, h, side: [l, r], back, dress: { scene, wm, fl, floor0: fl.material, checks: tiles, trims, trim0: tm, walls: [[w, h, 0, h / 2, -d / 2 + 0.014, 0], [d, h, -w / 2 + 0.014, h / 2, 0, Math.PI / 2], [d, h, w / 2 - 0.014, h / 2, 0, -Math.PI / 2]] } };
 }
 // ---- home ----------------------------------------------------------------------
+import { MORE_LOOK, MORE_INSIDE } from './homes.js';
 const HOME_LOOK = [
   { floor: ['card', '#8f6d45'], wall: ['fabric', '#a37c4f'], trim: '#7d5d3a', sky: '#1c1511', beams: false },
   { floor: ['card', '#6d5a42'], wall: ['fabric', '#b8a074'], trim: '#5a4028', sky: '#1a140f' },
@@ -42,11 +43,13 @@ const HOME_LOOK = [
   { floor: ['tile', '#d8d2c8'], wall: ['plaster', '#efe9df'], trim: '#1f1f22', beams: false },
   { floor: ['stone', '#8f8678'], wall: ['stone', '#a39a8a'], trim: '#4a3424' },
   { floor: ['tile', '#d9d2ee'], checks: '#8a86c8', wall: ['plaster', '#d6d2ea'], trim: '#b88a3c', beams: false, sky: '#1a1838' },
+  ...MORE_LOOK,
 ];
 const SPOT = { bed: [-3.5, 0, -2.4], tub: [3.6, 0, -2.0], rug: [0, 0, 0.9], lamp: [-1.75, 0, -3.5], plant: [4.8, 0, 1.0], toy: [-4.1, 0, 1.6], wall: [-3.4, 3.0, -4.05], table: [1.45, 0, -3.5] };
 // your own home, or (with own) the home of someone you are visiting
 export function makeHome(own) {
   const H = own || S, k = HOMES[H.home].id, r = room(HOME_LOOK[H.home]), slots = {};
+  if (MORE_INSIDE[k]) r.scene.add(...MORE_INSIDE[k]());
   if (k === 'box') r.scene.add(box(0.5, 4.6, 0.06, '#b8996c', 2.4, 2.3, -4.16, 0.005));
   if (k === 'hut' || k === 'cottage') r.scene.add(pane(1.4, 1.5, 3.6, 2.8, -4.05, { nx: 2, ny: 2 }));
   if (k === 'tent') r.scene.add(...[-1, 1].map(s => rot(box(0.06, 6.2, 8.4, M.cloth('#a8905f'), s * 2.9, 4.2, 0, 0.005), 0, 0, s * 1.0)), cyl(0.09, 0.11, 4.6, M.wood('#5a4028'), 2.1, 2.3, -3.6, 10), lantern(2.1, 2.7, -3.4, 1.4));

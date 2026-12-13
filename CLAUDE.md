@@ -85,15 +85,27 @@ Do not touch other sites' folders unless asked.
   and `DEALS` and the code below it set the Christmas prices. Models are in `js/holiday.js`, the advent calendar in `js/advent.js`
   (save field `adv`). What every accessory does is in `js/gear.js`: add a line there for each new one.
   Winter clothes (`WEAR` with `win`) stay on sale after January 6; winter food, drinks and furniture do not.
-  The Arena: `js/battle.js` holds the rules, weapons, shields and challengers, and `worker/evopets-duel.js` holds a copy of the
-  rules (`clash`, `over`, the limits), because the server decides battles between players. **Change both together.** Both
-  players send a hidden move each round and wait for the other by asking again (long polling, up to 500 battles a day in all).
-  `js/duel.js` shows a battle, `js/arenaui.js` has the menus and finds opponents, `js/arena.js` and `js/armory.js` are the two
-  buildings. Losing pets only get dizzy: keep it cartoon, with no blood or real guns.
-  Arena powers (`POWERS` in `js/battle.js`, up to two a battle, each used once) are part of those shared rules.
+  The Arena: battles are real-time. `js/battle.js` has the weapons, shields, powers, lessons and challengers, and `js/brawl.js` is the
+  battle itself (movement, hits, powers, the computer's pet). Both are plain rules without any drawing, and the **server imports the
+  very same two files**, so never import anything that draws there. `js/duel.js` shows a battle, `js/training.js` has the lessons in the
+  Power Room, `js/arenaui.js` has the menus and finds opponents, `js/arena.js` and `js/armory.js` are the two buildings.
+  Two players: `worker/evopets-duel.js` finds an opponent (table `tt_duels`, up to 500 battles a day in all) and gives each side a random
+  one-time pass. Then both open a WebSocket to `/api/evopets/ring`, and the Durable Object `EvoRing` (`worker/evopets-ring.js`, bound as
+  `EVO_RING` in `wrangler.jsonc`) plays the battle and sends its state 15 times a second. It stores nothing. When the rules change so that
+  old open pages can't play along, raise `RULES` in `worker/evopets-duel.js` and the `v` that `find` in `js/arenaui.js` sends.
+  Never change a published entry in `migrations`. Losing pets only get dizzy: keep it cartoon, with no blood or real guns.
+  Arena powers belong to one pet (`pet.pows` learned, `pet.pow4` taken along, `pet.trn` lessons passed) and are only learned, never sold.
+  Who can't learn what is in `cantLearn` in `js/battle.js`. A power's number is its place in `POWERS` and in `POW` (`js/brawl.js`): add
+  new ones at the end. Powers bought before version 7 were refunded once, when the save is loaded (`OLD_PRICE`, `S.back`).
+  Jobs at the Arena and the Weapon Store are in `js/jobs3.js`.
+  An Evo pet's own power (`js/powers.js`) fills needs and keeps them full for a while (`S.hold`, `HOLD` in `js/state.js`).
+  Homes: `HOMES` in `data.js`, the newer buildings in `js/homes.js`. The server stores a home as its position in that list, so new homes
+  always go at the end; `HOME_ORDER` is the order for the shop. `S.homes` lists the homes a player owns.
+  `js/weather.js` fades from one kind of weather to the next. One Sunday in the advent calendar (`ticketDoor` in `js/advent.js`) gives a
+  free VIP ticket (`S.vip.free`).
   Evo skins are in `js/skins.js` (colors per breed) and `js/skinbook.js` (real and mystery skins of each animal; the drawings are in
   `js/furart.js` and the shader in `js/pet.js`). Their ids are saved and travel with traded pets: never rename or reorder them. How hard it is to evolve is set in `STAGES` in `data.js`.
-  VIP Island: `js/viprules.js` has the prices and rules, `js/vipui.js` the gate, the menus and the bans, `js/vip.js` the island,
+  VIP Island: `js/viprules.js` has the prices and rules, `js/vipui.js` the ticket booth, the boat, the menus and the bans (only the booth says what happens without a ticket), `js/vip.js` the island,
   `js/harbor.js` the harbor in town and `js/vipitems.js` the models. In `data.js`, `vip: 1` is sold only there. `S.vip` holds the ticket,
   the ban and the day the rules were read. A pet that loses a level (`demote` in `state.js`) keeps its Evo breed and skins in `was7`.
   A wanted pet in a trade can have `lv`, its lowest level (2 to 7), which the Worker checks.
@@ -135,7 +147,8 @@ Do not touch other sites' folders unless asked.
 ## If something goes wrong
 
 - **Deploy status and logs:** Cloudflare dashboard → Workers & Pages → `sites` →
-  Deployments. Roll back there, or revert the commit and push again. Worker errors show under
+  Deployments. Roll back there, or revert the commit and push again. (The dashboard can’t roll back
+  to a version from before December 13, 2026, when the Durable Object was added: revert the commit instead.) Worker errors show under
   `sites` → Logs.
 - **Database:** Cloudflare dashboard → Storage & databases → D1 → the database named in
   `wrangler.jsonc`. Its Console tab runs SQL directly.

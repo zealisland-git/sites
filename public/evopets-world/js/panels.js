@@ -2,7 +2,7 @@
 import { app } from './app.js';
 import { S, pet, petDesc, spend, stat, save, craving, dyeOf, checkGoals, scentOn, scentName, scentColor, lovedNote } from './state.js';
 import { bathTime, blend, spray } from './spa.js';
-import { PIZZA, DEALS, inShop, WEAR, SLOTS, RARITY, DYES, DYE_PRICE, OUTFITS, HOMES, FURN, FSLOTS, DECO, WALLS, FOODS, KINDS, CAFE, BUILDS, SUPPLIES, NEEDS, BATHS, NOTES, SCENT, SPECIES, TOPPINGS } from './data.js';
+import { PIZZA, DEALS, inShop, WEAR, SLOTS, RARITY, DYES, DYE_PRICE, OUTFITS, HOMES, HOME_ORDER, FURN, FSLOTS, DECO, WALLS, FOODS, KINDS, CAFE, BUILDS, SUPPLIES, NEEDS, BATHS, NOTES, SCENT, SPECIES, TOPPINGS } from './data.js';
 import { XMAS } from './winter.js';
 import { thumb, HOME_MODEL } from './models.js';
 import { cleanPet } from './pet.js';
@@ -42,7 +42,7 @@ export const ROOM_PANEL = {
   get isle() { return VIP_ROOMS; }, get arena() { return ARENA_ROOMS.arena; }, get weapon() { return ARENA_ROOMS.weapon; }, get market() { return SHOP_ROOMS.market; }, get pizza() { return SHOP_ROOMS.pizza; },
   furn: {
     hall: () => `<p>Homes on the left, paint on the right, furniture straight ahead.</p>${rows('furn')}<p>Your home: <b>${HOMES[S.home].name}</b>.</p>`,
-    homes: () => { const at = K.ui.at && K.ui.at[0] === 'home' ? +K.ui.at[1] : -1, l = HOMES.map((h, i) => [h, i]); if (at >= 0) l.sort((a, b) => (b[1] === at) - (a[1] === at)); return `<p>A better home makes every need pay more and has room for more pets.</p>${l.map(([h, i]) => K.homeRow(h, i)).join('')}`; },
+    homes: () => { const at = K.ui.at && K.ui.at[0] === 'home' ? +K.ui.at[1] : -1, l = HOME_ORDER.map(i => [HOMES[i], i]).filter(([h]) => inShop(h) || S.homes.includes(h.id)); if (at >= 0) l.sort((a, b) => (b[1] === at) - (a[1] === at)); return `<p>A better home makes every need pay more and has room for more pets. Every home you buy stays yours: move back in whenever your pets fit.</p>${l.map(([h, i]) => K.homeRow(h, i)).join('')}`; },
     goods: () => { const ui = K.ui; if (!FSLOTS[ui.cat]) ui.cat = 'bed'; return `${K.chips(FSLOTS, ui.cat, 'cat')}<p>A cosier home makes every need pay more.</p><div class="grid">${Object.entries(FURN).filter(([k, f]) => f.slot === ui.cat && (S.furn.includes(k) || inShop(f))).sort((a, b) => (b[1].win || 0) - (a[1].win || 0)).map(([k, f]) => `<div class="card ${ui.item === k ? 'on' : ''}">${f.win ? FLAKE : ''}<button data-do="show:${k}" aria-label="Look at ${f.name}"><img src="${thumb('furn', k)}" alt=""></button><b>${f.name}</b><small>Cosy +${f.cozy}${f.slot === 'bed' && f.rate > 9 ? ', faster sleep' : f.slot === 'tub' && f.rate > 1 ? ', faster baths' : ''}</small>${S.furn.includes(k) ? `<button class="btn alt sm" data-do="placeF:${k}">${S.placed[f.slot] === k ? 'In use' : 'Use'}</button>` : K.buyBtn(f.price, 'buyFurn:' + k)}</div>`).join('')}</div>`; },
     paint: () => `${paintPanel()}<div style="height:8px"></div>${K.jobCard('furn')}`,
   },

@@ -47,7 +47,7 @@ export function dressRoom(o, deco, wall0) {
   const t = decoItem('trim', deco.trim); for (const m of o.trims) m.material = t.id ? M.wood(t.color) : o.trim0;
 }
 // the outside of a house: recolours the walls, which each home makes out of its own material
-const WALLC = { box: ['a37c4f'], tent: ['b8a074'], hut: ['7a5a3d', '6d4f35', '735438'], cottage: ['ddd0b6'], houseboat: ['c9b890'], treehouse: ['8c6b48'], lighthouse: ['e8e0d2'], villa: ['f0ebe2'], castle: ['a89c88'], sky: ['f2eefa'] };
+const WALLC = { box: ['a37c4f'], tent: ['b8a074'], hut: ['7a5a3d', '6d4f35', '735438'], cottage: ['ddd0b6'], houseboat: ['c9b890'], treehouse: ['8c6b48'], lighthouse: ['e8e0d2'], villa: ['f0ebe2'], castle: ['a89c88'], sky: ['f2eefa'], igloo: ['e9f0f6', 'dfe9f2'], shroom: ['b23a34'], wagon: ['3f6b5c'], mill: ['e6dcc8'], ginger: ['a8652f'], pagoda: ['9c3b2e'], icecast: ['cfeaf6'], dome: ['3c4668'] };
 export function paintOutside(g, id, home) {
   const it = decoItem('out', id); if (!it.color) return g; const want = WALLC[home] || [], made = new Map();
   g.traverse(o => { if (!o.isMesh || !o.material || !o.material.color || !want.includes(o.material.color.getHexString())) return; const old = o.material; if (!made.has(old)) { const m = old.clone(); m.userData = {}; m.onBeforeCompile = old.onBeforeCompile; m.customProgramCacheKey = old.customProgramCacheKey; m.color.set(mute(it.color, 0.75, 0.9)); if (made.size % 2) m.color.multiplyScalar(0.9); made.set(old, m); } o.material = made.get(old); });

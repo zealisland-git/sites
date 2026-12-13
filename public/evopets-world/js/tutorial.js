@@ -8,16 +8,16 @@
 // So when you add content, add a step here too if it needs explaining, and raise COVERS to the new version number.
 import { app } from './app.js';
 import { S, pet, save, earn } from './state.js';
-import { PLACES, BUILDS, JOBS, TRICKS, BATHS, NOTES, EGGS, WEAR, FOODS, FURN, SPECIES, SKILLS, HOMES, WALLS, PAPERS, LEVELS, FOLK } from './data.js';
+import { PLACES, BUILDS, JOBS, TRICKS, BATHS, NOTES, EGGS, WEAR, FOODS, FURN, SPECIES, SKILLS, HOMES, HOME_ORDER, WALLS, PAPERS, LEVELS, FOLK } from './data.js';
 import { BRIDGE, HOOD } from './land.js';
 import { sfx } from './audio.js';
 import { esc } from './thumbs.js';
 import { XMAS } from './winter.js';
-import { WEAPONS, SHIELDS, LADDER, POWERS } from './battle.js';
+import { WEAPONS, SHIELDS, LADDER, POWERS, TAKE } from './battle.js';
 import { ALL_SKINS } from './skins.js';
 import { VIP_PRICE, RULES } from './viprules.js';
 
-export const COVERS = 6;
+export const COVERS = 7;
 const $ = s => document.querySelector(s), num = o => Object.keys(o).length, list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), low = s => s[0].toLowerCase() + s.slice(1);
 const town = async (x, z, yaw = 0) => { if (app.place !== app.town) await app.goTo('town'); const p = app.pet.root.position; p.set(x, 0, z); app.town.collide(p); app.target = null; app.path = null; app.pet.face(yaw + Math.PI); app.view.yaw = app.view.cy = yaw; app.snapView(); }, at = id => async () => { const s = app.town.spots[id]; if (s) await town(s.door.x + Math.sin(s.yaw) * 2, s.door.z + Math.cos(s.yaw) * 2, s.yaw); }, inside = (k, room) => async () => { await app.goTo(k, room); };
 const T = (id, t, x, o = {}) => ({ id, t, x, ...o }), tab = (id, name, t, x, o) => T(id, t, x, { tab: name, ...o });
@@ -31,7 +31,7 @@ export const chapters = () => [
     T('walk2', 'Walk around', 'ontouchstart' in window && !matchMedia('(pointer: fine)').matches ? 'Tap the ground and your pet walks there. Try it now.' : 'Press <b>W</b> to walk forward, <b>S</b> back, <b>A</b> left and <b>D</b> right. Hold <b>Shift</b> as well to run. You can also click the ground. Try it now.', { close: 1, base: () => app.pet.root.position.clone(), done: b => app.pet.root.position.distanceTo(b) > 2.5, go: () => (app.place.walk ? null : app.goTo('town')) }),
     T('look', 'Look around', 'Drag across the screen to look around, and scroll or pinch to zoom. Try it now. The Reset view button puts it back.', { close: 1, base: () => [app.view.yaw, app.view.zoom, app.view.pitch], done: b => Math.abs(app.view.yaw - b[0]) > 0.4 || Math.abs(app.view.zoom - b[1]) > 0.12 || Math.abs(app.view.pitch - b[2]) > 0.2 }),
     T('needs', 'Needs', 'Your pet gets hungry, mucky and sleepy. Open Needs.', { close: 1, at: '#tabs [data-do="tab:needs"]', done: () => app.menu === 'needs' }),
-    tab('needs2', 'needs', 'Fill them up', 'Fill a need to earn coins. The lower it was, the more you earn.', { at: '#pBody .need' }),
+    tab('needs3', 'needs', 'Fill them up', 'Each bar shows how full a need is. Fill a need to earn coins. The lower it was, the more you earn.', { at: '#pBody .need' }),
     T('cuddle', 'Cuddles', 'Cuddles fill Love. Use the Cuddle button, then stroke your pet with your finger or mouse.', { close: 1, at: '#actions [data-do=cuddle]', base: () => S.stats.cuddles || 0, done: b => (S.stats.cuddles || 0) > b }),
     T('goal', 'Goals', 'Your next goal is always up here. Goals pay coins, and lead you through the game.', { close: 1, at: '#goal' }),
     T('coins', 'Coins', 'Your coins. You earn them by caring, learning, working, showing tricks and trading.', { close: 1, at: '#purse' }),
@@ -49,7 +49,7 @@ export const chapters = () => [
     tab('map3', 'map', 'Two maps', 'The first map is the town. A round square is in the middle, and the shops stand along the ring road around it. The second is the neighborhood, with everyone’s houses. Green dots are other players.', { at: '.map.town' }),
     ...Object.entries(PLACES).filter(([, p]) => p.ang != null).map(([k, p]) => T(`place:${k}:${BUILDS[k] ? rooms(k).map(r => r[0]).join() : ''}`, p.name, BUILDS[k] ? `You can walk inside. Rooms: ${list(rooms(k).map(([, r]) => `<b>${r.name}</b>`))}.` : `${p.hello || 'Walk up to the door to go in.'}`, { go: at(k) })),
     T('signs2', 'Signs', 'Eight streets leave the town square, and each has a sign that says where it goes. This board points the way to every place.', { go: () => town(-8.6, -0.6, 0.45) }),
-    ...(XMAS ? [T('advent', 'The advent calendar', 'Come back every day in December and open a door. Some hide accessories and furniture that no shop sells. If you miss a day, you can open one missed door a day.', { go: at('advent') })] : []),
+    ...(XMAS ? [T('advent2', 'The advent calendar', 'Come back every day in December and open a door. Some hide accessories and furniture that no shop sells, and one Sunday hides a free ticket to VIP Island. If you miss a day, you can open one missed door a day.', { go: at('advent') })] : []),
     T('bridge', 'The bridge', 'This bridge leads to the neighborhood island. Walk over it, or use the map.', { go: () => town(BRIDGE.a - 8, BRIDGE.z, -Math.PI / 2) }),
     T('hood:' + FOLK.length, 'The neighborhood', `You, ${FOLK.length} townsfolk and other players live here. Walk up to any door to visit.`, { go: () => town(BRIDGE.b + 16, HOOD.z, -Math.PI / 2) }),
     T('myhome', 'Your house', 'This one is yours. Go inside to see your furniture and your other pets.', { go: at('home') }),
@@ -71,21 +71,21 @@ export const chapters = () => [
     tab('levels:' + LEVELS.length, 'evolve', 'Levels', `Pets grow through ${LEVELS.length} levels: ${LEVELS.map((l, i) => app.lvPill ? app.lvPill(i + 1) : l).join(' ')}. Each has its own color, which everyone sees on name tags.`, { at: '.evoline' }),
     tab('evolve2', 'evolve', 'Evolving', 'Evolving takes growth and coins. From Pre-teen on, your pet also has to know tricks, and for the last two levels every need has to be well filled. This page shows what is missing.'),
     tab('skins:' + ALL_SKINS, 'evolve', 'Evo skins', `At Evo, your pet becomes a big mystery breed in one of many colors. The skin draw finds it more skins: real ones, and mystery skins that glow or move. Every animal has its own, ${ALL_SKINS} in all. The first draw is free.`, { at: '#skins' }),
-    T('power', 'Powers', 'Every Evo pet has a power. Use the Power button, or press Q. Evo pets in your team have their own buttons on the right, so they can use their powers without leading.', { close: 1 }),
+    T('power2', 'Powers', 'Every pet gets a power when it becomes an Evo. Use the Power button, or press Q. Many powers fill a need and keep it full for 5 minutes. Evo pets in your team have their own buttons on the right, so they can use their powers without leading.', { close: 1, at: '#actions [data-do=power]' }),
     T('tricks:' + Object.keys(TRICKS).join(), 'Tricks', `Teach ${num(TRICKS)} tricks in the trick hall: ${list(Object.values(TRICKS).map(t => low(t.name)))}. They make the aura sparkle.`, { go: inside('school', 'tricks') }),
   ]],
   ['battle', 'The Arena', [
     T('arena', 'Battles', 'Pets battle here for trophies and coins. Nobody gets hurt: a pet that loses just sits down, dizzy.', { go: inside('arena') }),
-    tab('arena2', 'shop', 'How to battle', 'Attack beats Trick, Trick beats Block, and Block beats Attack. Tap when the marker is in the gold to hit harder. Three stars make a Power move.', { go: inside('arena'), at: '.rules' }),
+    tab('battle1', 'shop', 'How to battle', `Run around the ring with ${'ontouchstart' in window && !matchMedia('(pointer: fine)').matches ? 'the round stick on the left. The buttons on the right are your attack, your shield and your powers' : '<b>W A S D</b> or the arrow keys. <b>Space</b> or a click attacks, <b>Shift</b> holds up your shield, and <b>1</b> to <b>4</b> are your powers'}. Step out of the red circles before they go off.`, { go: inside('arena'), at: '.rules' }),
     tab('arena3:' + LADDER.length, 'shop', 'Who to battle', `There are ${LADDER.length} challengers, each better than the last. You can also find another player, or use Battle when you meet one in town. They can say no, and so can you.`, { go: inside('arena'), at: '[data-do=duelFind], .foe' }),
     T('arms:' + num(WEAPONS) + ':' + num(SHIELDS), 'The Weapon Store', `It sells ${num(WEAPONS)} weapons and ${num(SHIELDS)} shields. Weapons make your hits stronger, and shields make theirs weaker.`, { go: inside('weapon') }),
-    tab('pows:' + (POWERS.length - 1), 'shop', 'The Power Room', `Get ${POWERS.length - 1} powers here, such as ${list(POWERS.slice(1, 4).map(w => `<b>${w.name}</b>`))}. They work only in the Arena. Some can be bought after you have won a few battles.`, { go: inside('arena', 'powers') }),
-    tab('pows2', 'shop', 'Using powers', 'Take two powers into each battle, and use each of them once. A power comes on top of your move, so you still attack, block or trick.', { go: inside('arena', 'powers'), at: '.armkit' }),
+    tab('train:' + (POWERS.length - 1), 'shop', 'The Power Room', `There are ${POWERS.length - 1} powers for battles, such as ${list(POWERS.slice(1, 4).map(w => `<b>${w.name}</b>`))}. Nobody can buy them: a pet learns each one from Master Hoot, in two to four short lessons in the ring. Some powers are not for every kind of animal.`, { go: inside('arena', 'powers') }),
+    tab('train2', 'shop', 'Taking powers along', `Every pet has its own powers, and takes up to ${TAKE} into a battle. You can use a power again after it has rested.`, { go: inside('arena', 'powers'), at: '.armkit' }),
   ]],
   ['vip', 'VIP Island', [
     T('vip1', 'The VIP Harbor', 'The golden boat sails from here to VIP Island. The sign says what you need to get in.', { go: at('vip') }),
     T('vip2', 'Getting in', `Buy a ticket for one day (${VIP_PRICE.toLocaleString('en')} coins), and all your pets can come. Or take an Evo pet with a legendary skin. Then only pets like that can come, and the others stay in your house.`, { go: at('vip') }),
-    T('vip3', 'Going without', 'If you try to go without a ticket or a legendary Evo pet, your leading pet goes down one level.', { go: at('vip') }),
+    T('vip6', 'The boat', 'Anyone can try to board the boat. Read the sign at the ticket booth first, so that you know what happens to a pet without a ticket!', { go: at('vip') }),
     T('vip4:' + RULES.length, 'The rules', `VIP Island has ${RULES.length} rules, and you read them all when you arrive. Break even one, and you are banned for a week and your leading pet goes down one level.`, { go: at('vip') }),
     T('vip5:' + [FOODS, WEAR, FURN].map(vips).join(), 'What is there', `${vips(FOODS)} foods, ${vips(WEAR)} accessories and ${vips(FURN)} pieces of furniture that you can get nowhere else, the Royal Egg, and a skin draw where legendary skins are far more likely.`, { go: at('vip') }),
   ]],
@@ -98,7 +98,8 @@ export const chapters = () => [
     T('perfume:' + num(NOTES), 'Perfume', `Mix three of ${num(NOTES)} notes into your own scent. It floats around your pet and helps you earn.`, { go: inside('salon', 'perfume') }),
   ]],
   ['house', 'Your home', [
-    T('homes:' + HOMES.length, 'Better homes', `There are ${HOMES.length} homes, up to the ${low(HOMES[HOMES.length - 1].name)}. A better home makes every need pay more and has room for more pets.`, { go: inside('furn', 'homes') }),
+    T('homes:' + HOMES.length, 'Better homes', `There are ${HOMES.length} homes, up to the ${low(HOMES[HOME_ORDER[HOME_ORDER.length - 1]].name)}. A better home makes every need pay more and has room for more pets.`, { go: inside('furn', 'homes') }),
+    tab('moveback', 'shop', 'Moving', 'You keep every home you buy. Move back into an old one whenever you like, as long as all your pets fit in it. Moving is free.', { go: inside('furn', 'homes') }),
     T('paint:' + (WALLS.length + PAPERS.length), 'The paint shop', `Choose from ${WALLS.length - 1} paints and ${PAPERS.length - 1} wallpapers, and change floors, trim and the outside too.`, { go: inside('furn', 'paint') }),
     T('furn', 'Furniture', 'Beds, baths, lamps and toys make home cozier. Put them in place from My home.', { go: inside('furn', 'goods') }),
   ]],

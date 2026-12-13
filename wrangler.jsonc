@@ -17,5 +17,9 @@
       "database_id": "903a9552-f74c-4f16-8840-3fbd829ba9ba"
     }
   ],
+  // EvoPets:World plays each battle between two players in one of these (worker/evopets-ring.js). It stores nothing.
+  "durable_objects": { "bindings": [{ "name": "EVO_RING", "class_name": "EvoRing" }] },
+  // never change or remove a migration that has been published, only add new ones
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EvoRing"] }],
   "observability": { "enabled": true }
 }

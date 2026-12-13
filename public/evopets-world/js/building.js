@@ -94,7 +94,7 @@ export function makeBuilding(o0) {
     for (const q of cuts) {
       let hide = false; for (const s of [0, -1.5, 1.5, -3, 3]) { const t = crosses(p.x + nx * s * 0.7, p.z + nz * s * 0.7, c.x + nx * s * 0.25, c.z + nz * s * 0.25, q.rc, 0.12); if (t >= 0 && t < 1 && c.y * t < q.h + 0.35 && (t > 0.015 || Math.abs(s) < 2)) { hide = true; break; } }
       // walls you are pressed up against from behind
-      q.k = damp(q.k, hide ? 0.08 : 1, 8, dt); q.g.scale.y = q.k; q.top.visible = q.k > 0.6;
+      q.k = damp(q.k, hide ? 0.08 : 1, 8, dt); q.g.scale.y = q.k; q.top.visible = q.k > 0.6 && !(q.door && api.plain); // plain: no signs over the doors (during a battle)
     }
     for (const h of hung) h.g.visible = h.over.every(c => c.k > 0.6);
   }

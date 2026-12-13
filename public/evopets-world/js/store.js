@@ -2,8 +2,8 @@
 import T from './three.js';
 import { app } from './app.js';
 import { S } from './state.js';
-import { inShop, PLACES, HOMES, FURN, FSLOTS, WALLS, PAPERS, FLOORS, TRIMS } from './data.js';
-import { ball, cyl, box, tor, star, disc, grp, at, rot, sc, ring, mat, glow, dispose, clamp } from './build.js';
+import { inShop, PLACES, HOMES, HOME_ORDER, FURN, FSLOTS, WALLS, PAPERS, FLOORS, TRIMS } from './data.js';
+import { ball, cyl, box, tor, star, disc, grp, at, rot, sc, ring, mat, glow, dispose, clamp, merge } from './build.js';
 import { mute, phone } from './gfx.js';
 import { M, pane, sign, lantern, pot, lampMat } from './arch.js';
 import { FL, makeBuilding } from './building.js';
@@ -26,8 +26,9 @@ export function makeStore() {
   add(at(sc(FURN_MODEL.lemon(), 0.85), 4.1, 0, -1.1), at(FURN_MODEL.daisy(), 4.2, 0, 7.2), pot(-4.4, 7.2, 1.3)); block(4.1, -1.1, 0.5); block(4.2, 7.2, 0.4); block(-4.4, 7.2, 0.45); hang(at(rot(FURN_MODEL.picture(), 0, 0, 0), 3.2, 2.0, ZM + 0.2)); hang(at(FURN_MODEL.starwin(), -3.2, 1.9, ZM + 0.2));
 
   // --- homes gallery: a model of every home on its own plinth
-  const spots = [[-14.6, 0.2, 1], [-14.6, 3.1, 1], [-14.6, 6.0, 1], [-11.9, -0.5, 0], [-9.1, -0.5, 0], [-6.6, -0.5, 0], [-11.9, 6.8, 2], [-9.2, 6.8, 2], [-6.6, 6.8, 2], [-10.4, 3.2, 3]]; const here = star(0.2, 0.06, glow('#ffd27a', 1.6), 0, 0, 0);
-  const homeSpot = HOMES.map((h, i) => { const [x, z, side] = spots[i], g = at(fitTo(HOME_MODEL[h.id](), 1.75, 1.5), x, 0.56, z); g.rotation.y = side === 1 ? Math.PI / 2 - 0.3 : side === 2 ? 0.35 : 0.25; const p = grp(cyl(0.95, 1.05, 0.5, M.wood('#4a3424'), x, 0.25, z, 40), cyl(0.98, 0.98, 0.07, M.marble('#d8cfc0'), x, 0.53, z, 40)), b = pick(grp(), 'home:' + i); b.parent.remove(b); b.add(p, g); show('homes', b); block(x, z, 1.02); const dx = -10.4 - x, dz = 3.2 - z, l = Math.hypot(dx, dz) || 1; const [ux, uz] = side === 3 ? [0, 1] : [dx / l, dz / l]; point('home:' + i, x + ux * 1.75, z + uz * 1.75, () => `Look at the ${h.name.toLowerCase()}`, () => open('home', i), 1.15); return [x, z]; });
+  // walked in a circle they go from the smallest to the biggest: the left wall, the back, the middle, the front
+  const spots = [], plan = [[-15.0, 7.0, 1], [-15.0, 5.0, 1], [-15.0, 3.0, 1], [-15.0, 1.0, 1], [-15.0, -1.0, 1], [-12.8, -1.0, 0], [-10.8, -1.0, 0], [-8.8, -1.0, 0], [-6.7, -1.0, 0], [-12.1, 2.1, 0], [-10.1, 2.1, 0], [-8.1, 3.1, 0], [-10.1, 4.1, 2], [-12.1, 4.1, 2], [-12.8, 7.0, 2], [-10.8, 7.0, 2], [-8.8, 7.0, 2], [-6.7, 7.0, 2]]; HOME_ORDER.forEach((i, n) => { spots[i] = plan[n]; }); const here = star(0.2, 0.06, glow('#ffd27a', 1.6), 0, 0, 0);
+  const homeSpot = HOMES.map((h, i) => { const [x, z, side] = spots[i], g = at(fitTo(merge(HOME_MODEL[h.id](), { shadow: 1 }), 1.5, 1.4), x, 0.56, z); g.rotation.y = side === 1 ? Math.PI / 2 - 0.3 : side === 2 ? 0.35 : 0.25; const p = grp(cyl(0.8, 0.88, 0.5, M.wood('#4a3424'), x, 0.25, z, 40), cyl(0.83, 0.83, 0.07, M.marble('#d8cfc0'), x, 0.53, z, 40)), b = pick(grp(), 'home:' + i); b.parent.remove(b); b.add(p, g); show('homes', b); block(x, z, 0.82); const [ux, uz] = side === 1 ? [1, 0] : side === 2 ? (z < 5 ? [0, 1] : [0, -1]) : z > 0 ? [0, -1] : [0, 1]; point('home:' + i, x + ux * 1.35, z + uz * 1.35, () => `Look at the ${h.name.toLowerCase()}`, () => open('home', i), 0.8); return [x, z]; });
   B.keep(here); show('homes', here);
 
   // --- furniture hall: a bay for each kind of thing
@@ -63,7 +64,7 @@ export function makeStore() {
   // the practice wall for the painter job
   add(box(0.14, 2.2, 3.0, M.plaster('#d8ccb8'), 15.6, 1.1, 6.4, 0.01), ...[-1, 1].map(s => rot(box(0.08, 2.0, 0.08, M.wood('#7d5a3c'), 14.9 + s * 0.3, 0.95, 7.1, 0.01), 0, 0, s * 0.26)), ...[0.4, 0.8, 1.2, 1.6].map(y => box(0.5 - y * 0.1, 0.05, 0.1, M.wood('#7d5a3c'), 14.9, y, 7.1, 0.01))); block(14.9, 7.1, 0.45); point('job', 14.3, 5.9, 'Work as a house painter', () => app.startJob && app.startJob('furn'), 1.15);
 
-  const cast = [[PLACES.furn.keeper[0], -2.9, -0.6, 0.2, 'stand', PLACES.furn.keeper[1], 7, 0.35, 'greater'], ['llama', 13.2, -0.9 + 1.4, -1.9, 'stand', { head: 'beret' }, 7, 0, 'vicuna'], ['beaver', -7.6, 2.2, 0.6, 'stand', { neck: 'tie' }, 7, 0, 'goldbeaver'], ['mouse', 3.4, -7.0, 2.6, 'sit', {}, 3, 0], ['hedgehog', -9.0, -6.9, 0.4, 'sit', { neck: 'ribbon' }, 3, 0]].slice(0, phone ? 3 : 5);
+  const cast = [[PLACES.furn.keeper[0], -2.9, -0.6, 0.2, 'stand', PLACES.furn.keeper[1], 7, 0.35, 'greater'], ['llama', 13.2, -0.9 + 1.4, -1.9, 'stand', { head: 'beret' }, 7, 0, 'vicuna'], ['beaver', -6.1, 1.3, 0.6, 'stand', { neck: 'tie' }, 7, 0, 'goldbeaver'], ['mouse', 3.4, -7.0, 2.6, 'sit', {}, 3, 0], ['hedgehog', -9.0, -6.9, 0.4, 'sit', { neck: 'ribbon' }, 3, 0]].slice(0, phone ? 3 : 5);
   for (const [sp, x, z, yaw, pose, wear, st, y, br] of cast) { const p = worker(sp, st, wear, br); p.fit = p.fitTo = Math.min(1, 1.1 / p.size); p.root.position.set(x, y, z); p.face(yaw); p.pose = pose; scene.add(p.root); B.cast.push(p); if (!y) block(x, z, 0.5); }
 
   let model = null, mk = '', dk = '';
